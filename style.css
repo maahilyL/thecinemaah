@@ -1,0 +1,45 @@
+/* Tout le style de l'appli est défini ici (règle 5 de CLAUDE.md).
+   Couleurs et polices provisoires : l'apparence de l'appli n'est pas encore choisie. */
+
+:root {
+  --couleur-fond: #111111;
+  --couleur-texte: #f2efe9;
+  --couleur-discrete: #9a958c;
+  --police: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--couleur-fond);
+  color: var(--couleur-texte);
+  font-family: var(--police);
+}
+
+.accueil {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.titre {
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.accroche {
+  font-size: 1rem;
+  color: var(--couleur-discrete);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
