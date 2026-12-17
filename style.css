@@ -124,10 +124,13 @@ button.lien {
   line-height: 1.5;
 }
 
+/* l'adresse mail sur sa propre ligne, coupée seulement si elle est trop longue pour l'écran */
 .explication strong {
+  display: block;
+  margin-top: 0.25rem;
   color: var(--couleur-texte);
   font-weight: 600;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .entete {

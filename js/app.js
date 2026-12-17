@@ -82,7 +82,7 @@ function ecranCode() {
     <section class="ecran ecran-entree">
       <h1 class="titre">The Cinemaah</h1>
       <form class="formulaire" id="form-code" novalidate>
-        <p class="explication">Un code à 6 chiffres vient d'être envoyé à <strong></strong>.</p>
+        <p class="explication">Un code à 6 chiffres vient d'être envoyé à <strong></strong></p>
         <label for="code">Ton code</label>
         <input id="code" name="code" type="text" inputmode="numeric"
                autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required>
