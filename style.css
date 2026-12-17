@@ -5,7 +5,12 @@
   --couleur-fond: #111111;
   --couleur-texte: #f2efe9;
   --couleur-discrete: #9a958c;
+  --couleur-champ: #1e1e1e;
+  --couleur-bord: #3a3835;
+  --couleur-bouton: #f2efe9;
+  --couleur-texte-bouton: #111111;
   --police: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --marge: 1.5rem;
 }
 
 * {
@@ -15,19 +20,28 @@
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--couleur-fond);
   color: var(--couleur-texte);
   font-family: var(--police);
+  /* espace pour l'encoche et la barre du bas de l'iPhone */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
-.accueil {
+.ecran {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: var(--marge);
+}
+
+.ecran-entree {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 2rem;
   text-align: center;
 }
 
@@ -42,4 +56,96 @@ body {
   color: var(--couleur-discrete);
   letter-spacing: 0.2em;
   text-transform: uppercase;
+}
+
+.formulaire {
+  width: 100%;
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: left;
+}
+
+.formulaire label {
+  font-size: 0.9rem;
+  color: var(--couleur-discrete);
+}
+
+/* 16px minimum : en dessous, l'iPhone zoome sur le champ */
+.formulaire input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--couleur-bord);
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+}
+
+#code {
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+button {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  border: none;
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+button.lien {
+  background: none;
+  color: var(--couleur-discrete);
+  font-weight: 400;
+  text-decoration: underline;
+  padding: 0.5rem 0;
+}
+
+.message {
+  min-height: 1.4em;
+  font-size: 0.95rem;
+  color: var(--couleur-discrete);
+}
+
+.explication {
+  color: var(--couleur-discrete);
+  line-height: 1.5;
+}
+
+.explication strong {
+  color: var(--couleur-texte);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--couleur-bord);
+  margin-bottom: 2rem;
+}
+
+.entete-titre {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.bienvenue {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
 }

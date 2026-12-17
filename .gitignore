@@ -1,3 +1,4 @@
 # Fichiers que Git ne doit jamais envoyer dans le dépôt public
 CLAUDE.md
 .DS_Store
+.claude/
