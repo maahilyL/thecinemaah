@@ -199,16 +199,28 @@ export async function choisirPseudo(pseudo) {
 const POUR_PUBLICATION = `id, auteur, texte, images, creee_le, modifiee_le,
   oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
 
-// Les plus récentes d'abord ; « avant » est le numéro de la dernière déjà affichée.
+// Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
 async function lirePublications(requete, combien, avant) {
-  if (avant) requete = requete.lt('id', avant);
+  if (avant) requete = requete.lt('id', avant.id);
   const { data, error } = await requete.order('id', { ascending: false }).limit(combien);
   if (error) throw error;
   return data;
 }
 
-export function publicationsDuFil(combien, avant) {
-  return lirePublications(supabase.from('publications').select(POUR_PUBLICATION), combien, avant);
+// Le fil : une publication remonte en haut quand on la commente,
+// et vient avec son dernier commentaire (« dernier »).
+export async function publicationsDuFil(combien, avant) {
+  let requete = supabase.from('publications')
+    .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le)')
+    .order('activite_le', { ascending: false }).order('id', { ascending: false }).limit(combien)
+    .order('id', { ascending: false, referencedTable: 'dernier' }).limit(1, { referencedTable: 'dernier' });
+  if (avant) {
+    const quand = `"${avant.activite_le}"`;
+    requete = requete.or(`activite_le.lt.${quand},and(activite_le.eq.${quand},id.lt.${avant.id})`);
+  }
+  const { data, error } = await requete;
+  if (error) throw error;
+  return data;
 }
 
 // Les publications d'une œuvre (episodeId vide : seulement les générales) ou d'un épisode.
@@ -309,6 +321,26 @@ export async function modifierCommentaire(id, texte) {
 
 export async function supprimerCommentaire(id) {
   const { error } = await supabase.from('commentaires').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// --- Les brouillons : chacun ne peut lire que les siens ---
+
+export async function lireBrouillon(cle) {
+  const { data, error } = await supabase.from('brouillons').select('texte')
+    .eq('membre', monId).eq('cle', cle).maybeSingle();
+  if (error) throw error;
+  return data ? data.texte : '';
+}
+
+export async function garderBrouillon(cle, texte) {
+  const { error } = await supabase.from('brouillons')
+    .upsert({ cle, texte }, { onConflict: 'membre,cle' });
+  if (error) throw error;
+}
+
+export async function effacerBrouillon(cle) {
+  const { error } = await supabase.from('brouillons').delete().eq('membre', monId).eq('cle', cle);
   if (error) throw error;
 }
 

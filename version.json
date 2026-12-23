@@ -1,5 +1,5 @@
 {
-  "version": "20c823117802",
+  "version": "ec23c2e16c51",
   "fichiers": [
     "./",
     "index.html",
@@ -7,6 +7,7 @@
     "manifest.webmanifest",
     "sw.js",
     "js/app.js",
+    "js/brouillons.js",
     "js/commun.js",
     "js/donnees.js",
     "js/favoris.js",

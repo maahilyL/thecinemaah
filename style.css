@@ -469,6 +469,20 @@ a.bouton {
   overflow-wrap: anywhere;
 }
 
+/* dans le fil, le dernier commentaire sous une publication */
+.dernier-commentaire {
+  display: block;
+  margin-top: 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--couleur-bord);
+  color: inherit;
+  text-decoration: none;
+}
+
+.dernier-commentaire .texte-court {
+  -webkit-line-clamp: 3;
+}
+
 /* dans les listes, un long texte est coupé : on le lit en entier sur sa page */
 .texte-court {
   display: -webkit-box;

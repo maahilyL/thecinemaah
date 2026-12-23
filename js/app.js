@@ -32,6 +32,7 @@ import {
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { aDuNouveau, chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
+import { envoyerBrouillons } from './brouillons.js';
 import { sur, introuvable } from './commun.js';
 
 const zone = document.getElementById('app');
@@ -223,6 +224,7 @@ menu.addEventListener('click', async (e) => {
     try { await desactiverNotifications(); } catch (erreur) {
       console.warn('notifications', erreur && erreur.message);
     }
+    await envoyerBrouillons();
     await seDeconnecter();
     oublierBrouillons();
     oublierPseudos();
@@ -347,7 +349,13 @@ function regarderNouveautes() {
 setInterval(regarderNouveautes, 60000);
 document.addEventListener('visibilitychange', regarderNouveautes);
 
+// Les brouillons pas encore envoyés partent quand on quitte l'appli ou qu'on y revient.
+document.addEventListener('visibilitychange', () => { if (moi) envoyerBrouillons(); });
+
 preparerNotifications(aller);
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); afficher(); });
 dessinerLienLangue();
-afficher().then(regarderNouveautes);
+afficher().then(() => {
+  regarderNouveautes();
+  if (moi) envoyerBrouillons();
+});

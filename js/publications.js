@@ -12,6 +12,7 @@ import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, lienRetour, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
 import { publicationOuverte } from './nouveautes.js';
+import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 
 const IMAGES_MAX = 4;
 
@@ -84,6 +85,15 @@ function lesImages(chemins, adresses) {
     `<img src="${sur(adresses.get(c))}" alt="${t('imageJointe')}" loading="lazy">`).join('')}</div>`;
 }
 
+// Dans le fil, le dernier commentaire est montré sous la publication.
+function dernierCommentaire(p) {
+  const c = p.dernier && p.dernier[0];
+  if (!c) return '';
+  return `<a class="dernier-commentaire" href="#/publication/${p.id}">
+    <strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
+    <span class="texte texte-court">${sur(c.texte)}</span></a>`;
+}
+
 function carte(p, adresses, avecEtiquette) {
   const n = p.commentaires[0]?.count || 0;
   return `<article class="publication">
@@ -91,6 +101,7 @@ function carte(p, adresses, avecEtiquette) {
     ${signature(p.auteur, p.creee_le, p.modifiee_le)}
     ${p.texte ? `<p class="texte texte-court">${sur(p.texte)}</p>` : ''}
     ${lesImages(p.images, adresses)}
+    ${dernierCommentaire(p)}
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
       ${boutonGarder(p.id)}
@@ -108,7 +119,7 @@ async function remplir(zone, charger, avecEtiquette, phraseVide) {
   async function dessiner(liste, avant) {
     const [adresses] = await Promise.all([
       adressesImages(liste.flatMap((p) => p.images)),
-      chargerPseudos(liste.map((p) => p.auteur)),
+      chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
       chargerGardees(liste.map((p) => p.id))
     ]);
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
@@ -123,8 +134,8 @@ async function remplir(zone, charger, avecEtiquette, phraseVide) {
     bouton?.addEventListener('click', async () => {
       bouton.disabled = true;
       ancienneOuverte = true;
-      const dernier = liste.at(-1).id;
-      try { await dessiner(await charger(LOT, dernier), dernier); } catch (erreur) {
+      const derniere = liste.at(-1);
+      try { await dessiner(await charger(LOT, derniere), derniere); } catch (erreur) {
         console.warn('suite', erreur && erreur.message);
         bouton.disabled = false;
       }
@@ -216,15 +227,13 @@ function formulairePseudo(zone, page, apres) {
 
 // --- Publier ---
 
-// Ce qui est en train d'être écrit. Le texte est aussi gardé sur le téléphone,
-// pour ne pas le perdre si l'iPhone ferme l'appli ; les images, seulement en mémoire.
-const CLE_BROUILLON = 'brouillon:';
+// Le texte en cours est gardé par brouillons.js ; les images, seulement
+// tant que l'appli reste ouverte.
 const imagesEnCours = new Map();
 
 export function oublierBrouillons() {
   imagesEnCours.clear();
-  Object.keys(localStorage).filter((c) => c.startsWith(CLE_BROUILLON))
-    .forEach((c) => localStorage.removeItem(c));
+  oublierCopies();
 }
 
 export async function ecranPublier(page, adresse, saison, numero) {
@@ -234,6 +243,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
   if (numero && !episode) return introuvable(page);
 
   const niveau = adresseNiveau(oeuvre, episode);
+  const brouillon = await ouvrirBrouillon(niveau);
   const titre = selonLangue(oeuvre, 'titre');
   const precision = episode
     ? `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero} : ${selonLangue(episode, 'titre')}` : '';
@@ -248,7 +258,6 @@ export async function ecranPublier(page, adresse, saison, numero) {
   else formulairePseudo(zone, page, formulairePublier);
 
   function formulairePublier() {
-    const cle = CLE_BROUILLON + niveau;
     if (!imagesEnCours.has(niveau)) imagesEnCours.set(niveau, []);
     const images = imagesEnCours.get(niveau);
     zone.innerHTML = `
@@ -270,8 +279,8 @@ export async function ecranPublier(page, adresse, saison, numero) {
     const envoyer = form.querySelector('button[type=submit]');
     let reductions = 0;
 
-    texte.value = localStorage.getItem(cle) || '';
-    texte.addEventListener('input', () => localStorage.setItem(cle, texte.value));
+    texte.value = brouillon;
+    texte.addEventListener('input', () => noterBrouillon(niveau, texte.value));
 
     function dessinerApercus() {
       apercus.innerHTML = '';
@@ -322,7 +331,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
           oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
           texte: texte.value.trim(), images, dossier: page.moi.id
         });
-        localStorage.removeItem(cle);
+        finirBrouillon(niveau);
         imagesEnCours.delete(niveau);
         if (page.admin && oeuvre.categorie === 'series') prevenirLesFavoris('publication', nouvelle);
         // « replace » : revenir en arrière ne ramène pas sur le formulaire vide.
@@ -341,7 +350,8 @@ export async function ecranPublier(page, adresse, saison, numero) {
 export async function ecranPublication(page, id) {
   const p = await unePublication(id);
   if (!p) return introuvable(page, 'publicationIntrouvable');
-  let commentaires = await commentairesDe(id);
+  const cleBrouillon = 'publication/' + id;
+  let [commentaires, brouillon] = await Promise.all([commentairesDe(id), ouvrirBrouillon(cleBrouillon)]);
   const [adresses] = await Promise.all([
     adressesImages(p.images),
     chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)]),
@@ -409,15 +419,15 @@ export async function ecranPublication(page, id) {
   }
 
   function formulaireCommenter() {
-    const cle = CLE_BROUILLON + 'publication/' + id;
     formulaireTexte(zone, {
       etiquetteChamp: t('tonCommentaire'), bouton: t('envoyer'), max: 2000, lignes: 3,
-      valeur: localStorage.getItem(cle) || '',
-      frappe: (v) => localStorage.setItem(cle, v),
+      valeur: brouillon,
+      frappe: (v) => noterBrouillon(cleBrouillon, v),
       action: async (texte) => {
         const nouveau = await commenter(id, texte);
         if (page.admin) prevenirLesFavoris('commentaire', nouveau);
-        localStorage.removeItem(cle);
+        finirBrouillon(cleBrouillon);
+        brouillon = '';
         formulaireCommenter();
         await rechargerCommentaires();
       }
