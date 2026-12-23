@@ -1,0 +1,17 @@
+{
+  "version": "94cda8af62a6",
+  "fichiers": [
+    "./",
+    "index.html",
+    "style.css",
+    "manifest.webmanifest",
+    "js/app.js",
+    "js/commun.js",
+    "js/donnees.js",
+    "js/fiches.js",
+    "js/images.js",
+    "js/mise-a-jour.js",
+    "js/publications.js",
+    "js/textes.js"
+  ]
+}
