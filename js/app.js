@@ -5,19 +5,33 @@
 //   #/connexion  taper son adresse
 //   #/code       taper le code reçu par mail
 //   #/fil        le fil (vide pour l'instant)
+//   #/films, #/series              une rubrique
+//   #/rechercher                   chercher un titre (et l'ajouter, pour M)
+//   #/oeuvre/the-bear              une fiche
+//   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
+//   #/oeuvre/the-bear/saison-1/episode-3
+//   #/a-propos
 //
 // Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
 
 import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
-  enregistrerLangue
+  enregistrerLangue, lesCategories
 } from './donnees.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
+import {
+  ecranCategorie, ecranRecherche, ecranFiche, ecranEpisode, ecranAPropos,
+  introuvable, nomCategorie, sur
+} from './fiches.js';
 
 const zone = document.getElementById('app');
 
 // L'adresse tapée à l'écran précédent, gardée le temps de taper le code.
 let adresseEnCours = '';
+
+// La personne connectée et les rubriques, gardées le temps de la visite.
+let moi = null;
+let categories = [];
 
 function aller(ecran) {
   if (location.hash !== '#/' + ecran) location.hash = '#/' + ecran;
@@ -45,17 +59,18 @@ const CHOIX_EN_ATTENTE = 'langue-a-enregistrer';
 
 // Une fois connecté : un choix tout juste fait est enregistré dans Supabase ;
 // sinon, on reprend la langue déjà enregistrée pour ce membre.
-async function accorderLangue(fiche) {
+async function accorderLangue() {
   if (localStorage.getItem(CHOIX_EN_ATTENTE)) {
     try {
       await enregistrerLangue(langueActuelle());
+      if (moi) moi.langue = langueActuelle();
       localStorage.removeItem(CHOIX_EN_ATTENTE);
     } catch (erreur) {
       // Pas grave : la langue change quand même à l'écran, on réessaiera.
       console.warn('langue pas enregistrée', erreur && erreur.message);
     }
-  } else if (fiche.langue) {
-    changerLangue(fiche.langue);
+  } else if (moi.langue) {
+    changerLangue(moi.langue);
   }
   dessinerLienLangue();
 }
@@ -74,6 +89,7 @@ lienLangue.addEventListener('click', async () => {
   changerLangue(langueActuelle() === 'fr' ? 'en' : 'fr');
   localStorage.setItem(CHOIX_EN_ATTENTE, 'oui');
   dessinerLienLangue();
+  if (moi) await accorderLangue();
   await afficher();
   for (const [id, valeur] of tapes) {
     const champ = document.getElementById(id);
@@ -167,53 +183,137 @@ function ecranCode() {
   });
 }
 
-async function ecranFil() {
-  zone.innerHTML = `<section class="ecran"><p class="explication">${t('chargement')}</p></section>`;
-  let fiche;
-  try {
-    fiche = await maFiche();
-    if (fiche) await accorderLangue(fiche);
-  } catch (erreur) {
-    zone.innerHTML = `<section class="ecran"><p class="explication">${t('filIndisponible')}</p></section>`;
-    return;
-  }
-  if (!fiche) {
-    // Connecté, mais plus dans la liste des membres : l'accès a été retiré.
-    await seDeconnecter();
-    zone.innerHTML = `
-      <section class="ecran ecran-entree">
-        <h1 class="titre">The Cinemaah</h1>
-        <p class="explication">${t('plusAcces')}</p>
-      </section>`;
-    return;
-  }
-  zone.innerHTML = `
-    <section class="ecran ecran-fil">
-      <header class="entete">
-        <span class="entete-titre">The Cinemaah</span>
-        <button type="button" class="lien" id="deconnexion">${t('seDeconnecter')}</button>
-      </header>
-      <p class="bienvenue">${t(fiche.role === 'administratrice' ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
-      <p class="explication">${t('filVide')}</p>
-    </section>`;
-  document.getElementById('deconnexion').addEventListener('click', async () => {
-    await seDeconnecter();
-    aller('connexion');
-  });
+// --- Le menu ---
+
+const menu = document.getElementById('menu');
+
+function dessinerMenu() {
+  const liens = [
+    ['fil', t('leFil')],
+    ...categories.map((c) => [c.cle, nomCategorie(c)]),
+    ['rechercher', t('rechercher')],
+    ['a-propos', t('aPropos')]
+  ];
+  menu.setAttribute('aria-label', t('menu'));
+  menu.innerHTML = `
+    <button type="button" class="lien" id="fermer-menu">${t('fermer')}</button>
+    <nav>${liens.map(([ecran, nom]) => `
+      <a href="#/${sur(ecran)}" ${location.hash === '#/' + ecran ? 'aria-current="page"' : ''}>${sur(nom)}</a>`).join('')}
+    </nav>
+    <button type="button" class="lien" id="deconnexion">${t('seDeconnecter')}</button>`;
 }
 
+menu.addEventListener('click', async (e) => {
+  // Toucher un lien, « Fermer » ou l'extérieur du menu le referme.
+  if (e.target === menu || e.target.closest('a, button')) menu.close();
+  if (e.target.id === 'deconnexion') {
+    await seDeconnecter();
+    moi = null;
+    aller('connexion');
+  }
+});
+
+// --- Les écrans une fois connecté ---
+
+function cadre(contenu) {
+  return `
+    <section class="ecran ecran-fil">
+      <header class="entete">
+        <button type="button" class="bouton-menu" id="ouvrir-menu" aria-label="${t('menu')}"><span></span><span></span><span></span></button>
+        <span class="entete-titre">The Cinemaah</span>
+      </header>
+      ${contenu}
+    </section>`;
+}
+
+zone.addEventListener('click', (e) => {
+  if (!e.target.closest('#ouvrir-menu')) return;
+  dessinerMenu();
+  menu.showModal();
+});
+
+function ecranFil(page) {
+  page.montrer(`
+    <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
+    <p class="explication">${t('filVide')}</p>`);
+}
+
+function ecranConnecte(page, ecran) {
+  if (ecran === 'fil') return ecranFil(page);
+  if (ecran === 'rechercher') return ecranRecherche(page);
+  if (ecran === 'a-propos') return ecranAPropos(page);
+  const categorie = categories.find((c) => c.cle === ecran);
+  if (categorie) return ecranCategorie(page, categorie);
+  const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?$/);
+  if (!morceaux) return introuvable(page);
+  const [, adresse, saison, episode] = morceaux;
+  if (episode) return ecranEpisode(page, adresse, Number(saison), Number(episode));
+  return ecranFiche(page, adresse, saison && Number(saison));
+}
+
+// Vérifie que la personne est toujours membre, et charge ce qui sert partout.
+// Répond false si elle n'a plus accès.
+async function preparer() {
+  const fiche = await maFiche();
+  if (!fiche) return false;
+  moi = fiche;
+  await accorderLangue();
+  if (!categories.length) categories = await lesCategories();
+  return true;
+}
+
+// Chaque affichage a un numéro : si la personne change d'écran pendant un
+// chargement, l'ancien écran n'a plus le droit de s'afficher.
+let passage = 0;
+
 async function afficher() {
+  const monPassage = ++passage;
+  if (menu.open) menu.close();
   const session = await connexionActuelle();
-  const ecran = location.hash.replace('#/', '') || '';
+  if (monPassage !== passage) return;
+  const ecran = location.hash.replace('#/', '');
   if (!session) {
+    moi = null;
     if (ecran === 'code') return ecranCode();
     if (ecran !== 'connexion') return aller('connexion');
     return ecranConnexion();
   }
-  if (ecran !== 'fil') return aller('fil');
-  return ecranFil();
+  if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
+
+  const page = {
+    get admin() { return moi.role === 'administratrice'; },
+    get categories() { return categories; },
+    montrer(contenu) {
+      if (monPassage !== passage) return false;
+      zone.innerHTML = cadre(contenu);
+      return true;
+    }
+  };
+  if (!moi) zone.innerHTML = `<section class="ecran"><p class="explication">${t('chargement')}</p></section>`;
+  try {
+    if (!moi || ecran === 'fil') {
+      if (!await preparer()) {
+        // Connecté, mais plus dans la liste des membres : l'accès a été retiré.
+        await seDeconnecter();
+        moi = null;
+        if (monPassage !== passage) return;
+        zone.innerHTML = `
+          <section class="ecran ecran-entree">
+            <h1 class="titre">The Cinemaah</h1>
+            <p class="explication">${t('plusAcces')}</p>
+          </section>`;
+        return;
+      }
+      if (monPassage !== passage) return;
+    }
+    await ecranConnecte(page, ecran);
+  } catch (erreur) {
+    console.warn('écran', ecran, erreur && erreur.message);
+    if (monPassage !== passage) return;
+    zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`);
+  }
 }
 
-window.addEventListener('hashchange', afficher);
+window.addEventListener('hashchange', () => { window.scrollTo(0, 0); afficher(); });
 dessinerLienLangue();
 afficher();

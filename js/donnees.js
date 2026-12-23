@@ -63,3 +63,84 @@ export async function enregistrerLangue(langue) {
 export async function seDeconnecter() {
   await supabase.auth.signOut();
 }
+
+// --- Les rubriques et les fiches ---
+
+export async function lesCategories() {
+  const { data, error } = await supabase
+    .from('categories').select('cle, nom_fr, nom_en').order('ordre');
+  if (error) throw error;
+  return data;
+}
+
+const POUR_LISTE = 'adresse, categorie, titre_fr, titre_en, affiche_fr, affiche_en, date_sortie';
+
+// Les fiches d'une rubrique, la dernière ajoutée en premier.
+export async function fichesDeCategorie(categorie) {
+  const { data, error } = await supabase
+    .from('oeuvres').select(POUR_LISTE)
+    .eq('categorie', categorie).order('creee_le', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+// Les fiches du salon dont le titre contient ce texte, en français ou en anglais.
+export async function chercherFiches(texte) {
+  // Ces signes ont un sens spécial pour la base : on les remplace par « n'importe quoi ».
+  const motif = '%' + texte.replace(/[%_\\,()"*.:]/g, '_') + '%';
+  const { data, error } = await supabase
+    .from('oeuvres').select(POUR_LISTE)
+    .or(`titre_fr.ilike."${motif}",titre_en.ilike."${motif}",titre_original.ilike."${motif}"`)
+    .order('titre_fr').limit(30);
+  if (error) throw error;
+  return data;
+}
+
+// Une fiche complète, ou null si elle n'existe pas.
+export async function uneFiche(adresse) {
+  const { data, error } = await supabase
+    .from('oeuvres').select('*').eq('adresse', adresse).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Tous les épisodes d'une série, dans l'ordre. La base en donne 1000 à la fois au plus.
+export async function lesEpisodes(oeuvreId) {
+  const tous = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from('episodes').select('saison, numero, titre_fr, titre_en, date_diffusion')
+      .eq('oeuvre_id', oeuvreId).order('saison').order('numero')
+      .range(tous.length, tous.length + 999);
+    if (error) throw error;
+    tous.push(...data);
+    if (data.length < 1000) return tous;
+  }
+}
+
+export async function retirerFiche(id) {
+  const { error } = await supabase.from('oeuvres').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// --- TMDB, par la petite fonction rangée dans Supabase (elle garde la clé cachée) ---
+
+async function demanderATmdb(demande) {
+  const { data, error } = await supabase.functions.invoke('tmdb', { body: demande });
+  if (error) throw error;
+  return data;
+}
+
+export async function chercherSurTmdb(texte, langue) {
+  return (await demanderATmdb({ action: 'chercher', texte, langue })).resultats;
+}
+
+// Crée la fiche et donne son adresse (the-bear). Si elle existe déjà, donne la même adresse.
+export async function ajouterFiche(categorie, tmdbId) {
+  return (await demanderATmdb({ action: 'ajouter', categorie, tmdb_id: tmdbId })).adresse;
+}
+
+// Demande une mise à jour de la fiche. Répond true si quelque chose a pu changer.
+export async function rafraichirFiche(id) {
+  return (await demanderATmdb({ action: 'rafraichir', oeuvre_id: id })).change;
+}

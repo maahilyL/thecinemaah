@@ -27,6 +27,41 @@ const TEXTES = {
     filVide: "Le fil est vide pour l'instant.",
     seDeconnecter: 'Se déconnecter',
 
+    // le menu
+    menu: 'Menu',
+    fermer: 'Fermer',
+    leFil: 'Le fil',
+    rechercher: 'Rechercher',
+    aPropos: 'À propos',
+
+    // les rubriques et la recherche
+    rubriqueVide: "Aucune fiche pour l'instant.",
+    ajouterTitre: 'Ajouter un titre',
+    titreCherche: "Titre d'un film ou d'une série",
+    dansLeSalon: 'Dans le salon',
+    surTmdb: 'Sur TMDB',
+    rienDansLeSalon: 'Aucune fiche avec ce titre.',
+    rienSurTmdb: 'TMDB ne connaît pas ce titre.',
+    rechercheEnCours: 'Recherche…',
+    ajouter: 'Ajouter',
+    ajoutEnCours: 'Ajout…',
+
+    // les fiches
+    saison: 'Saison',
+    episode: 'Épisode',
+    episodesAucun: "Aucun épisode annoncé pour l'instant.",
+    pasEncoreSorti: 'Pas encore sorti',
+    sortieLe: 'Sortie le',
+    diffuseLe: 'Diffusé le',
+    prevuLe: 'Prévu le',
+    discussionVide: "Aucune discussion pour l'instant.",
+    ficheIntrouvable: "Cette fiche n'existe pas ou a été retirée.",
+    retirerFiche: 'Retirer cette fiche',
+    confirmerRetrait: 'Retirer cette fiche du salon ?',
+
+    // à propos
+    creditTmdb: 'Les affiches et les informations sur les films et les séries viennent de TMDB.',
+
     // messages d'erreur
     pasInvitee: 'Cette adresse ne figure pas sur la liste, désolée',
     tropDeDemandes: 'Petit pic de demandes, patiente une minute pour refaire une demande de code',
@@ -60,6 +95,41 @@ const TEXTES = {
     filVide: 'The feed is empty for now.',
     seDeconnecter: 'Sign out',
 
+    // menu
+    menu: 'Menu',
+    fermer: 'Close',
+    leFil: 'Feed',
+    rechercher: 'Search',
+    aPropos: 'About',
+
+    // categories and search
+    rubriqueVide: 'No titles yet.',
+    ajouterTitre: 'Add a title',
+    titreCherche: 'Film or series title',
+    dansLeSalon: 'In the club',
+    surTmdb: 'On TMDB',
+    rienDansLeSalon: 'Nothing here with that title.',
+    rienSurTmdb: "TMDB doesn't know that title.",
+    rechercheEnCours: 'Searching…',
+    ajouter: 'Add',
+    ajoutEnCours: 'Adding…',
+
+    // title pages
+    saison: 'Season',
+    episode: 'Episode',
+    episodesAucun: 'No episodes announced yet.',
+    pasEncoreSorti: 'Not released yet',
+    sortieLe: 'Released on',
+    diffuseLe: 'Aired on',
+    prevuLe: 'Expected on',
+    discussionVide: 'No discussion yet.',
+    ficheIntrouvable: "This page doesn't exist or has been removed.",
+    retirerFiche: 'Remove this title',
+    confirmerRetrait: 'Remove this title from the club?',
+
+    // about
+    creditTmdb: 'Posters and film and series information come from TMDB.',
+
     // error messages
     pasInvitee: "Looks like your email isn't on the guest list, sorry",
     tropDeDemandes: 'We have a lot of requests right now, wait a minute before asking for a new code',
@@ -90,6 +160,13 @@ export function changerLangue(nouvelle) {
   langue = nouvelle;
   localStorage.setItem('langue', nouvelle);
   document.documentElement.lang = nouvelle;
+}
+
+// Une date écrite dans la langue en cours : « 23 juin 2022 » ou « June 23, 2022 ».
+export function dateLisible(date) {
+  const lisible = new Date(date + 'T12:00:00').toLocaleDateString(
+    langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+  return langue === 'fr' ? lisible.replace(/^1 /, '1er ') : lisible;
 }
 
 // t('entrer') donne « Entrer » ou « Come in » selon la langue en cours.

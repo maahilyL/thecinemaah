@@ -149,7 +149,7 @@ button.lien {
 
 .entete {
   display: flex;
-  justify-content: space-between;
+  gap: 1rem;
   align-items: center;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--couleur-bord);
@@ -165,4 +165,212 @@ button.lien {
   font-size: 1.4rem;
   font-weight: 600;
   margin-bottom: 0.5rem;
+}
+
+/* --- Le menu latéral --- */
+
+.bouton-menu {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  margin-left: -10px;
+  background: none;
+}
+
+.bouton-menu span {
+  height: 2px;
+  background: var(--couleur-texte);
+}
+
+#menu {
+  width: min(18rem, 80vw);
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: none;
+  border-right: 1px solid var(--couleur-bord);
+  background: var(--couleur-fond);
+  color: var(--couleur-texte);
+  padding: calc(env(safe-area-inset-top) + 1rem) var(--marge) calc(env(safe-area-inset-bottom) + 1rem) calc(env(safe-area-inset-left) + var(--marge));
+}
+
+#menu::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+#menu nav {
+  margin: 1rem 0;
+}
+
+#menu nav a {
+  display: block;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--couleur-bord);
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.1rem;
+}
+
+#menu nav a[aria-current] {
+  font-weight: 700;
+}
+
+/* --- Les rubriques, la recherche et les fiches --- */
+
+.titre-page {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.sous-titre {
+  font-size: 1.1rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.discret {
+  color: var(--couleur-discrete);
+  font-size: 0.9rem;
+}
+
+.retour {
+  display: inline-block;
+  padding: 0.5rem 0;
+  color: var(--couleur-discrete);
+  text-decoration: none;
+}
+
+a.bouton {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ecran-fil .formulaire {
+  margin-top: 1rem;
+}
+
+.ecran-fil .explication {
+  margin-top: 1rem;
+}
+
+.affiche {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+}
+
+.affiche-vide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--couleur-discrete);
+  overflow: hidden;
+}
+
+.grille {
+  list-style: none;
+  padding: 0;
+  margin-top: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 0.75rem;
+}
+
+.grille a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.grille-titre {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.liste {
+  list-style: none;
+  padding: 0;
+}
+
+.liste li {
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.ligne-tmdb {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+}
+
+.ligne-tmdb .affiche {
+  width: 3rem;
+  flex: none;
+}
+
+.ligne-tmdb button {
+  flex: none;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.ligne-texte {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ligne-texte .discret {
+  display: block;
+}
+
+.fiche-haut {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.description {
+  margin: 1.25rem 0;
+  line-height: 1.5;
+}
+
+.saison summary {
+  padding: 0.85rem 0;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.ligne-episode {
+  display: block;
+  padding: 0.75rem 0 0.75rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.logo-tmdb {
+  width: 9rem;
+  margin-top: 1rem;
 }
