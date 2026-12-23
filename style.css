@@ -168,6 +168,18 @@ button.lien {
   margin-bottom: 0.5rem;
 }
 
+/* pousse le bouton pour rafraîchir tout à droite */
+.bouton-rafraichir {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  margin-right: -10px;
+  padding: 0;
+  background: none;
+  color: var(--couleur-texte);
+  font-size: 1.4rem;
+}
+
 /* --- Le menu latéral --- */
 
 .bouton-menu {
@@ -345,6 +357,22 @@ a.bouton {
   display: block;
 }
 
+.photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+  margin-bottom: 1rem;
+}
+
+.ligne-episode .photo {
+  width: 7rem;
+  flex: none;
+  margin: 0;
+}
+
 .fiche-haut {
   display: grid;
   grid-template-columns: 8rem minmax(0, 1fr);
@@ -365,8 +393,10 @@ a.bouton {
 }
 
 .ligne-episode {
-  display: block;
-  padding: 0.75rem 0 0.75rem 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
   color: inherit;
   text-decoration: none;
 }

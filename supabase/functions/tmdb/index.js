@@ -86,6 +86,7 @@ async function lireOeuvre(categorie, id) {
     description_en: en.overview || null,
     affiche_fr: fr.poster_path || null,
     affiche_en: en.poster_path || null,
+    photo: fr.backdrop_path || null,
     date_sortie: fr.release_date || fr.first_air_date || null,
     statut: fr.status || null
   };
@@ -110,7 +111,8 @@ async function lireOeuvre(categorie, id) {
             titre_en: enAnglais.get(e.episode_number)?.name || null,
             resume_fr: e.overview || null,
             resume_en: enAnglais.get(e.episode_number)?.overview || null,
-            date_diffusion: e.air_date || null
+            date_diffusion: e.air_date || null,
+            photo: e.still_path || null
           });
         }
       }

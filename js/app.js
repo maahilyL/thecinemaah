@@ -7,7 +7,6 @@
 //   #/fil        le fil : les dernières publications du salon
 //   #/publication/12               une publication et ses commentaires
 //   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
-//   #/pseudo                       choisir son pseudo
 //   #/films, #/series              une rubrique
 //   #/rechercher                   chercher un titre (et l'ajouter, pour M)
 //   #/oeuvre/the-bear              une fiche
@@ -26,7 +25,7 @@ import {
   ecranCategorie, ecranRecherche, ecranFiche, ecranEpisode, ecranAPropos, nomCategorie
 } from './fiches.js';
 import {
-  ecranFil, ecranPublier, ecranPublication, ecranPseudo, oublierBrouillons, oublierPseudos
+  ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
 } from './publications.js';
 import { sur, introuvable } from './commun.js';
 
@@ -198,7 +197,6 @@ function dessinerMenu() {
     ['fil', t('leFil')],
     ...categories.map((c) => [c.cle, nomCategorie(c)]),
     ['rechercher', t('rechercher')],
-    ['pseudo', t('monPseudo')],
     ['a-propos', t('aPropos')]
   ];
   menu.setAttribute('aria-label', t('menu'));
@@ -230,12 +228,14 @@ function cadre(contenu) {
       <header class="entete">
         <button type="button" class="bouton-menu" id="ouvrir-menu" aria-label="${t('menu')}"><span></span><span></span><span></span></button>
         <span class="entete-titre">The Cinemaah</span>
+        <button type="button" class="bouton-rafraichir" id="rafraichir" aria-label="${t('rafraichir')}">↻</button>
       </header>
       ${contenu}
     </section>`;
 }
 
 zone.addEventListener('click', (e) => {
+  if (e.target.closest('#rafraichir')) { afficher(); return; }
   if (!e.target.closest('#ouvrir-menu')) return;
   dessinerMenu();
   menu.showModal();
@@ -245,7 +245,6 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
   if (ecran === 'rechercher') return ecranRecherche(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
-  if (ecran === 'pseudo') return ecranPseudo(page);
   const publication = ecran.match(/^publication\/(\d+)$/);
   if (publication) return ecranPublication(page, Number(publication[1]));
   const categorie = categories.find((c) => c.cle === ecran);

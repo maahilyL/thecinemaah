@@ -109,7 +109,7 @@ export async function lesEpisodes(oeuvreId) {
   const tous = [];
   for (;;) {
     const { data, error } = await supabase
-      .from('episodes').select('id, saison, numero, titre_fr, titre_en, date_diffusion')
+      .from('episodes').select('id, saison, numero, titre_fr, titre_en, date_diffusion, photo')
       .eq('oeuvre_id', oeuvreId).order('saison').order('numero')
       .range(tous.length, tous.length + 999);
     if (error) throw error;
@@ -122,7 +122,7 @@ export async function lesEpisodes(oeuvreId) {
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase
     .from('episodes')
-    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion')
+    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion, photo')
     .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
   if (error) throw error;
   return data;
@@ -181,6 +181,7 @@ export async function lesPseudos() {
   return data;
 }
 
+// Une seule fois : la base refuse ensuite.
 export async function choisirPseudo(pseudo) {
   const { error } = await supabase.rpc('choisir_pseudo', { nouveau: pseudo });
   if (error) throw error;

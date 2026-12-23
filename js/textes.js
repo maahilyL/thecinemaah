@@ -30,6 +30,7 @@ const TEXTES = {
     // le menu
     menu: 'Menu',
     fermer: 'Fermer',
+    rafraichir: 'Rafraîchir',
     leFil: 'Le fil',
     rechercher: 'Rechercher',
     aPropos: 'À propos',
@@ -92,14 +93,11 @@ const TEXTES = {
     'commentaire-plusieurs': '{n} commentaires',
 
     // le pseudo
-    monPseudo: 'Mon pseudo',
     tonPseudo: 'Ton pseudo',
-    pseudoAvant: "Choisis d'abord ton pseudo : c'est le nom que les autres verront.",
-    pseudoExplication: "C'est le nom que les autres voient. Ton adresse mail, elle, reste cachée.",
+    pseudoAvant: "Choisis d'abord ton pseudo. C'est le nom que les autres verront, et tu ne pourras plus le changer ensuite.",
     pseudoVide: 'Tape un pseudo',
     pseudoPris: 'Ce pseudo est déjà pris',
     valider: 'Valider',
-    enregistre: 'Enregistré',
 
     // à propos
     creditTmdb: 'Les affiches et les informations sur les films et les séries viennent de TMDB.',
@@ -140,6 +138,7 @@ const TEXTES = {
     // menu
     menu: 'Menu',
     fermer: 'Close',
+    rafraichir: 'Refresh',
     leFil: 'Feed',
     rechercher: 'Search',
     aPropos: 'About',
@@ -202,14 +201,11 @@ const TEXTES = {
     'commentaire-plusieurs': '{n} comments',
 
     // name
-    monPseudo: 'My name',
     tonPseudo: 'Your name',
-    pseudoAvant: "First, choose the name you'd like others to see.",
-    pseudoExplication: 'This is the name others see. Your email stays hidden.',
+    pseudoAvant: "First, choose your name. It's what others will see, and you won't be able to change it later.",
     pseudoVide: 'Enter a name',
     pseudoPris: 'That name is already taken',
     valider: 'Confirm',
-    enregistre: 'Saved',
 
     // about
     creditTmdb: 'Posters and film and series information come from TMDB.',

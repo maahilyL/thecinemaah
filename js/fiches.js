@@ -19,6 +19,12 @@ function affiche(chemin, titre) {
   return `<img class="affiche" src="https://image.tmdb.org/t/p/w342${sur(chemin)}" alt="" loading="lazy">`;
 }
 
+// Une photo de TMDB, en largeur. Tailles possibles : w300, w780.
+function photo(chemin, taille) {
+  if (!chemin) return '';
+  return `<img class="photo" src="https://image.tmdb.org/t/p/${taille}${sur(chemin)}" alt="" loading="lazy">`;
+}
+
 const annee = (date) => (date || '').slice(0, 4);
 const aujourdhui = () => new Date().toLocaleDateString('sv'); // 2026-12-23
 const PAS_SORTI = ['Rumored', 'Planned', 'In Production', 'Post Production', 'Pilot'];
@@ -168,6 +174,7 @@ function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
 
   const affichee = page.montrer(`
     ${lienRetour('#/' + fiche.categorie, categorie ? nomCategorie(categorie) : '')}
+    ${photo(fiche.photo, 'w780')}
     <div class="fiche-haut">
       ${affiche(selonLangue(fiche, 'affiche'), titre)}
       <div>
@@ -182,9 +189,11 @@ function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
         <summary>${t('saison')} ${numero}</summary>
         <ul class="liste">${liste.map((e) => `
           <li><a class="ligne-episode" href="#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}">
-            <span class="discret">${e.numero}</span> ${sur(selonLangue(e, 'titre'))}
-            ${e.date_diffusion && e.date_diffusion > aujourdhui() ? `<span class="discret">${t('prevuLe')} ${dateLisible(e.date_diffusion)}</span>` : ''}
-            ${nombres.has(e.id) ? `<span class="discret">· ${combien(nombres.get(e.id), 'publication')}</span>` : ''}
+            ${photo(e.photo, 'w300')}
+            <span class="ligne-texte">${e.numero}. ${sur(selonLangue(e, 'titre'))}
+              ${e.date_diffusion && e.date_diffusion > aujourdhui() ? `<span class="discret">${t('prevuLe')} ${dateLisible(e.date_diffusion)}</span>` : ''}
+              ${nombres.has(e.id) ? `<span class="discret">${combien(nombres.get(e.id), 'publication')}</span>` : ''}
+            </span>
           </a></li>`).join('')}</ul>
       </details>`).join('')}
     ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
@@ -216,6 +225,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   if (!episode) return introuvable(page);
   if (page.montrer(`
     ${lienRetour(`#/oeuvre/${fiche.adresse}/saison-${saison}`, selonLangue(fiche, 'titre'))}
+    ${photo(episode.photo, 'w780')}
     <p class="discret">${t('saison')} ${saison} · ${t('episode')} ${numero}</p>
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
     <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>

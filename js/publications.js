@@ -8,7 +8,7 @@ import {
   uneFiche, unEpisode
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable } from './commun.js';
+import { sur, selonLangue, lienRetour, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
 
 const IMAGES_MAX = 4;
@@ -62,40 +62,51 @@ function carte(p, adresses, avecEtiquette) {
   </article>`;
 }
 
-// Remplit une zone avec des publications, et un bouton pour voir les plus anciennes.
+// Remplit une zone avec des publications, un bouton pour voir les plus anciennes,
+// et la garde à jour tant qu'elle est à l'écran.
 async function remplir(zone, charger, avecEtiquette, phraseVide) {
   const LOT = 20;
-  async function suite(avant) {
-    const liste = await charger(LOT, avant);
+  let affiche = ''; // ce qui est montré, pour savoir si quelque chose a changé
+  let ancienneOuverte = false;
+
+  async function dessiner(liste, avant) {
     const [adresses] = await Promise.all([
       adressesImages(liste.flatMap((p) => p.images)),
       chargerPseudos(liste.map((p) => p.auteur))
     ]);
-    zone.querySelector('.plus-anciennes')?.remove();
-    if (!liste.length && !avant) {
-      zone.innerHTML = `<p class="explication">${phraseVide}</p>`;
-      return;
+    if (avant) zone.querySelector('.plus-anciennes')?.remove();
+    else {
+      affiche = JSON.stringify(liste);
+      zone.innerHTML = liste.length ? '' : `<p class="explication">${phraseVide}</p>`;
     }
-    if (!avant) zone.innerHTML = '';
     zone.insertAdjacentHTML('beforeend',
       liste.map((p) => carte(p, adresses, avecEtiquette)).join('')
       + (liste.length === LOT ? `<button type="button" class="lien plus-anciennes">${t('plusAnciennes')}</button>` : ''));
     const bouton = zone.querySelector('.plus-anciennes');
     bouton?.addEventListener('click', async () => {
       bouton.disabled = true;
-      try { await suite(liste.at(-1).id); } catch (erreur) {
+      ancienneOuverte = true;
+      const dernier = liste.at(-1).id;
+      try { await dessiner(await charger(LOT, dernier), dernier); } catch (erreur) {
         console.warn('suite', erreur && erreur.message);
         bouton.disabled = false;
       }
     });
   }
+
   zone.innerHTML = `<p class="explication">${t('chargement')}</p>`;
   try {
-    await suite();
+    await dessiner(await charger(LOT));
   } catch (erreur) {
     console.warn('publications', erreur && erreur.message);
     zone.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
   }
+  surveiller(zone, async () => {
+    // Ne pas faire bouger la page de quelqu'un qui est en train de lire plus bas.
+    if (ancienneOuverte || zone.getBoundingClientRect().top < -50) return;
+    const liste = await charger(LOT);
+    if (JSON.stringify(liste) !== affiche && !ancienneOuverte) await dessiner(liste);
+  });
 }
 
 // Le bloc placé au bas d'une fiche ou d'un épisode.
@@ -124,10 +135,12 @@ export function ecranFil(page) {
 
 // --- Le pseudo ---
 
-function formulairePseudo(zone, page, explication, apres) {
+// Demandé une seule fois, avant la première publication ou le premier commentaire.
+// Il ne change plus ensuite : on doit toujours savoir qui a écrit quoi.
+function formulairePseudo(zone, page, apres) {
   zone.innerHTML = `
     <form class="formulaire" id="form-pseudo" novalidate>
-      <p class="explication">${explication}</p>
+      <p class="explication">${t('pseudoAvant')}</p>
       <label for="pseudo">${t('tonPseudo')}</label>
       <input id="pseudo" type="text" maxlength="30" autocomplete="nickname" autocorrect="off" spellcheck="false">
       <button type="submit">${t('valider')}</button>
@@ -136,7 +149,6 @@ function formulairePseudo(zone, page, explication, apres) {
   const form = zone.querySelector('form');
   const champ = form.querySelector('input');
   const message = form.querySelector('.message');
-  champ.value = page.moi.pseudo || '';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const pseudo = champ.value.trim();
@@ -153,15 +165,6 @@ function formulairePseudo(zone, page, explication, apres) {
       message.textContent = t(erreur && erreur.code === '23505' ? 'pseudoPris' : 'petitProbleme');
       bouton.disabled = false;
     }
-  });
-}
-
-export function ecranPseudo(page) {
-  if (!page.montrer(`<h1 class="titre-page">${t('monPseudo')}</h1><div id="zone-pseudo"></div>`)) return;
-  const zone = document.getElementById('zone-pseudo');
-  formulairePseudo(zone, page, t('pseudoExplication'), () => {
-    zone.querySelector('.message').textContent = t('enregistre');
-    zone.querySelector('button').disabled = false;
   });
 }
 
@@ -196,7 +199,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
 
   const zone = document.getElementById('zone-publier');
   if (page.moi.pseudo) formulairePublier();
-  else formulairePseudo(zone, page, t('pseudoAvant'), formulairePublier);
+  else formulairePseudo(zone, page, formulairePublier);
 
   function formulairePublier() {
     const cle = CLE_BROUILLON + niveau;
@@ -291,8 +294,11 @@ export async function ecranPublier(page, adresse, saison, numero) {
 export async function ecranPublication(page, id) {
   const p = await unePublication(id);
   if (!p) return introuvable(page, 'publicationIntrouvable');
-  const [commentaires, adresses] = await Promise.all([commentairesDe(id), adressesImages(p.images)]);
-  await chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)]);
+  let commentaires = await commentairesDe(id);
+  const [adresses] = await Promise.all([
+    adressesImages(p.images),
+    chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)])
+  ]);
 
   const actions = (quoi, element) => {
     const mien = element.auteur === page.moi.id;
@@ -303,30 +309,52 @@ export async function ecranPublication(page, id) {
   };
 
   if (!page.montrer(`
-    <article class="publication publication-seule" data-bloc>
-      ${etiquette(p)}
-      ${signature(p.auteur, p.creee_le, p.modifiee_le)}
-      <p class="texte">${sur(p.texte)}</p>
-      ${lesImages(p.images, adresses)}
-      ${actions('publication', p)}
-    </article>
-    <h2 class="sous-titre">${t('commentaires')}</h2>
-    ${commentaires.length ? '' : `<p class="explication">${t('aucunCommentaire')}</p>`}
-    ${commentaires.map((c) => `
+    <div id="page-publication">
+      <article class="publication publication-seule" data-bloc>
+        ${etiquette(p)}
+        ${signature(p.auteur, p.creee_le, p.modifiee_le)}
+        <p class="texte">${sur(p.texte)}</p>
+        ${lesImages(p.images, adresses)}
+        ${actions('publication', p)}
+      </article>
+      <h2 class="sous-titre">${t('commentaires')}</h2>
+      <div id="liste-commentaires"></div>
+      <div id="zone-commenter"></div>
+    </div>`)) return;
+
+  const liste = document.getElementById('liste-commentaires');
+  const zone = document.getElementById('zone-commenter');
+
+  function dessinerCommentaires() {
+    liste.innerHTML = commentaires.length ? commentaires.map((c) => `
       <article class="commentaire" data-bloc>
         ${signature(c.auteur, c.cree_le, c.modifie_le)}
         <p class="texte">${sur(c.texte)}</p>
         ${actions('commentaire', c)}
-      </article>`).join('')}
-    <div id="zone-commenter"></div>`)) return;
+      </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`;
+  }
+  dessinerCommentaires();
 
-  const zone = document.getElementById('zone-commenter');
-  const recharger = () => { if (zone.isConnected) return ecranPublication(page, id); };
+  async function rechargerCommentaires() {
+    const nouveaux = await commentairesDe(id);
+    await chargerPseudos(nouveaux.map((c) => c.auteur));
+    commentaires = nouveaux;
+    dessinerCommentaires();
+  }
+  surveiller(liste, async () => {
+    if (liste.querySelector('form')) return; // un commentaire est en train d'être modifié
+    const nouveaux = await commentairesDe(id);
+    if (JSON.stringify(nouveaux) === JSON.stringify(commentaires) || liste.querySelector('form')) return;
+    await chargerPseudos(nouveaux.map((c) => c.auteur));
+    commentaires = nouveaux;
+    dessinerCommentaires();
+  });
+
   if (page.moi.pseudo) formulaireCommenter();
   else {
     zone.innerHTML = `<button type="button" id="commencer">${t('commenter')}</button>`;
     document.getElementById('commencer').addEventListener('click', () =>
-      formulairePseudo(zone, page, t('pseudoAvant'), formulaireCommenter));
+      formulairePseudo(zone, page, formulaireCommenter));
   }
 
   function formulaireCommenter() {
@@ -338,51 +366,57 @@ export async function ecranPublication(page, id) {
       action: async (texte) => {
         await commenter(id, texte);
         localStorage.removeItem(cle);
+        formulaireCommenter();
+        await rechargerCommentaires();
+      }
+    });
+  }
+
+  async function supprimer(bouton, estPublication, cible) {
+    if (!confirm(t(estPublication ? 'confirmerSuppression' : 'confirmerSuppressionCommentaire'))) return;
+    bouton.disabled = true;
+    try {
+      if (estPublication) {
+        await supprimerPublication(p);
+        location.replace('#/' + adresseNiveau(p.oeuvres, p.episodes));
+      } else {
+        await supprimerCommentaire(cible);
+        await rechargerCommentaires();
+      }
+    } catch (erreur) {
+      console.warn('supprimer', erreur && erreur.message);
+      bouton.disabled = false;
+      alert(t('petitProbleme'));
+    }
+  }
+
+  function modifier(bloc, estPublication, cible) {
+    const element = estPublication ? p : commentaires.find((c) => c.id === cible);
+    // Après une modification, on redessine la publication entière ou seulement les commentaires.
+    const recharger = () => {
+      if (!estPublication) return rechargerCommentaires();
+      if (zone.isConnected) return ecranPublication(page, id);
+    };
+    bloc.querySelector('.actions').remove();
+    formulaireTexte(bloc.querySelector('.texte'), {
+      etiquetteChamp: t(estPublication ? 'tonTexte' : 'tonCommentaire'), bouton: t('enregistrer'),
+      max: estPublication ? 5000 : 2000, lignes: 5, valeur: element.texte,
+      videPermis: estPublication && p.images.length > 0,
+      annuler: recharger,
+      action: async (texte) => {
+        await (estPublication ? modifierPublication : modifierCommentaire)(cible, texte);
         await recharger();
       }
     });
   }
 
-  for (const bloc of document.querySelectorAll('[data-bloc]')) {
-    const barre = bloc.querySelector('.actions');
-    barre?.addEventListener('click', async (e) => {
-      const action = e.target.dataset.action;
-      const estPublication = barre.dataset.quoi === 'publication';
-      const cible = Number(barre.dataset.id);
-      if (action === 'supprimer') {
-        if (!confirm(t(estPublication ? 'confirmerSuppression' : 'confirmerSuppressionCommentaire'))) return;
-        e.target.disabled = true;
-        try {
-          if (estPublication) {
-            await supprimerPublication(p);
-            location.replace('#/' + adresseNiveau(p.oeuvres, p.episodes));
-          } else {
-            await supprimerCommentaire(cible);
-            await recharger();
-          }
-        } catch (erreur) {
-          console.warn('supprimer', erreur && erreur.message);
-          e.target.disabled = false;
-          alert(t('petitProbleme'));
-        }
-      }
-      if (action === 'modifier') {
-        const element = estPublication ? p : commentaires.find((c) => c.id === cible);
-        const place = bloc.querySelector('.texte');
-        barre.remove();
-        formulaireTexte(place, {
-          etiquetteChamp: t(estPublication ? 'tonTexte' : 'tonCommentaire'), bouton: t('enregistrer'),
-          max: estPublication ? 5000 : 2000, lignes: 5, valeur: element.texte,
-          videPermis: estPublication && p.images.length > 0,
-          annuler: recharger,
-          action: async (texte) => {
-            await (estPublication ? modifierPublication : modifierCommentaire)(cible, texte);
-            await recharger();
-          }
-        });
-      }
-    });
-  }
+  document.getElementById('page-publication').addEventListener('click', (e) => {
+    const bouton = e.target.closest('[data-action]');
+    if (!bouton) return;
+    const { quoi, id: numero } = bouton.parentElement.dataset;
+    if (bouton.dataset.action === 'supprimer') supprimer(bouton, quoi === 'publication', Number(numero));
+    else modifier(bouton.closest('[data-bloc]'), quoi === 'publication', Number(numero));
+  });
 }
 
 let compteur = 0;
