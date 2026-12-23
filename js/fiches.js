@@ -6,20 +6,11 @@
 
 import {
   fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
-  chercherSurTmdb, ajouterFiche, rafraichirFiche
+  chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications
 } from './donnees.js';
-import { t, langueActuelle, dateLisible } from './textes.js';
-
-// Rend un texte venu de l'extérieur sans danger pour la page.
-export function sur(texte) {
-  return String(texte ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-}
-
-// Prend la version de la langue en cours, sinon l'autre.
-function selonLangue(objet, champ) {
-  const autre = langueActuelle() === 'fr' ? 'en' : 'fr';
-  return objet[`${champ}_${langueActuelle()}`] || objet[`${champ}_${autre}`] || '';
-}
+import { t, combien, langueActuelle, dateLisible } from './textes.js';
+import { sur, selonLangue, lienRetour, introuvable } from './commun.js';
+import { blocPublications, remplirPublications } from './publications.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
 
@@ -127,10 +118,6 @@ export function ecranRecherche(page) {
   if (derniereRecherche) { champ.value = derniereRecherche; lancer(); }
 }
 
-function lienRetour(adresse, texte) {
-  return `<p><a class="retour" href="${adresse}">‹ ${sur(texte)}</a></p>`;
-}
-
 function datePrevue(date, passe) {
   if (!date) return '';
   return `${t(date > aujourdhui() ? 'prevuLe' : passe)} ${dateLisible(date)}`;
@@ -139,8 +126,11 @@ function datePrevue(date, passe) {
 export async function ecranFiche(page, adresse, saisonOuverte) {
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
-  const episodes = fiche.categorie === 'series' ? await lesEpisodes(fiche.id) : [];
-  if (!dessinerFiche(page, fiche, episodes, saisonOuverte)) return;
+  const estSerie = fiche.categorie === 'series';
+  const [episodes, nombres] = estSerie
+    ? await Promise.all([lesEpisodes(fiche.id), publicationsParEpisode(fiche.id)])
+    : [[], new Map()];
+  if (!dessinerFiche(page, fiche, episodes, nombres, saisonOuverte)) return;
 
   // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates).
   if (Date.now() - new Date(fiche.mise_a_jour_le) < 24 * 60 * 60 * 1000) return;
@@ -148,18 +138,18 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     if (!await rafraichirFiche(fiche.id)) return;
     const neuve = await uneFiche(adresse);
     if (!neuve) return;
-    const neufs = neuve.categorie === 'series' ? await lesEpisodes(neuve.id) : [];
+    const neufs = estSerie ? await lesEpisodes(neuve.id) : [];
     // Redessiner seulement si quelque chose a changé, pour ne pas bousculer la lecture.
     const avant = JSON.stringify([{ ...fiche, mise_a_jour_le: '' }, episodes]);
     if (avant !== JSON.stringify([{ ...neuve, mise_a_jour_le: '' }, neufs])) {
-      dessinerFiche(page, neuve, neufs, saisonOuverte);
+      dessinerFiche(page, neuve, neufs, nombres, saisonOuverte);
     }
   } catch (erreur) {
     console.warn('mise à jour de la fiche', erreur && erreur.message);
   }
 }
 
-function dessinerFiche(page, fiche, episodes, saisonOuverte) {
+function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
   const titre = selonLangue(fiche, 'titre');
   const categorie = page.categories.find((c) => c.cle === fiche.categorie);
   const estSerie = fiche.categorie === 'series';
@@ -194,19 +184,21 @@ function dessinerFiche(page, fiche, episodes, saisonOuverte) {
           <li><a class="ligne-episode" href="#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}">
             <span class="discret">${e.numero}</span> ${sur(selonLangue(e, 'titre'))}
             ${e.date_diffusion && e.date_diffusion > aujourdhui() ? `<span class="discret">${t('prevuLe')} ${dateLisible(e.date_diffusion)}</span>` : ''}
+            ${nombres.has(e.id) ? `<span class="discret">· ${combien(nombres.get(e.id), 'publication')}</span>` : ''}
           </a></li>`).join('')}</ul>
       </details>`).join('')}
-    ${estSerie
-      ? (episodes.length ? '' : `<p class="explication">${t('episodesAucun')}</p>`)
-      : `<p class="explication">${t('discussionVide')}</p>`}
+    ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
+    ${blocPublications(fiche)}
     ${page.admin ? `<p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
       <p class="message" id="message" role="status"></p>` : ''}`);
   if (!affichee) return false;
+  remplirPublications(fiche);
 
   if (saisonOuverte) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
   document.getElementById('retirer')?.addEventListener('click', async () => {
-    if (!confirm(t('confirmerRetrait'))) return;
     try {
+      const n = await compterPublications(fiche.id);
+      if (!confirm(n ? t('confirmerRetraitPlein').replace('{n}', combien(n, 'publication')) : t('confirmerRetrait'))) return;
       await retirerFiche(fiche.id);
       location.hash = '#/' + fiche.categorie;
     } catch (erreur) {
@@ -222,17 +214,13 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   if (!fiche) return introuvable(page);
   const episode = await unEpisode(fiche.id, saison, numero);
   if (!episode) return introuvable(page);
-  page.montrer(`
-    ${lienRetour(`#/oeuvre/${sur(fiche.adresse)}/saison-${saison}`, selonLangue(fiche, 'titre'))}
+  if (page.montrer(`
+    ${lienRetour(`#/oeuvre/${fiche.adresse}/saison-${saison}`, selonLangue(fiche, 'titre'))}
     <p class="discret">${t('saison')} ${saison} · ${t('episode')} ${numero}</p>
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
     <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
     <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
-    <p class="explication">${t('discussionVide')}</p>`);
-}
-
-export function introuvable(page) {
-  page.montrer(`<p class="explication">${t('ficheIntrouvable')}</p>`);
+    ${blocPublications(fiche, episode)}`)) remplirPublications(fiche, episode);
 }
 
 // TMDB demande son logo et cette phrase, en anglais, dans une page « À propos ».

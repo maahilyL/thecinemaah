@@ -4,7 +4,10 @@
 // Chaque écran a sa propre adresse (règle 4 de CLAUDE.md) :
 //   #/connexion  taper son adresse
 //   #/code       taper le code reçu par mail
-//   #/fil        le fil (vide pour l'instant)
+//   #/fil        le fil : les dernières publications du salon
+//   #/publication/12               une publication et ses commentaires
+//   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
+//   #/pseudo                       choisir son pseudo
 //   #/films, #/series              une rubrique
 //   #/rechercher                   chercher un titre (et l'ajouter, pour M)
 //   #/oeuvre/the-bear              une fiche
@@ -20,9 +23,12 @@ import {
 } from './donnees.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
-  ecranCategorie, ecranRecherche, ecranFiche, ecranEpisode, ecranAPropos,
-  introuvable, nomCategorie, sur
+  ecranCategorie, ecranRecherche, ecranFiche, ecranEpisode, ecranAPropos, nomCategorie
 } from './fiches.js';
+import {
+  ecranFil, ecranPublier, ecranPublication, ecranPseudo, oublierBrouillons, oublierPseudos
+} from './publications.js';
+import { sur, introuvable } from './commun.js';
 
 const zone = document.getElementById('app');
 
@@ -85,7 +91,7 @@ function dessinerLienLangue() {
 
 lienLangue.addEventListener('click', async () => {
   // Garder ce qui est déjà tapé dans l'écran en cours.
-  const tapes = [...zone.querySelectorAll('input')].map((champ) => [champ.id, champ.value]);
+  const tapes = [...zone.querySelectorAll('input:not([type=file]), textarea')].map((champ) => [champ.id, champ.value]);
   changerLangue(langueActuelle() === 'fr' ? 'en' : 'fr');
   localStorage.setItem(CHOIX_EN_ATTENTE, 'oui');
   dessinerLienLangue();
@@ -192,6 +198,7 @@ function dessinerMenu() {
     ['fil', t('leFil')],
     ...categories.map((c) => [c.cle, nomCategorie(c)]),
     ['rechercher', t('rechercher')],
+    ['pseudo', t('monPseudo')],
     ['a-propos', t('aPropos')]
   ];
   menu.setAttribute('aria-label', t('menu'));
@@ -208,6 +215,8 @@ menu.addEventListener('click', async (e) => {
   if (e.target === menu || e.target.closest('a, button')) menu.close();
   if (e.target.id === 'deconnexion') {
     await seDeconnecter();
+    oublierBrouillons();
+    oublierPseudos();
     moi = null;
     aller('connexion');
   }
@@ -232,21 +241,22 @@ zone.addEventListener('click', (e) => {
   menu.showModal();
 });
 
-function ecranFil(page) {
-  page.montrer(`
-    <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
-    <p class="explication">${t('filVide')}</p>`);
-}
-
 function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
   if (ecran === 'rechercher') return ecranRecherche(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
+  if (ecran === 'pseudo') return ecranPseudo(page);
+  const publication = ecran.match(/^publication\/(\d+)$/);
+  if (publication) return ecranPublication(page, Number(publication[1]));
   const categorie = categories.find((c) => c.cle === ecran);
   if (categorie) return ecranCategorie(page, categorie);
-  const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?$/);
+  const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);
   if (!morceaux) return introuvable(page);
-  const [, adresse, saison, episode] = morceaux;
+  const [, adresse, saison, episode, publier] = morceaux;
+  if (publier) {
+    if (saison && !episode) return introuvable(page); // on ne publie pas sur une saison entière
+    return ecranPublier(page, adresse, Number(saison), Number(episode));
+  }
   if (episode) return ecranEpisode(page, adresse, Number(saison), Number(episode));
   return ecranFiche(page, adresse, saison && Number(saison));
 }
@@ -281,6 +291,7 @@ async function afficher() {
   if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
 
   const page = {
+    get moi() { return moi; },
     get admin() { return moi.role === 'administratrice'; },
     get categories() { return categories; },
     montrer(contenu) {

@@ -87,7 +87,8 @@ body {
 }
 
 /* 16px minimum : en dessous, l'iPhone zoome sur le champ */
-.formulaire input {
+.formulaire input,
+.formulaire textarea {
   font: inherit;
   font-size: 1rem;
   padding: 0.85rem 1rem;
@@ -373,4 +374,133 @@ a.bouton {
 .logo-tmdb {
   width: 9rem;
   margin-top: 1rem;
+}
+
+/* --- Les publications et les commentaires --- */
+
+.formulaire textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.publications {
+  margin-top: 2rem;
+}
+
+.publication {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.commentaire {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.etiquette {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  color: var(--couleur-discrete);
+  font-size: 0.9rem;
+}
+
+.signature {
+  margin-bottom: 0.4rem;
+}
+
+.texte {
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* dans les listes, un long texte est coupé : on le lit en entier sur sa page */
+.texte-court {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
+  overflow: hidden;
+}
+
+.images {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.images img {
+  display: block;
+  width: 100%;
+  border-radius: 0.4rem;
+}
+
+.images-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.publication:not(.publication-seule) .images:not(.images-1) img {
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.publication-seule .images {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.actions {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.apercus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.apercus div {
+  position: relative;
+}
+
+.apercus img {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+  border-radius: 0.4rem;
+}
+
+.apercus button {
+  position: absolute;
+  top: -0.6rem;
+  right: -0.6rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* le bouton pour choisir des images : le vrai champ est caché dessous */
+.formulaire .bouton-image {
+  position: relative;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--couleur-bord);
+  border-radius: 0.6rem;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--couleur-texte);
+  cursor: pointer;
+}
+
+.formulaire .bouton-image input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.formulaire .bouton-image:focus-within {
+  outline: 2px solid var(--couleur-texte);
 }

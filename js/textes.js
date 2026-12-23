@@ -58,6 +58,48 @@ const TEXTES = {
     ficheIntrouvable: "Cette fiche n'existe pas ou a été retirée.",
     retirerFiche: 'Retirer cette fiche',
     confirmerRetrait: 'Retirer cette fiche du salon ?',
+    confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
+
+    // publier et commenter
+    publier: 'Publier',
+    tonTexte: 'Ton texte',
+    ajouterImages: 'Ajouter des images',
+    retirerImage: "Retirer l'image",
+    preparationImages: 'Préparation des images…',
+    quatreImages: '4 images au maximum',
+    imageIllisible: "Une image n'a pas pu être lue, essaie avec une autre",
+    imageJointe: 'Image de la publication',
+    ecrisQuelqueChose: "Écris quelque chose d'abord",
+    publicationEnCours: 'Publication…',
+    publicationIntrouvable: "Cette publication n'existe pas ou a été supprimée.",
+    plusAnciennes: 'Voir les plus anciennes',
+    commenter: 'Commenter',
+    commentaires: 'Commentaires',
+    aucunCommentaire: "Aucun commentaire pour l'instant.",
+    tonCommentaire: 'Ton commentaire',
+    envoyer: 'Envoyer',
+    modifier: 'Modifier',
+    supprimer: 'Supprimer',
+    enregistrer: 'Enregistrer',
+    annuler: 'Annuler',
+    modifie: 'modifié',
+    confirmerSuppression: 'Supprimer cette publication et ses commentaires ?',
+    confirmerSuppressionCommentaire: 'Supprimer ce commentaire ?',
+    ancienMembre: 'Ancien membre',
+    'publication-un': '1 publication',
+    'publication-plusieurs': '{n} publications',
+    'commentaire-un': '1 commentaire',
+    'commentaire-plusieurs': '{n} commentaires',
+
+    // le pseudo
+    monPseudo: 'Mon pseudo',
+    tonPseudo: 'Ton pseudo',
+    pseudoAvant: "Choisis d'abord ton pseudo : c'est le nom que les autres verront.",
+    pseudoExplication: "C'est le nom que les autres voient. Ton adresse mail, elle, reste cachée.",
+    pseudoVide: 'Tape un pseudo',
+    pseudoPris: 'Ce pseudo est déjà pris',
+    valider: 'Valider',
+    enregistre: 'Enregistré',
 
     // à propos
     creditTmdb: 'Les affiches et les informations sur les films et les séries viennent de TMDB.',
@@ -126,6 +168,48 @@ const TEXTES = {
     ficheIntrouvable: "This page doesn't exist or has been removed.",
     retirerFiche: 'Remove this title',
     confirmerRetrait: 'Remove this title from the club?',
+    confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
+
+    // posts and comments
+    publier: 'Post',
+    tonTexte: 'Your text',
+    ajouterImages: 'Add images',
+    retirerImage: 'Remove image',
+    preparationImages: 'Preparing images…',
+    quatreImages: '4 images at most',
+    imageIllisible: "One image couldn't be read, try another one",
+    imageJointe: 'Image from the post',
+    ecrisQuelqueChose: 'Write something first',
+    publicationEnCours: 'Posting…',
+    publicationIntrouvable: "This post doesn't exist or has been deleted.",
+    plusAnciennes: 'See older posts',
+    commenter: 'Comment',
+    commentaires: 'Comments',
+    aucunCommentaire: 'No comments yet.',
+    tonCommentaire: 'Your comment',
+    envoyer: 'Send',
+    modifier: 'Edit',
+    supprimer: 'Delete',
+    enregistrer: 'Save',
+    annuler: 'Cancel',
+    modifie: 'edited',
+    confirmerSuppression: 'Delete this post and its comments?',
+    confirmerSuppressionCommentaire: 'Delete this comment?',
+    ancienMembre: 'Former member',
+    'publication-un': '1 post',
+    'publication-plusieurs': '{n} posts',
+    'commentaire-un': '1 comment',
+    'commentaire-plusieurs': '{n} comments',
+
+    // name
+    monPseudo: 'My name',
+    tonPseudo: 'Your name',
+    pseudoAvant: "First, choose the name you'd like others to see.",
+    pseudoExplication: 'This is the name others see. Your email stays hidden.',
+    pseudoVide: 'Enter a name',
+    pseudoPris: 'That name is already taken',
+    valider: 'Confirm',
+    enregistre: 'Saved',
 
     // about
     creditTmdb: 'Posters and film and series information come from TMDB.',
@@ -167,6 +251,18 @@ export function dateLisible(date) {
   const lisible = new Date(date + 'T12:00:00').toLocaleDateString(
     langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
   return langue === 'fr' ? lisible.replace(/^1 /, '1er ') : lisible;
+}
+
+// Un jour et une heure : « 23 décembre 2026 à 14:05 ».
+export function momentLisible(moment) {
+  const quand = new Date(moment);
+  const heure = quand.toLocaleTimeString(langue === 'fr' ? 'fr-FR' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${dateLisible(quand.toLocaleDateString('sv'))}${langue === 'fr' ? ' à ' : ', '}${heure}`;
+}
+
+// combien(3, 'commentaire') donne « 3 commentaires » ou « 3 comments ».
+export function combien(n, mot) {
+  return n === 1 ? t(mot + '-un') : t(mot + '-plusieurs').replace('{n}', n);
 }
 
 // t('entrer') donne « Entrer » ou « Come in » selon la langue en cours.

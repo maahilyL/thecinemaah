@@ -41,13 +41,13 @@ export async function connexionActuelle() {
 }
 
 // La fiche de la personne connectée dans la table des membres
-// (rôle, pseudo, langue), ou null si elle n'y est plus.
+// (numéro, rôle, pseudo, langue), ou null si elle n'y est plus.
 export async function maFiche() {
   const session = await connexionActuelle();
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('email, role, pseudo, langue')
+    .select('id, role, pseudo, langue')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -109,7 +109,7 @@ export async function lesEpisodes(oeuvreId) {
   const tous = [];
   for (;;) {
     const { data, error } = await supabase
-      .from('episodes').select('saison, numero, titre_fr, titre_en, date_diffusion')
+      .from('episodes').select('id, saison, numero, titre_fr, titre_en, date_diffusion')
       .eq('oeuvre_id', oeuvreId).order('saison').order('numero')
       .range(tous.length, tous.length + 999);
     if (error) throw error;
@@ -122,15 +122,33 @@ export async function lesEpisodes(oeuvreId) {
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase
     .from('episodes')
-    .select('saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion')
+    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion')
     .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
   if (error) throw error;
   return data;
 }
 
+// Combien de publications contient une fiche, épisodes compris.
+export async function compterPublications(oeuvreId) {
+  const { count, error } = await supabase
+    .from('publications').select('id', { count: 'exact', head: true }).eq('oeuvre_id', oeuvreId);
+  if (error) throw error;
+  return count;
+}
+
+// Retire la fiche, avec ses publications, leurs commentaires et leurs images.
 export async function retirerFiche(id) {
+  const images = [];
+  for (let debut = 0; ; debut += 1000) {
+    const { data, error } = await supabase
+      .from('publications').select('images').eq('oeuvre_id', id).order('id').range(debut, debut + 999);
+    if (error) throw error;
+    images.push(...data.flatMap((p) => p.images));
+    if (data.length < 1000) break;
+  }
   const { error } = await supabase.from('oeuvres').delete().eq('id', id);
   if (error) throw error;
+  await effacerImages(images);
 }
 
 // --- TMDB, par la petite fonction rangée dans Supabase (elle garde la clé cachée) ---
@@ -153,4 +171,131 @@ export async function ajouterFiche(categorie, tmdbId) {
 // Demande une mise à jour de la fiche. Répond true si quelque chose a pu changer.
 export async function rafraichirFiche(id) {
   return (await demanderATmdb({ action: 'rafraichir', oeuvre_id: id })).change;
+}
+
+// --- Les pseudos ---
+
+export async function lesPseudos() {
+  const { data, error } = await supabase.rpc('les_pseudos');
+  if (error) throw error;
+  return data;
+}
+
+export async function choisirPseudo(pseudo) {
+  const { error } = await supabase.rpc('choisir_pseudo', { nouveau: pseudo });
+  if (error) throw error;
+}
+
+// --- Les publications ---
+
+const POUR_PUBLICATION = `id, auteur, texte, images, creee_le, modifiee_le,
+  oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
+
+// Les plus récentes d'abord ; « avant » est le numéro de la dernière déjà affichée.
+async function lirePublications(requete, combien, avant) {
+  if (avant) requete = requete.lt('id', avant);
+  const { data, error } = await requete.order('id', { ascending: false }).limit(combien);
+  if (error) throw error;
+  return data;
+}
+
+export function publicationsDuFil(combien, avant) {
+  return lirePublications(supabase.from('publications').select(POUR_PUBLICATION), combien, avant);
+}
+
+// Les publications d'une œuvre (episodeId vide : seulement les générales) ou d'un épisode.
+export function publicationsDe(oeuvreId, episodeId, combien, avant) {
+  let requete = supabase.from('publications').select(POUR_PUBLICATION).eq('oeuvre_id', oeuvreId);
+  requete = episodeId ? requete.eq('episode_id', episodeId) : requete.is('episode_id', null);
+  return lirePublications(requete, combien, avant);
+}
+
+// Le nombre de publications par épisode : Map(numéro de l'épisode → nombre).
+export async function publicationsParEpisode(oeuvreId) {
+  const { data, error } = await supabase.rpc('publications_par_episode', { oeuvre: oeuvreId });
+  if (error) throw error;
+  return new Map(data.map((l) => [l.episode_id, l.nombre]));
+}
+
+export async function unePublication(id) {
+  const { data, error } = await supabase
+    .from('publications').select(POUR_PUBLICATION).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// Envoie d'abord les images, puis enregistre la publication.
+export async function publier({ oeuvreId, episodeId, texte, images, dossier }) {
+  const chemins = [];
+  try {
+    for (const image of images) {
+      const chemin = `${dossier}/${crypto.randomUUID()}.jpg`;
+      const { error } = await supabase.storage.from('images')
+        .upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      if (error) throw error;
+      chemins.push(chemin);
+    }
+    const { error } = await supabase.from('publications')
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins });
+    if (error) throw error;
+  } catch (erreur) {
+    await effacerImages(chemins); // ne pas laisser d'images qui ne servent à rien
+    throw erreur;
+  }
+}
+
+export async function modifierPublication(id, texte) {
+  const { error } = await supabase.from('publications').update({ texte }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function supprimerPublication(publication) {
+  const { error } = await supabase.from('publications').delete().eq('id', publication.id);
+  if (error) throw error;
+  await effacerImages(publication.images);
+}
+
+// --- Les images : rangement privé, on demande des adresses valables une heure ---
+
+export async function adressesImages(chemins) {
+  if (!chemins.length) return new Map();
+  const { data, error } = await supabase.storage.from('images').createSignedUrls(chemins, 3600);
+  if (error) {
+    console.warn('images', error.message); // le texte reste lisible sans les images
+    return new Map();
+  }
+  return new Map(data.filter((i) => i.signedUrl).map((i) => [i.path, i.signedUrl]));
+}
+
+async function effacerImages(chemins) {
+  for (let i = 0; i < chemins.length; i += 100) {
+    const { error } = await supabase.storage.from('images').remove(chemins.slice(i, i + 100));
+    if (error) console.warn('images pas effacées', error.message);
+  }
+}
+
+// --- Les commentaires ---
+
+export async function commentairesDe(publicationId) {
+  const { data, error } = await supabase
+    .from('commentaires').select('id, auteur, texte, cree_le, modifie_le')
+    .eq('publication_id', publicationId).order('id');
+  if (error) throw error;
+  return data;
+}
+
+export async function commenter(publicationId, texte) {
+  const { error } = await supabase.from('commentaires')
+    .insert({ publication_id: publicationId, texte });
+  if (error) throw error;
+}
+
+export async function modifierCommentaire(id, texte) {
+  const { error } = await supabase.from('commentaires').update({ texte }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function supprimerCommentaire(id) {
+  const { error } = await supabase.from('commentaires').delete().eq('id', id);
+  if (error) throw error;
 }
