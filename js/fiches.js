@@ -5,7 +5,7 @@
 //   page.categories     les rubriques
 
 import {
-  fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, retirerFiche,
+  fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   chercherSurTmdb, ajouterFiche, rafraichirFiche
 } from './donnees.js';
 import { t, langueActuelle, dateLisible } from './textes.js';
@@ -220,14 +220,14 @@ function dessinerFiche(page, fiche, episodes, saisonOuverte) {
 export async function ecranEpisode(page, adresse, saison, numero) {
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
-  const episode = (await lesEpisodes(fiche.id))
-    .find((e) => e.saison === saison && e.numero === numero);
+  const episode = await unEpisode(fiche.id, saison, numero);
   if (!episode) return introuvable(page);
   page.montrer(`
     ${lienRetour(`#/oeuvre/${sur(fiche.adresse)}/saison-${saison}`, selonLangue(fiche, 'titre'))}
     <p class="discret">${t('saison')} ${saison} · ${t('episode')} ${numero}</p>
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
     <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
+    <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
     <p class="explication">${t('discussionVide')}</p>`);
 }
 

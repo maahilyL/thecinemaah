@@ -100,14 +100,16 @@ async function lireOeuvre(categorie, id) {
       const [lotFr, lotEn] = await Promise.all(
         Object.values(LANGUES).map((language) => tmdb(`tv/${id}`, { language, append_to_response })));
       for (const n of saisons.slice(i, i + 20)) {
-        const titresEn = new Map(
-          (lotEn['season/' + n]?.episodes || []).map((e) => [e.episode_number, e.name]));
+        const enAnglais = new Map(
+          (lotEn['season/' + n]?.episodes || []).map((e) => [e.episode_number, e]));
         for (const e of lotFr['season/' + n]?.episodes || []) {
           episodes.push({
             saison: n,
             numero: e.episode_number,
             titre_fr: e.name || null,
-            titre_en: titresEn.get(e.episode_number) || null,
+            titre_en: enAnglais.get(e.episode_number)?.name || null,
+            resume_fr: e.overview || null,
+            resume_en: enAnglais.get(e.episode_number)?.overview || null,
             date_diffusion: e.air_date || null
           });
         }

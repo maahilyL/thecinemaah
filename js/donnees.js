@@ -118,6 +118,16 @@ export async function lesEpisodes(oeuvreId) {
   }
 }
 
+// Un seul épisode, avec son résumé, ou null s'il n'existe pas.
+export async function unEpisode(oeuvreId, saison, numero) {
+  const { data, error } = await supabase
+    .from('episodes')
+    .select('saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion')
+    .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function retirerFiche(id) {
   const { error } = await supabase.from('oeuvres').delete().eq('id', id);
   if (error) throw error;
