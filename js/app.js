@@ -12,6 +12,8 @@
 //   #/oeuvre/the-bear              une fiche
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
 //   #/oeuvre/the-bear/saison-1/episode-3
+//   #/favoris, #/favoris/…         mes favoris, ceux d'un autre membre
+//   #/enregistres, #/enregistres/… mes publications enregistrées, celles d'un membre (pour M)
 //   #/a-propos
 //
 // Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
@@ -27,6 +29,9 @@ import {
 import {
   ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
 } from './publications.js';
+import { ecranFavoris, ecranEnregistres } from './favoris.js';
+import { aDuNouveau, chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
+import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { sur, introuvable } from './commun.js';
 
 const zone = document.getElementById('app');
@@ -197,13 +202,15 @@ function dessinerMenu() {
     ['fil', t('leFil')],
     ...categories.map((c) => [c.cle, nomCategorie(c)]),
     ['rechercher', t('rechercher')],
+    ['favoris', t('mesFavoris'), aDuNouveau()],
+    ['enregistres', t('enregistres')],
     ['a-propos', t('aPropos')]
   ];
   menu.setAttribute('aria-label', t('menu'));
   menu.innerHTML = `
     <button type="button" class="lien" id="fermer-menu">${t('fermer')}</button>
-    <nav>${liens.map(([ecran, nom]) => `
-      <a href="#/${sur(ecran)}" ${location.hash === '#/' + ecran ? 'aria-current="page"' : ''}>${sur(nom)}</a>`).join('')}
+    <nav>${liens.map(([ecran, nom, point]) => `
+      <a href="#/${sur(ecran)}" ${location.hash === '#/' + ecran ? 'aria-current="page"' : ''}>${sur(nom)}${point ? ` <span class="point" role="img" aria-label="${t('duNouveau')}"></span>` : ''}</a>`).join('')}
     </nav>
     <button type="button" class="lien" id="deconnexion">${t('seDeconnecter')}</button>`;
 }
@@ -212,9 +219,14 @@ menu.addEventListener('click', async (e) => {
   // Toucher un lien, « Fermer » ou l'extérieur du menu le referme.
   if (e.target === menu || e.target.closest('a, button')) menu.close();
   if (e.target.id === 'deconnexion') {
+    // Ce téléphone ne doit plus recevoir les notifications de cette personne.
+    try { await desactiverNotifications(); } catch (erreur) {
+      console.warn('notifications', erreur && erreur.message);
+    }
     await seDeconnecter();
     oublierBrouillons();
     oublierPseudos();
+    oublierNouveautes();
     moi = null;
     aller('connexion');
   }
@@ -245,6 +257,8 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
   if (ecran === 'rechercher') return ecranRecherche(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
+  const liste = ecran.match(/^(favoris|enregistres)(?:\/([0-9a-f-]{36}))?$/);
+  if (liste) return (liste[1] === 'favoris' ? ecranFavoris : ecranEnregistres)(page, liste[2]);
   const publication = ecran.match(/^publication\/(\d+)$/);
   if (publication) return ecranPublication(page, Number(publication[1]));
   const categorie = categories.find((c) => c.cle === ecran);
@@ -296,6 +310,7 @@ async function afficher() {
     montrer(contenu) {
       if (monPassage !== passage) return false;
       zone.innerHTML = cadre(contenu);
+      dessinerPoint();
       return true;
     }
   };
@@ -324,6 +339,15 @@ async function afficher() {
   }
 }
 
+// Le point : on regarde s'il y a du nouveau à l'ouverture, au retour dans
+// l'appli, puis une fois par minute.
+function regarderNouveautes() {
+  if (moi && !document.hidden) chargerNouveautes();
+}
+setInterval(regarderNouveautes, 60000);
+document.addEventListener('visibilitychange', regarderNouveautes);
+
+preparerNotifications(aller);
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); afficher(); });
 dessinerLienLangue();
-afficher();
+afficher().then(regarderNouveautes);

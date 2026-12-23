@@ -5,11 +5,13 @@ import {
   publicationsDe, publicationsDuFil, unePublication, publier, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
-  uneFiche, unEpisode
+  uneFiche, unEpisode, prevenirLesFavoris,
+  lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, lienRetour, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
+import { publicationOuverte } from './nouveautes.js';
 
 const IMAGES_MAX = 4;
 
@@ -26,6 +28,37 @@ const nomDe = (auteur) => sur(pseudos.get(auteur) || t('ancienMembre'));
 
 export function oublierPseudos() {
   pseudos = new Map();
+  gardees.clear();
+}
+
+// --- Enregistrer une publication pour la retrouver plus tard ---
+
+const gardees = new Set(); // les numéros des publications que j'ai enregistrées
+
+async function chargerGardees(ids) {
+  try {
+    const miennes = await lesquellesEnregistrees(ids);
+    ids.forEach((id) => (miennes.has(id) ? gardees.add(id) : gardees.delete(id)));
+  } catch (erreur) {
+    console.warn('enregistrées', erreur && erreur.message); // on peut lire quand même
+  }
+}
+
+const boutonGarder = (id) => `<button type="button" class="lien" data-garder="${id}"
+  aria-pressed="${gardees.has(id)}">${t(gardees.has(id) ? 'dejaEnregistre' : 'garder')}</button>`;
+
+async function basculerGarde(bouton) {
+  const id = Number(bouton.dataset.garder);
+  bouton.disabled = true;
+  try {
+    if (gardees.has(id)) { await retirerEnregistrement(id); gardees.delete(id); }
+    else { await enregistrerPublication(id); gardees.add(id); }
+    bouton.outerHTML = boutonGarder(id);
+  } catch (erreur) {
+    console.warn('enregistrer', erreur && erreur.message);
+    bouton.disabled = false;
+    alert(t('petitProbleme'));
+  }
 }
 
 // --- Afficher des publications ---
@@ -58,7 +91,10 @@ function carte(p, adresses, avecEtiquette) {
     ${signature(p.auteur, p.creee_le, p.modifiee_le)}
     ${p.texte ? `<p class="texte texte-court">${sur(p.texte)}</p>` : ''}
     ${lesImages(p.images, adresses)}
-    <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
+    <p class="actions">
+      <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
+      ${boutonGarder(p.id)}
+    </p>
   </article>`;
 }
 
@@ -72,7 +108,8 @@ async function remplir(zone, charger, avecEtiquette, phraseVide) {
   async function dessiner(liste, avant) {
     const [adresses] = await Promise.all([
       adressesImages(liste.flatMap((p) => p.images)),
-      chargerPseudos(liste.map((p) => p.auteur))
+      chargerPseudos(liste.map((p) => p.auteur)),
+      chargerGardees(liste.map((p) => p.id))
     ]);
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
     else {
@@ -94,6 +131,10 @@ async function remplir(zone, charger, avecEtiquette, phraseVide) {
     });
   }
 
+  zone.addEventListener('click', (e) => {
+    const bouton = e.target.closest('[data-garder]');
+    if (bouton) basculerGarde(bouton);
+  });
   zone.innerHTML = `<p class="explication">${t('chargement')}</p>`;
   try {
     await dessiner(await charger(LOT));
@@ -123,6 +164,11 @@ export function remplirPublications(oeuvre, episode) {
     remplir(zone, (n, avant) => publicationsDe(oeuvre.id, episode ? episode.id : null, n, avant),
       false, t('discussionVide'));
   }
+}
+
+export function remplirEnregistrees(membre, phraseVide) {
+  remplir(document.getElementById('publications'),
+    (n, avant) => publicationsEnregistrees(membre, n, avant), true, phraseVide);
 }
 
 export function ecranFil(page) {
@@ -272,12 +318,13 @@ export async function ecranPublier(page, adresse, saison, numero) {
       envoyer.disabled = true;
       message.textContent = t('publicationEnCours');
       try {
-        await publier({
+        const nouvelle = await publier({
           oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
           texte: texte.value.trim(), images, dossier: page.moi.id
         });
         localStorage.removeItem(cle);
         imagesEnCours.delete(niveau);
+        if (page.admin && oeuvre.categorie === 'series') prevenirLesFavoris('publication', nouvelle);
         // « replace » : revenir en arrière ne ramène pas sur le formulaire vide.
         if (form.isConnected) location.replace('#/' + niveau);
       } catch (erreur) {
@@ -297,15 +344,18 @@ export async function ecranPublication(page, id) {
   let commentaires = await commentairesDe(id);
   const [adresses] = await Promise.all([
     adressesImages(p.images),
-    chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)])
+    chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)]),
+    chargerGardees([p.id])
   ]);
 
   const actions = (quoi, element) => {
     const mien = element.auteur === page.moi.id;
-    if (!mien && !page.admin) return '';
+    const garder = quoi === 'publication' ? boutonGarder(element.id) : '';
+    if (!mien && !page.admin && !garder) return '';
     return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
+      ${garder}
       ${mien ? `<button type="button" class="lien" data-action="modifier">${t('modifier')}</button>` : ''}
-      <button type="button" class="lien" data-action="supprimer">${t('supprimer')}</button></p>`;
+      ${mien || page.admin ? `<button type="button" class="lien" data-action="supprimer">${t('supprimer')}</button>` : ''}</p>`;
   };
 
   if (!page.montrer(`
@@ -321,6 +371,7 @@ export async function ecranPublication(page, id) {
       <div id="liste-commentaires"></div>
       <div id="zone-commenter"></div>
     </div>`)) return;
+  publicationOuverte(id);
 
   const liste = document.getElementById('liste-commentaires');
   const zone = document.getElementById('zone-commenter');
@@ -364,7 +415,8 @@ export async function ecranPublication(page, id) {
       valeur: localStorage.getItem(cle) || '',
       frappe: (v) => localStorage.setItem(cle, v),
       action: async (texte) => {
-        await commenter(id, texte);
+        const nouveau = await commenter(id, texte);
+        if (page.admin) prevenirLesFavoris('commentaire', nouveau);
         localStorage.removeItem(cle);
         formulaireCommenter();
         await rechargerCommentaires();
@@ -411,6 +463,8 @@ export async function ecranPublication(page, id) {
   }
 
   document.getElementById('page-publication').addEventListener('click', (e) => {
+    const garder = e.target.closest('[data-garder]');
+    if (garder) { basculerGarde(garder); return; }
     const bouton = e.target.closest('[data-action]');
     if (!bouton) return;
     const { quoi, id: numero } = bouton.parentElement.dataset;

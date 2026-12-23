@@ -9,7 +9,7 @@
 
   function quelquunEcrit() {
     if (document.querySelector('.apercus img')) return true;
-    return Array.prototype.some.call(document.querySelectorAll('textarea, input'),
+    return Array.prototype.some.call(document.querySelectorAll('textarea, input:not([type=checkbox])'),
       function (champ) { return champ.value; });
   }
 

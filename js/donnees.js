@@ -10,6 +10,9 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const ADRESSE_SUPABASE = 'https://ccqsdmhfeszypmfjipmg.supabase.co';
 const CLE_PUBLIQUE = 'sb_publishable_DXNoWyQ6WrogxkYJVWGy_A_bfJ6Sut8';
 
+// Clé PUBLIQUE des notifications. L'autre moitié, secrète, est dans les secrets de Supabase.
+export const CLE_NOTIFICATIONS = 'BA7F2RYvXgnw2oUBdFVoFFkNkbdIL-aw66SQq8PeqUFZdprjx9cCnnt-80csoOpXWE_-qsT1byiu7gSnxIUpt18';
+
 const supabase = createClient(ADRESSE_SUPABASE, CLE_PUBLIQUE, {
   auth: {
     persistSession: true,     // rester connecté entre deux ouvertures de l'appli
@@ -40,17 +43,21 @@ export async function connexionActuelle() {
   return data.session;
 }
 
+// Le numéro de la personne connectée, retenu par maFiche().
+let monId = null;
+
 // La fiche de la personne connectée dans la table des membres
-// (numéro, rôle, pseudo, langue), ou null si elle n'y est plus.
+// (numéro, rôle, pseudo, langue, favoris visibles), ou null si elle n'y est plus.
 export async function maFiche() {
   const session = await connexionActuelle();
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, role, pseudo, langue')
+    .select('id, role, pseudo, langue, favoris_visibles')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
+  monId = data && data.id;
   return data;
 }
 
@@ -73,7 +80,7 @@ export async function lesCategories() {
   return data;
 }
 
-const POUR_LISTE = 'adresse, categorie, titre_fr, titre_en, affiche_fr, affiche_en, date_sortie';
+const POUR_LISTE = 'id, adresse, categorie, titre_fr, titre_en, affiche_fr, affiche_en, date_sortie';
 
 // Les fiches d'une rubrique, la dernière ajoutée en premier.
 export async function fichesDeCategorie(categorie) {
@@ -225,7 +232,7 @@ export async function unePublication(id) {
   return data;
 }
 
-// Envoie d'abord les images, puis enregistre la publication.
+// Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
 export async function publier({ oeuvreId, episodeId, texte, images, dossier }) {
   const chemins = [];
   try {
@@ -236,9 +243,11 @@ export async function publier({ oeuvreId, episodeId, texte, images, dossier }) {
       if (error) throw error;
       chemins.push(chemin);
     }
-    const { error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins });
+    const { data, error } = await supabase.from('publications')
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins })
+      .select('id').single();
     if (error) throw error;
+    return data.id;
   } catch (erreur) {
     await effacerImages(chemins); // ne pas laisser d'images qui ne servent à rien
     throw erreur;
@@ -285,10 +294,12 @@ export async function commentairesDe(publicationId) {
   return data;
 }
 
+// Donne le numéro du nouveau commentaire.
 export async function commenter(publicationId, texte) {
-  const { error } = await supabase.from('commentaires')
-    .insert({ publication_id: publicationId, texte });
+  const { data, error } = await supabase.from('commentaires')
+    .insert({ publication_id: publicationId, texte }).select('id').single();
   if (error) throw error;
+  return data.id;
 }
 
 export async function modifierCommentaire(id, texte) {
@@ -299,4 +310,129 @@ export async function modifierCommentaire(id, texte) {
 export async function supprimerCommentaire(id) {
   const { error } = await supabase.from('commentaires').delete().eq('id', id);
   if (error) throw error;
+}
+
+// --- Les favoris (séries et films) ---
+
+// Déjà fait depuis un autre téléphone : ce n'est pas une erreur.
+const dejaFait = (error) => error && error.code === '23505';
+
+export async function estFavori(oeuvreId) {
+  const { data, error } = await supabase.from('favoris').select('oeuvre_id')
+    .eq('membre', monId).eq('oeuvre_id', oeuvreId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function ajouterFavori(oeuvreId) {
+  const { error } = await supabase.from('favoris').insert({ oeuvre_id: oeuvreId });
+  if (error && !dejaFait(error)) throw error;
+}
+
+export async function retirerFavori(oeuvreId) {
+  const { error } = await supabase.from('favoris').delete()
+    .eq('membre', monId).eq('oeuvre_id', oeuvreId);
+  if (error) throw error;
+}
+
+// Les favoris d'un membre, le dernier ajouté en premier.
+// La base ne donne que ceux qu'on a le droit de voir.
+export async function favorisDe(membre) {
+  const { data, error } = await supabase.from('favoris')
+    .select(`ajoute_le, oeuvres(${POUR_LISTE})`)
+    .eq('membre', membre).order('ajoute_le', { ascending: false });
+  if (error) throw error;
+  return data.map((f) => f.oeuvres);
+}
+
+// Les autres membres dont on peut voir quelque chose dans cette table.
+async function autresMembresDans(table) {
+  const { data, error } = await supabase.from(table).select('membre').neq('membre', monId);
+  if (error) throw error;
+  return [...new Set(data.map((l) => l.membre))];
+}
+export const membresAvecFavoris = () => autresMembresDans('favoris');
+export const membresAvecEnregistrements = () => autresMembresDans('enregistrements');
+
+export async function reglerFavorisVisibles(visibles) {
+  const { error } = await supabase.rpc('regler_favoris_visibles', { visibles });
+  if (error) throw error;
+}
+
+// Ce que l'administratrice a écrit de nouveau sur mes séries favorites, le plus récent d'abord.
+export async function mesNouveautes() {
+  const { data, error } = await supabase.rpc('mes_nouveautes');
+  if (error) throw error;
+  return data;
+}
+
+export async function marquerVu(oeuvreId, jusqua) {
+  const { error } = await supabase.rpc('marquer_vu', { oeuvre: oeuvreId, jusqua });
+  if (error) throw error;
+}
+
+// --- Les publications enregistrées ---
+
+// Parmi ces publications, celles que j'ai enregistrées.
+export async function lesquellesEnregistrees(ids) {
+  if (!ids.length) return new Set();
+  const { data, error } = await supabase.from('enregistrements').select('publication_id')
+    .eq('membre', monId).in('publication_id', ids);
+  if (error) throw error;
+  return new Set(data.map((l) => l.publication_id));
+}
+
+export async function enregistrerPublication(id) {
+  const { error } = await supabase.from('enregistrements').insert({ publication_id: id });
+  if (error && !dejaFait(error)) throw error;
+}
+
+export async function retirerEnregistrement(id) {
+  const { error } = await supabase.from('enregistrements').delete()
+    .eq('membre', monId).eq('publication_id', id);
+  if (error) throw error;
+}
+
+export function publicationsEnregistrees(membre, combien, avant) {
+  return lirePublications(supabase.from('publications')
+    .select(POUR_PUBLICATION + ', enregistrements!inner(membre)')
+    .eq('enregistrements.membre', membre), combien, avant);
+}
+
+// --- Les notifications, envoyées par la petite fonction « notifier » rangée dans Supabase ---
+
+export async function telephoneAbonne(endpoint) {
+  const { data, error } = await supabase.from('abonnements').select('endpoint')
+    .eq('endpoint', endpoint).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function abonnerTelephone(adresse, cle, secret) {
+  const { error } = await supabase.rpc('abonner', { adresse, cle, secret });
+  if (error) throw error;
+}
+
+export async function desabonnerTelephone(endpoint) {
+  const { error } = await supabase.from('abonnements').delete().eq('endpoint', endpoint);
+  if (error) throw error;
+}
+
+async function notifier(demande) {
+  const { data, error } = await supabase.functions.invoke('notifier', { body: demande });
+  if (error) throw error;
+  return data.envoyees;
+}
+
+// Répond true si la notification d'essai est bien partie.
+export async function essayerNotification(endpoint) {
+  return await notifier({ action: 'essai', endpoint }) > 0;
+}
+
+// quoi : 'publication' ou 'commentaire'. Réservé à l'administratrice.
+// Un échec n'empêche pas de publier : le point dans l'appli reste là.
+export async function prevenirLesFavoris(quoi, id) {
+  try { await notifier({ action: quoi, id }); } catch (erreur) {
+    console.warn('notifications pas envoyées', erreur && erreur.message);
+  }
 }

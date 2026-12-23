@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 racine = Path(__file__).resolve().parent.parent
-fichiers = ['index.html', 'style.css', 'manifest.webmanifest']
+fichiers = ['index.html', 'style.css', 'manifest.webmanifest', 'sw.js']
 fichiers += sorted(f'js/{f.name}' for f in (racine / 'js').glob('*.js'))
 
 empreinte = hashlib.sha256()

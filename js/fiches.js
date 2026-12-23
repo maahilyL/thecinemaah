@@ -6,11 +6,13 @@
 
 import {
   fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
-  chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications
+  chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
+  estFavori, ajouterFavori, retirerFavori
 } from './donnees.js';
-import { t, combien, langueActuelle, dateLisible } from './textes.js';
+import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
 import { sur, selonLangue, lienRetour, introuvable } from './commun.js';
 import { blocPublications, remplirPublications } from './publications.js';
+import { nouveautesDeLaFiche } from './nouveautes.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
 
@@ -29,12 +31,13 @@ const annee = (date) => (date || '').slice(0, 4);
 const aujourdhui = () => new Date().toLocaleDateString('sv'); // 2026-12-23
 const PAS_SORTI = ['Rumored', 'Planned', 'In Production', 'Post Production', 'Pilot'];
 
-function grille(fiches) {
+// « signalees » : les numéros des séries où il y a du nouveau (un point est affiché).
+export function grille(fiches, signalees = new Set()) {
   return `<ul class="grille">${fiches.map((f) => {
     const titre = selonLangue(f, 'titre');
     return `<li><a href="#/oeuvre/${sur(f.adresse)}">
       ${affiche(selonLangue(f, 'affiche'), titre)}
-      <span class="grille-titre">${sur(titre)}</span>
+      <span class="grille-titre">${signalees.has(f.id) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${sur(titre)}</span>
       <span class="discret">${annee(f.date_sortie)}</span>
     </a></li>`;
   }).join('')}</ul>`;
@@ -133,10 +136,14 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
   const estSerie = fiche.categorie === 'series';
-  const [episodes, nombres] = estSerie
-    ? await Promise.all([lesEpisodes(fiche.id), publicationsParEpisode(fiche.id)])
-    : [[], new Map()];
-  if (!dessinerFiche(page, fiche, episodes, nombres, saisonOuverte)) return;
+  const [favori, episodes, nombres, nouvelles] = await Promise.all([
+    estFavori(fiche.id),
+    estSerie ? lesEpisodes(fiche.id) : [],
+    estSerie ? publicationsParEpisode(fiche.id) : new Map(),
+    estSerie ? nouveautesDeLaFiche(fiche.id) : []
+  ]);
+  const autour = { favori, nombres, nouvelles, saisonOuverte };
+  if (!dessinerFiche(page, fiche, episodes, autour)) return;
 
   // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates).
   if (Date.now() - new Date(fiche.mise_a_jour_le) < 24 * 60 * 60 * 1000) return;
@@ -148,14 +155,28 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     // Redessiner seulement si quelque chose a changé, pour ne pas bousculer la lecture.
     const avant = JSON.stringify([{ ...fiche, mise_a_jour_le: '' }, episodes]);
     if (avant !== JSON.stringify([{ ...neuve, mise_a_jour_le: '' }, neufs])) {
-      dessinerFiche(page, neuve, neufs, nombres, saisonOuverte);
+      dessinerFiche(page, neuve, neufs, autour);
     }
   } catch (erreur) {
     console.warn('mise à jour de la fiche', erreur && erreur.message);
   }
 }
 
-function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
+// Où l'administratrice a écrit du nouveau, sans montrer quoi (contre les spoilers).
+function blocNouvelles(nouvelles) {
+  if (!nouvelles.length) return '';
+  return `<section class="nouvelles">
+    <h2 class="sous-titre"><span class="point"></span> ${t('duNouveau')}</h2>
+    <ul class="liste">${nouvelles.map((n) => `
+      <li><a class="ligne-membre" href="#/publication/${n.publication_id}">
+        ${n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : t('surLaSerie')}
+        <span class="discret">${momentLisible(n.quand)}</span></a></li>`).join('')}
+    </ul>
+  </section>`;
+}
+
+function dessinerFiche(page, fiche, episodes, autour) {
+  const { nombres, nouvelles, saisonOuverte } = autour;
   const titre = selonLangue(fiche, 'titre');
   const categorie = page.categories.find((c) => c.cle === fiche.categorie);
   const estSerie = fiche.categorie === 'series';
@@ -181,8 +202,10 @@ function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
         <h1 class="titre-page">${sur(titre)}</h1>
         ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
         ${infos.map((i) => `<p class="discret">${sur(i)}</p>`).join('')}
+        <button type="button" class="bouton-favori" id="favori"></button>
       </div>
     </div>
+    ${blocNouvelles(nouvelles)}
     <p class="description">${sur(selonLangue(fiche, 'description'))}</p>
     ${[...saisons].map(([numero, liste]) => `
       <details class="saison" id="saison-${numero}" ${numero === ouverte ? 'open' : ''}>
@@ -202,6 +225,7 @@ function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
       <p class="message" id="message" role="status"></p>` : ''}`);
   if (!affichee) return false;
   remplirPublications(fiche);
+  brancherFavori(fiche, autour);
 
   if (saisonOuverte) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
   document.getElementById('retirer')?.addEventListener('click', async () => {
@@ -216,6 +240,27 @@ function dessinerFiche(page, fiche, episodes, nombres, saisonOuverte) {
     }
   });
   return true;
+}
+
+function brancherFavori(fiche, autour) {
+  const bouton = document.getElementById('favori');
+  const dessiner = () => {
+    bouton.textContent = t(autour.favori ? 'dansMesFavoris' : 'ajouterFavoris');
+    bouton.setAttribute('aria-pressed', autour.favori);
+  };
+  dessiner();
+  bouton.addEventListener('click', async () => {
+    bouton.disabled = true;
+    try {
+      await (autour.favori ? retirerFavori : ajouterFavori)(fiche.id);
+      autour.favori = !autour.favori;
+      dessiner();
+    } catch (erreur) {
+      console.warn('favori', erreur && erreur.message);
+      alert(t('petitProbleme'));
+    }
+    bouton.disabled = false;
+  });
 }
 
 export async function ecranEpisode(page, adresse, saison, numero) {

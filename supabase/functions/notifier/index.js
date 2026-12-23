@@ -1,0 +1,181 @@
+// Envoie les notifications sur les téléphones, installée chez Supabase.
+//
+//   { action: 'essai', endpoint }          un membre vérifie que son téléphone reçoit bien
+//   { action: 'publication', id }          l'administratrice vient de publier
+//   { action: 'commentaire', id }          l'administratrice vient de commenter
+//
+// Sont prévenus : les membres qui ont mis la série en favori. La notification dit
+// où l'administratrice a écrit, jamais ce qu'elle a écrit (contre les spoilers).
+
+import webpush from 'npm:web-push@3.6.7';
+
+const BASE = Deno.env.get('SUPABASE_URL');
+const VAPID_PUBLIQUE = Deno.env.get('VAPID_PUBLIQUE');
+const VAPID_PRIVEE = Deno.env.get('VAPID_PRIVEE');
+const SITE = 'https://maahilyl.github.io/thecinemaah/';
+
+// Mêmes outils que dans la fonction « tmdb ».
+function cleSupabase(ancienNom, nouveauNom) {
+  const nouvelles = Deno.env.get(nouveauNom);
+  if (nouvelles) {
+    try {
+      const valeur = Object.values(JSON.parse(nouvelles))[0];
+      if (valeur) return valeur;
+    } catch { /* on essaie l'autre nom */ }
+  }
+  return Deno.env.get(ancienNom);
+}
+const CLE_PUBLIQUE = cleSupabase('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS');
+const CLE_SERVEUR = cleSupabase('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
+
+const ENTETES = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json'
+};
+const repondre = (contenu, statut = 200) =>
+  new Response(JSON.stringify(contenu), { status: statut, headers: ENTETES });
+
+class Refus extends Error {
+  constructor(raison, statut) { super(raison); this.statut = statut; }
+}
+
+async function base(chemin, { cle = CLE_SERVEUR, jeton, methode = 'GET', corps } = {}) {
+  const entetes = { apikey: cle, 'Content-Type': 'application/json' };
+  if (jeton) entetes.Authorization = jeton;
+  else if (!cle.startsWith('sb_')) entetes.Authorization = 'Bearer ' + cle;
+  const reponse = await fetch(`${BASE}/rest/v1/${chemin}`, {
+    method: methode, headers: entetes, body: corps && JSON.stringify(corps)
+  });
+  const texte = await reponse.text();
+  if (!reponse.ok) {
+    if (jeton && (reponse.status === 401 || reponse.status === 403)) throw new Refus('non_connecte', 401);
+    throw new Error(`base ${reponse.status} : ${texte}`);
+  }
+  return texte ? JSON.parse(texte) : null;
+}
+
+// Le numéro de la personne connectée, demandé à la base en son nom.
+async function quiEstCe(jeton) {
+  if (!jeton) throw new Refus('non_connecte', 401);
+  const id = await base('rpc/mon_id', { cle: CLE_PUBLIQUE, jeton, methode: 'POST', corps: {} });
+  if (!id) throw new Refus('interdit', 403);
+  return id;
+}
+
+const TEXTES = {
+  fr: {
+    essai: ['The Cinemaah', 'Les notifications sont activées.'],
+    titre: (nom, oeuvre) => `${nom} a écrit sur ${oeuvre}`,
+    episode: (s, n) => `Saison ${s}, épisode ${n}`,
+    general: 'Touche pour lire.'
+  },
+  en: {
+    essai: ['The Cinemaah', 'Notifications are on.'],
+    titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
+    episode: (s, n) => `Season ${s}, episode ${n}`,
+    general: 'Tap to read.'
+  }
+};
+const langueDe = (membre) => (membre && membre.langue === 'en' ? 'en' : 'fr');
+
+async function envoyer(abonnement, message) {
+  const demande = webpush.generateRequestDetails(
+    { endpoint: abonnement.endpoint, keys: { p256dh: abonnement.p256dh, auth: abonnement.auth } },
+    JSON.stringify(message),
+    {
+      vapidDetails: { subject: SITE, publicKey: VAPID_PUBLIQUE, privateKey: VAPID_PRIVEE },
+      TTL: 24 * 60 * 60
+    }
+  );
+  const { 'Content-Length': _, ...entetes } = demande.headers;
+  const reponse = await fetch(demande.endpoint, {
+    method: 'POST', headers: entetes, body: demande.body, signal: AbortSignal.timeout(15000)
+  });
+  if (reponse.status === 404 || reponse.status === 410) {
+    // Le téléphone n'accepte plus les notifications : on l'oublie.
+    await base('abonnements?endpoint=eq.' + encodeURIComponent(abonnement.endpoint), { methode: 'DELETE' });
+    return false;
+  }
+  if (!reponse.ok) {
+    console.error('envoi refusé', new URL(demande.endpoint).host, reponse.status, (await reponse.text()).slice(0, 200));
+    return false;
+  }
+  return true;
+}
+
+async function essai(moi, endpoint) {
+  const [abonnement] = await base(
+    `abonnements?select=endpoint,p256dh,auth&membre=eq.${moi}&endpoint=eq.${encodeURIComponent(endpoint)}`);
+  if (!abonnement) throw new Refus('introuvable', 404);
+  const [membre] = await base(`membres?select=langue&id=eq.${moi}`);
+  const [titre, texte] = TEXTES[langueDe(membre)].essai;
+  return { envoyees: await envoyer(abonnement, { titre, texte, adresse: '#/favoris' }) ? 1 : 0 };
+}
+
+async function prevenir(moi, quoi, id) {
+  const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
+  if (!auteur || auteur.role !== 'administratrice') throw new Refus('interdit', 403);
+
+  let publicationId = id;
+  if (quoi === 'commentaire') {
+    const [c] = await base(`commentaires?select=publication_id,auteur,cree_le&id=eq.${id}`);
+    verifierRecent(c, moi, c && c.cree_le);
+    publicationId = c.publication_id;
+  }
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,`
+    + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
+  if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
+  if (!p || p.oeuvres.categorie !== 'series') return { envoyees: 0 };
+
+  const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
+  if (!favoris.length) return { envoyees: 0 };
+  const ids = favoris.map((f) => f.membre).join(',');
+  const [membres, abonnements] = await Promise.all([
+    base(`membres?select=id,langue&id=in.(${ids})`),
+    base(`abonnements?select=endpoint,p256dh,auth,membre&membre=in.(${ids})`)
+  ]);
+  const langues = new Map(membres.map((m) => [m.id, langueDe(m)]));
+  const resultats = await Promise.allSettled(abonnements.map((a) => {
+    const langue = langues.get(a.membre) || 'fr';
+    const mots = TEXTES[langue];
+    return envoyer(a, {
+      titre: mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
+      texte: p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
+      adresse: '#/publication/' + p.id
+    });
+  }));
+  return { envoyees: resultats.filter((r) => r.status === 'fulfilled' && r.value).length };
+}
+
+// Seulement ce qu'elle vient d'écrire elle-même, pour ne pas prévenir deux fois plus tard.
+function verifierRecent(element, moi, date) {
+  if (!element || element.auteur !== moi) throw new Refus('introuvable', 404);
+  if (Date.now() - new Date(date).getTime() > 10 * 60 * 1000) throw new Refus('trop_ancien', 400);
+}
+
+const estNumero = (n) => Number.isInteger(n) && n > 0;
+
+export async function traiter(requete) {
+  if (requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: ENTETES });
+  if (requete.method !== 'POST') return repondre({ erreur: 'methode' }, 405);
+  try {
+    if (!BASE || !VAPID_PUBLIQUE || !VAPID_PRIVEE || !CLE_PUBLIQUE || !CLE_SERVEUR) throw new Error('réglage manquant');
+    const moi = await quiEstCe(requete.headers.get('Authorization'));
+    const demande = await requete.json().catch(() => ({}));
+    if (demande.action === 'essai' && typeof demande.endpoint === 'string') {
+      return repondre(await essai(moi, demande.endpoint));
+    }
+    if ((demande.action === 'publication' || demande.action === 'commentaire') && estNumero(demande.id)) {
+      return repondre(await prevenir(moi, demande.action, demande.id));
+    }
+    throw new Refus('demande_invalide', 400);
+  } catch (erreur) {
+    if (erreur instanceof Refus) return repondre({ erreur: erreur.message }, erreur.statut);
+    console.error(erreur.message);
+    return repondre({ erreur: 'probleme' }, 500);
+  }
+}
+
+Deno.serve(traiter);
