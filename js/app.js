@@ -5,10 +5,14 @@
 //   #/connexion  taper son adresse
 //   #/code       taper le code reçu par mail
 //   #/fil        le fil (vide pour l'instant)
+//
+// Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
 
 import {
-  demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter
+  demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
+  enregistrerLangue
 } from './donnees.js';
+import { t, langueActuelle, changerLangue } from './textes.js';
 
 const zone = document.getElementById('app');
 
@@ -21,31 +25,73 @@ function aller(ecran) {
 }
 
 function messageErreur(erreur) {
-  const texte = (erreur && (erreur.message || '')).toLowerCase();
-  const code = erreur && erreur.status;
-  if (code === 403 || texte.includes('pas invitée') || texte.includes('not allowed') || texte.includes('signups not allowed')) {
-    return "Cette adresse n'est pas invitée.";
-  }
-  if (code === 429 || texte.includes('rate limit') || texte.includes('security purposes')) {
-    return 'Trop de demandes. Attends une minute avant de redemander un code.';
-  }
-  if (texte.includes('expired') || texte.includes('invalid')) {
-    return "Ce code n'est pas bon, ou il a expiré.";
-  }
-  return "Quelque chose n'a pas marché. Réessaie dans un instant.";
+  const texte = ((erreur && erreur.message) || '').toLowerCase();
+  const nom = (erreur && erreur.code) || '';
+  const statut = erreur && erreur.status;
+  // Le mauvais code d'abord : Supabase le signale avec le même numéro (403)
+  // qu'une adresse pas invitée.
+  if (nom === 'otp_expired' || texte.includes('expired')) return t('mauvaisCode');
+  if (nom === 'email_address_invalid' || nom === 'validation_failed') return t('tapeAdresse');
+  if (statut === 429) return t('tropDeDemandes');
+  if (statut === 403) return t('pasInvitee');
+  return t('petitProbleme');
 }
+
+// --- La langue ---
+
+// Vrai quand la personne vient de toucher le lien de langue et que ce choix
+// n'est pas encore enregistré dans Supabase (elle n'était pas connectée).
+const CHOIX_EN_ATTENTE = 'langue-a-enregistrer';
+
+// Une fois connecté : un choix tout juste fait est enregistré dans Supabase ;
+// sinon, on reprend la langue déjà enregistrée pour ce membre.
+async function accorderLangue(fiche) {
+  if (localStorage.getItem(CHOIX_EN_ATTENTE)) {
+    try {
+      await enregistrerLangue(langueActuelle());
+      localStorage.removeItem(CHOIX_EN_ATTENTE);
+    } catch (erreur) {
+      // Pas grave : la langue change quand même à l'écran, on réessaiera.
+      console.warn('langue pas enregistrée', erreur && erreur.message);
+    }
+  } else if (fiche.langue) {
+    changerLangue(fiche.langue);
+  }
+  dessinerLienLangue();
+}
+
+const lienLangue = document.getElementById('lien-langue');
+
+function dessinerLienLangue() {
+  const autre = langueActuelle() === 'fr' ? 'en' : 'fr';
+  lienLangue.textContent = autre === 'en' ? 'English' : 'Français';
+  lienLangue.lang = autre;
+}
+
+lienLangue.addEventListener('click', async () => {
+  // Garder ce qui est déjà tapé dans l'écran en cours.
+  const tapes = [...zone.querySelectorAll('input')].map((champ) => [champ.id, champ.value]);
+  changerLangue(langueActuelle() === 'fr' ? 'en' : 'fr');
+  localStorage.setItem(CHOIX_EN_ATTENTE, 'oui');
+  dessinerLienLangue();
+  await afficher();
+  for (const [id, valeur] of tapes) {
+    const champ = document.getElementById(id);
+    if (champ) champ.value = valeur;
+  }
+});
 
 function ecranConnexion() {
   zone.innerHTML = `
     <section class="ecran ecran-entree">
       <h1 class="titre">The Cinemaah</h1>
-      <p class="accroche">Knock twice</p>
+      <p class="accroche">${t('accroche')}</p>
       <form class="formulaire" id="form-adresse" novalidate>
-        <label for="adresse">Ton adresse mail</label>
+        <label for="adresse">${t('tonAdresse')}</label>
         <input id="adresse" name="adresse" type="email" inputmode="email"
                autocomplete="email" autocapitalize="off" autocorrect="off"
                spellcheck="false" required>
-        <button type="submit">Recevoir un code</button>
+        <button type="submit">${t('recevoirCode')}</button>
         <p class="message" id="message" role="status"></p>
       </form>
     </section>`;
@@ -58,12 +104,12 @@ function ecranConnexion() {
     e.preventDefault();
     const adresse = champ.value.trim().toLowerCase();
     if (!adresse || !adresse.includes('@')) {
-      message.textContent = 'Tape une adresse mail.';
+      message.textContent = t('tapeAdresse');
       return;
     }
     const bouton = form.querySelector('button');
     bouton.disabled = true;
-    message.textContent = 'Envoi du code…';
+    message.textContent = t('envoiCode');
     try {
       await demanderCode(adresse);
       adresseEnCours = adresse;
@@ -82,13 +128,13 @@ function ecranCode() {
     <section class="ecran ecran-entree">
       <h1 class="titre">The Cinemaah</h1>
       <form class="formulaire" id="form-code" novalidate>
-        <p class="explication">Un code à 6 chiffres vient d'être envoyé à <strong></strong></p>
-        <label for="code">Ton code</label>
+        <p class="explication">${t('codeEnvoye')} <strong></strong></p>
+        <label for="code">${t('tonCode')}</label>
         <input id="code" name="code" type="text" inputmode="numeric"
                autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required>
-        <button type="submit">Entrer</button>
+        <button type="submit">${t('entrer')}</button>
         <p class="message" id="message" role="status"></p>
-        <button type="button" class="lien" id="autre-adresse">Changer d'adresse</button>
+        <button type="button" class="lien" id="autre-adresse">${t('autreAdresse')}</button>
       </form>
     </section>`;
   zone.querySelector('.explication strong').textContent = adresseEnCours;
@@ -103,12 +149,12 @@ function ecranCode() {
     e.preventDefault();
     const code = champ.value.replace(/\D/g, '');
     if (code.length !== 6) {
-      message.textContent = 'Le code a 6 chiffres.';
+      message.textContent = t('sixChiffres');
       return;
     }
     const bouton = form.querySelector('button[type=submit]');
     bouton.disabled = true;
-    message.textContent = 'Vérification…';
+    message.textContent = t('verification');
     try {
       await verifierCode(adresseEnCours, code);
       adresseEnCours = '';
@@ -122,12 +168,13 @@ function ecranCode() {
 }
 
 async function ecranFil() {
-  zone.innerHTML = `<section class="ecran"><p class="explication">Chargement…</p></section>`;
+  zone.innerHTML = `<section class="ecran"><p class="explication">${t('chargement')}</p></section>`;
   let fiche;
   try {
     fiche = await maFiche();
+    if (fiche) await accorderLangue(fiche);
   } catch (erreur) {
-    zone.innerHTML = `<section class="ecran"><p class="explication">Impossible de charger le fil. Réessaie dans un instant.</p></section>`;
+    zone.innerHTML = `<section class="ecran"><p class="explication">${t('filIndisponible')}</p></section>`;
     return;
   }
   if (!fiche) {
@@ -136,7 +183,7 @@ async function ecranFil() {
     zone.innerHTML = `
       <section class="ecran ecran-entree">
         <h1 class="titre">The Cinemaah</h1>
-        <p class="explication">Cette adresse n'a plus accès au salon.</p>
+        <p class="explication">${t('plusAcces')}</p>
       </section>`;
     return;
   }
@@ -144,10 +191,10 @@ async function ecranFil() {
     <section class="ecran ecran-fil">
       <header class="entete">
         <span class="entete-titre">The Cinemaah</span>
-        <button type="button" class="lien" id="deconnexion">Se déconnecter</button>
+        <button type="button" class="lien" id="deconnexion">${t('seDeconnecter')}</button>
       </header>
-      <p class="bienvenue">Bienvenue${fiche.role === 'administratrice' ? ', administratrice' : ''}.</p>
-      <p class="explication">Le fil est vide pour l'instant.</p>
+      <p class="bienvenue">${t(fiche.role === 'administratrice' ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
+      <p class="explication">${t('filVide')}</p>
     </section>`;
   document.getElementById('deconnexion').addEventListener('click', async () => {
     await seDeconnecter();
@@ -168,4 +215,5 @@ async function afficher() {
 }
 
 window.addEventListener('hashchange', afficher);
+dessinerLienLangue();
 afficher();

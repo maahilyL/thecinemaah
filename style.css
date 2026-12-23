@@ -18,9 +18,12 @@
   margin: 0;
 }
 
+/* l'écran prend toute la hauteur, le lien de langue reste en bas */
 body {
   min-height: 100vh;
   min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: var(--couleur-fond);
   color: var(--couleur-texte);
   font-family: var(--police);
@@ -28,15 +31,26 @@ body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
+#app {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.pied {
+  text-align: center;
+  padding: 0 var(--marge) 0.5rem;
+}
+
 .ecran {
+  width: 100%;
   max-width: 28rem;
   margin: 0 auto;
   padding: var(--marge);
 }
 
 .ecran-entree {
-  min-height: 100vh;
-  min-height: 100dvh;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;

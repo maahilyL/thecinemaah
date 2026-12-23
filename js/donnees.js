@@ -41,17 +41,23 @@ export async function connexionActuelle() {
 }
 
 // La fiche de la personne connectée dans la table des membres
-// (rôle, pseudo), ou null si elle n'y est plus.
+// (rôle, pseudo, langue), ou null si elle n'y est plus.
 export async function maFiche() {
   const session = await connexionActuelle();
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('email, role, pseudo')
+    .select('email, role, pseudo, langue')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+// Enregistre la langue choisie ('fr' ou 'en') pour la personne connectée.
+export async function enregistrerLangue(langue) {
+  const { error } = await supabase.rpc('choisir_langue', { nouvelle: langue });
+  if (error) throw error;
 }
 
 export async function seDeconnecter() {
