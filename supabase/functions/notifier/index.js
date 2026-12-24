@@ -6,7 +6,7 @@
 //
 // Sont prévenus : les membres qui ont mis la série en favori. La notification dit
 // où l'administratrice a écrit, jamais ce qu'elle a écrit (contre les spoilers).
-// Pour une nouvelle publication de la Watchlist : tous ceux qui ont activé les
+// Pour une nouvelle publication de la Waatchlist : tous ceux qui ont activé les
 // notifications, avec le titre de la publication.
 
 import webpush from 'npm:web-push@3.6.7';
@@ -71,14 +71,14 @@ const TEXTES = {
     essai: ['The Cinemaah', 'Les notifications sont activées.'],
     titre: (nom, oeuvre) => `${nom} a écrit sur ${oeuvre}`,
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
-    watchlist: (nom) => `${nom} a publié dans la Watchlist`,
+    watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
     general: 'Touche pour lire.'
   },
   en: {
     essai: ['The Cinemaah', 'Notifications are on.'],
     titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
     episode: (s, n) => `Season ${s}, episode ${n}`,
-    watchlist: (nom) => `${nom} posted in the Watchlist`,
+    watchlist: (nom) => `${nom} posted in the Waatchlist`,
     general: 'Tap to read.'
   }
 };

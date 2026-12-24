@@ -113,8 +113,8 @@ const TEXTES = {
     duNouveau: 'Du nouveau',
     surLaSerie: 'Sur la série',
     notifications: 'Notifications',
-    notifExplication: "Reçois une notification quand l'administratrice écrit sur une de tes séries favorites ou publie dans la Watchlist.",
-    notifExplicationAdmin: 'Tes amis peuvent recevoir une notification quand tu écris sur une de leurs séries favorites ou publies dans la Watchlist. Active-les ici pour vérifier que ça marche sur ton téléphone.',
+    notifExplication: "Reçois une notification quand l'administratrice écrit sur une de tes séries favorites ou publie dans la Waatchlist.",
+    notifExplicationAdmin: 'Tes amis peuvent recevoir une notification quand tu écris sur une de leurs séries favorites ou publies dans la Waatchlist. Active-les ici pour vérifier que ça marche sur ton téléphone.',
     notifActives: 'Les notifications sont activées sur ce téléphone.',
     notifEnvoyee: "Une notification d'essai vient de partir.",
     notifBloquees: 'Les notifications sont bloquées. Pour les recevoir, autorise The Cinemaah dans les réglages du téléphone.',
@@ -123,9 +123,9 @@ const TEXTES = {
     activerNotif: 'Activer les notifications',
     desactiverNotif: 'Désactiver les notifications',
 
-    // la Watchlist / Reco
-    watchlist: 'Watchlist / Reco',
-    watchlistVide: "Rien dans la Watchlist pour l'instant.",
+    // la Waatchlist
+    watchlist: 'Waatchlist',
+    watchlistVide: "Rien dans la Waatchlist pour l'instant.",
     lireLaSuite: 'Lire la suite',
     ouvrirSur: 'Ouvrir sur',
     titreFacultatif: 'Titre (facultatif)',
@@ -280,8 +280,8 @@ const TEXTES = {
     duNouveau: 'New',
     surLaSerie: 'About the series',
     notifications: 'Notifications',
-    notifExplication: 'Get a notification when the host writes about one of your favorite series or posts in the Watchlist.',
-    notifExplicationAdmin: 'Your friends can get a notification when you write about one of their favorite series or post in the Watchlist. Turn them on here to check that they work on your phone.',
+    notifExplication: 'Get a notification when the host writes about one of your favorite series or posts in the Waatchlist.',
+    notifExplicationAdmin: 'Your friends can get a notification when you write about one of their favorite series or post in the Waatchlist. Turn them on here to check that they work on your phone.',
     notifActives: 'Notifications are on for this phone.',
     notifEnvoyee: 'A test notification is on its way.',
     notifBloquees: "Notifications are blocked. To get them, allow The Cinemaah in your phone's settings.",
@@ -290,9 +290,9 @@ const TEXTES = {
     activerNotif: 'Turn on notifications',
     desactiverNotif: 'Turn off notifications',
 
-    // Watchlist
-    watchlist: 'Watchlist / Reco',
-    watchlistVide: 'Nothing in the Watchlist yet.',
+    // Waatchlist
+    watchlist: 'Waatchlist',
+    watchlistVide: 'Nothing in the Waatchlist yet.',
     lireLaSuite: 'Read more',
     ouvrirSur: 'Open on',
     titreFacultatif: 'Title (optional)',
