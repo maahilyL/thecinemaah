@@ -12,7 +12,6 @@ import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
 import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo } from './blocs.js';
 import { remplir, formulairePseudo } from './publications.js';
-import { piluleSorte, choisirSorte, demanderSorte } from './publier.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 export function ecranWatchlist(page) {
@@ -75,11 +74,8 @@ export async function ecranComposer(page, id) {
   ]);
 
   if (!page.montrer(`
-    ${id ? '' : `<div class="pilules">${piluleSorte('watchlist')}</div>`}
     <div id="zone-composer"></div>`)) return;
   const zone = document.getElementById('zone-composer');
-  zone.parentElement.querySelector('[data-pilule]')?.addEventListener('click', () =>
-    choisirSorte(page, 'watchlist', demanderSorte));
   if (page.moi.pseudo) composer();
   else formulairePseudo(zone, page, composer);
 

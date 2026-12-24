@@ -1223,6 +1223,19 @@ dialog [autofocus] {
   height: 1.2rem;
 }
 
+/* le cadenas des publications privées */
+.audience {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.audience .dessin {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
 /* pas encore choisi */
 .pilule-vide {
   background: none;

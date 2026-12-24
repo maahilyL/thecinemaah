@@ -6,7 +6,7 @@ import { fichesAValider, combienAValider, ouvrirFiche, retirerFiche, adressesIma
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
 import { lesImages } from './blocs.js';
-import { signature, chargerPseudos } from './publications.js';
+import { signature, audience, chargerPseudos } from './publications.js';
 
 let nombre = 0;
 
@@ -44,7 +44,7 @@ export async function ecranAValider(page) {
         <span class="discret">${sur(f.genre || (f.date_sortie || '').slice(0, 4))}</span></span>
     </div>
     ${f.publications.map((p) => `<div class="publication">
-      ${signature(p, p.creee_le)}
+      ${signature(p, p.creee_le)}${audience(p)}
       ${p.episodes ? `<p class="discret">${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}</p>` : ''}
       ${p.texte ? `<p class="texte">${sur(p.texte)}</p>` : ''}
       ${lesImages(p.images, adresses)}</div>`).join('')}

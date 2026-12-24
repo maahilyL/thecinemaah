@@ -10,7 +10,7 @@ import {
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
-import { sur, selonLangue, introuvable, surveiller } from './commun.js';
+import { sur, selonLangue, introuvable, surveiller, dessin } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './une.js';
@@ -83,8 +83,14 @@ export function signature(element, date, modifie) {
     <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}</span></p>`;
 }
 
+// Qui peut lire, si ce n'est pas tout le monde.
+export const audience = (p) => (p.prive ? `<p class="discret audience">${dessin('cadenas')}${t('seulementMaah')}</p>` : '');
+
 // Sur une fiche que l'administratrice n'a pas encore ouverte.
-const attente = (p) => (p.en_attente ? `<p class="discret">${t('enAttente')}</p>` : '');
+const attente = (p) => audience(p) + (p.en_attente ? `<p class="discret">${t('enAttente')}</p>` : '');
+
+// Seulement ce que tout le monde peut lire va à la une.
+const boutonALaUne = (p) => (p.en_attente || p.prive ? '' : boutonUne('publication/' + p.id));
 
 // Dans le fil, le dernier commentaire est montré sous la publication.
 function dernierCommentaire(p) {
@@ -107,7 +113,7 @@ function carte(p, adresses, avecEtiquette) {
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
       ${boutonGarder(p.id)}
-      ${p.en_attente ? '' : boutonUne('publication/' + p.id)}
+      ${boutonALaUne(p)}
     </p>
   </article>`;
 }
@@ -249,7 +255,7 @@ export async function ecranPublication(page, id) {
 
   const actions = (quoi, element) => {
     const mien = element.auteur === page.moi.id;
-    const garder = quoi === 'publication' ? boutonGarder(element.id) + (p.en_attente ? '' : boutonUne('publication/' + element.id)) : '';
+    const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonALaUne(p) : '';
     if (!mien && !page.admin && !garder) return '';
     return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
       ${garder}

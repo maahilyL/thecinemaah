@@ -63,7 +63,7 @@ export function fermerFenetre() {
   return true;
 }
 
-function fermerVolets() { [...volets].forEach((v) => v.fermer()); }
+export function fermerVolets() { [...volets].forEach((v) => v.fermer()); }
 
 // Un volet qui monte du bas. Toucher à côté le referme.
 // Donne { zone, fermer } ; « grand » : presque toute la hauteur, pour chercher un titre.

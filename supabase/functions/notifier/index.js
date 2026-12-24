@@ -6,6 +6,8 @@
 //
 // La notification dit où on a écrit, jamais quoi (contre les spoilers).
 //
+// Une publication privée ne concerne que son auteur et l'administratrice.
+//
 // Quand l'administratrice écrit, sont prévenus les membres qui ont mis la série en
 // favori ; pour une nouvelle publication de la Waatchlist, tous ceux qui ont activé
 // les notifications.
@@ -78,6 +80,7 @@ const TEXTES = {
     publication: (nom) => `${nom} a publié`,
     recommandation: (nom) => `${nom} recommande`,
     a_valider: (nom) => `${nom} attend ta validation`,
+    prive: (nom) => `${nom} t'a écrit en privé`,
     commentaire_mien: (nom) => `${nom} a commenté ta publication`,
     commentaire: (nom) => `${nom} a commenté une publication`
   },
@@ -90,6 +93,7 @@ const TEXTES = {
     publication: (nom) => `${nom} posted`,
     recommandation: (nom) => `${nom} recommends`,
     a_valider: (nom) => `${nom} is waiting for your approval`,
+    prive: (nom) => `${nom} wrote to you privately`,
     commentaire_mien: (nom) => `${nom} commented on your post`,
     commentaire: (nom) => `${nom} commented on a post`
   }
@@ -140,7 +144,7 @@ async function prevenir(moi, quoi, id) {
     verifierRecent(c, moi, c && c.cree_le);
     publicationId = c.publication_id;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,`
     + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
@@ -157,7 +161,7 @@ async function prevenirLesMembres(moi, auteur, p, quoi) {
   if (watchlist) {
     abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`);
   } else {
-    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
+    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=${p.prive ? 'eq.' + p.auteur : 'neq.' + moi}`);
     if (!favoris.length) return { envoyees: 0 };
     abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
       + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
@@ -174,10 +178,10 @@ async function prevenirLAdministratrice(auteur, p, quoi) {
     + '&role=eq.administratrice');
   const gestes = new Map(elles.map((e) => {
     if (quoi === 'publication') {
-      return [e.id, e.notif_publications && (p.en_attente ? 'a_valider' : p.recommandation ? 'recommandation' : 'publication')];
+      return [e.id, e.notif_publications && (p.en_attente ? 'a_valider' : p.prive ? 'prive' : p.recommandation ? 'recommandation' : 'publication')];
     }
     return p.auteur === e.id ? [e.id, e.notif_commentaires_miens && 'commentaire_mien']
-      : [e.id, e.notif_commentaires_autres && 'commentaire'];
+      : [e.id, e.notif_commentaires_autres && (p.prive ? 'prive' : 'commentaire')];
   }).filter(([, geste]) => geste));
   if (!gestes.size) return { envoyees: 0 };
   const abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`

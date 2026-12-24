@@ -1,5 +1,5 @@
-// La fenêtre Publier : on écrit, et on touche les choix (quoi, sur quel titre, quel épisode),
-// dans l'ordre qu'on veut. Chaque choix s'ouvre dans un volet.
+// Publier : un petit menu demande quoi, puis une fenêtre s'ouvre. On y écrit, et on touche
+// les choix (qui peut lire, sur quel titre, quel épisode) dans l'ordre qu'on veut. Chaque choix s'ouvre dans un volet.
 
 import {
   uneFiche, unEpisode, lesEpisodes, dernieresFiches, publier, prevenir, creerFicheLibre, proposerFicheLibre
@@ -24,31 +24,21 @@ export function oublierBrouillons() {
   oublierCopies();
 }
 
-// --- Ce qu'on publie : un post, une recommandation ou, pour M, une publication de la Waatchlist ---
+// --- Le petit menu de « Publier » : ce qu'on veut publier ---
 
 const SORTES = [
-  { cle: 'post', nom: 'post', icone: 'crayon' },
-  { cle: 'watchlist', nom: 'watchlist', icone: 'pile' },
-  { cle: 'recommandation', nom: 'recommander', icone: 'etoile' }
+  { cle: 'publier', nom: 'post', icone: 'crayon' },
+  { cle: 'watchlist/publier', nom: 'watchlist', icone: 'pile', admin: true },
+  { cle: 'recommander', nom: 'recommander', icone: 'etoile' }
 ];
-const nomSorte = (cle) => t(SORTES.find((s) => s.cle === cle).nom);
+
+export function choisirSorte(admin) {
+  choisirDans(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
+    '', (ecran) => { location.hash = '#/' + ecran; });
+}
 
 const pilule = (nom, texte, choisi = true) =>
   `<button type="button" class="pilule ${choisi ? '' : 'pilule-vide'}" data-pilule="${nom}"><span>${sur(texte)}</span>${dessin('bas')}</button>`;
-
-export const piluleSorte = (sorte) => pilule('sorte', nomSorte(sorte));
-
-export function choisirSorte(page, actuelle, choisie) {
-  choisirDans(t('publier'), SORTES.filter((s) => s.cle !== 'watchlist' || page.admin)
-    .map((s) => ({ ...s, nom: t(s.nom) })), actuelle, (cle) => { if (cle !== actuelle) choisie(cle); });
-}
-
-// Venir de la Waatchlist vers « Post » ou « Recommander » : la fenêtre s'ouvre sur ce choix.
-let sorteDemandee = '';
-export function demanderSorte(sorte) {
-  sorteDemandee = sorte;
-  remplacer('#/publier');
-}
 
 // --- Le brouillon : le texte et les choix déjà faits ---
 
@@ -60,8 +50,9 @@ function lireEtat(brouillon) {
   return { texte: brouillon || '' };
 }
 
+// « recommande » : sur une œuvre entière, et il faut dire pourquoi.
 // « depart » : { adresse, saison, numero } quand on publie depuis une fiche ou un épisode.
-export async function ecranPublier(page, depart) {
+export async function ecranPublier(page, { recommande = false, depart = null } = {}) {
   let oeuvre = null;
   let episode = null;
 
@@ -72,16 +63,16 @@ export async function ecranPublier(page, depart) {
   }
 
   if (depart && !await chargerNiveau(depart)) return introuvable(page);
-  const cle = depart ? adresseNiveau(oeuvre, episode) : 'publier';
+  const cle = depart ? adresseNiveau(oeuvre, episode) : recommande ? 'recommander' : 'publier';
   const etat = lireEtat(await ouvrirBrouillon(cle));
   if (etat.adresse) {
     // La fiche choisie a pu être retirée entre-temps : on garde le texte et le départ.
     const [avantOeuvre, avantEpisode] = [oeuvre, episode];
     if (!await chargerNiveau(etat)) [oeuvre, episode] = [avantOeuvre, avantEpisode];
   }
-  let sorte = sorteDemandee || (etat.sorte === 'recommandation' ? 'recommandation' : 'post');
-  sorteDemandee = '';
-  if (sorte === 'recommandation') episode = null;
+  if (recommande) episode = null;
+  // L'administratrice écrit toujours pour tout le monde.
+  let prive = !page.admin && Boolean(etat.prive);
 
   if (!page.montrer('<div id="zone-publier"></div>')) return;
   const zone = document.getElementById('zone-publier');
@@ -113,28 +104,26 @@ export async function ecranPublier(page, depart) {
     let reductions = 0;
     let envoiEnCours = false;
 
-    const recommande = () => sorte === 'recommandation';
-
     function noter() {
       const vide = !texte.value.trim();
       noterBrouillon(cle, vide ? '' : JSON.stringify({
-        texte: texte.value, sorte,
+        texte: texte.value, prive,
         ...(oeuvre && { adresse: oeuvre.adresse }), ...(episode && { saison: episode.saison, numero: episode.numero })
       }));
     }
 
     // Pour recommander, il faut avoir écrit pourquoi. Sans titre choisi, le bouton ouvre le choix du titre.
     function regler() {
-      const rien = !texte.value.trim() && (recommande() || !images.length);
+      const rien = !texte.value.trim() && (recommande || !images.length);
       envoyer.disabled = envoiEnCours || reductions > 0 || rien;
     }
 
     function dessinerChoix() {
-      pilules.innerHTML = piluleSorte(sorte)
+      pilules.innerHTML = (page.admin ? '' : pilule('audience', t(prive ? 'seulementMaah' : 'toutLeMonde')))
         + pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre))
-        + (oeuvre && oeuvre.categorie === 'series' && !recommande()
+        + (oeuvre && oeuvre.categorie === 'series' && !recommande
           ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '');
-      const invite = t(recommande() ? 'pourquoi' : 'tonTexte');
+      const invite = t(recommande ? 'pourquoi' : 'tonTexte');
       texte.placeholder = invite;
       texte.setAttribute('aria-label', invite);
       regler();
@@ -152,7 +141,7 @@ export async function ecranPublier(page, depart) {
     ajuster();
 
     function changerTitre(suite) {
-      choisirTitre(page, recommande(), (fiche) => {
+      choisirTitre(page, recommande, (fiche) => {
         if (!oeuvre || oeuvre.id !== fiche.id) episode = null;
         oeuvre = fiche;
         message.textContent = '';
@@ -164,10 +153,11 @@ export async function ecranPublier(page, depart) {
 
     pilules.addEventListener('click', (e) => {
       const nom = e.target.closest('[data-pilule]')?.dataset.pilule;
-      if (nom === 'sorte') choisirSorte(page, sorte, (nouvelle) => {
-        if (nouvelle === 'watchlist') { remplacer('#/watchlist/publier'); return; }
-        sorte = nouvelle;
-        if (recommande()) episode = null; // on recommande toute la série
+      if (nom === 'audience') choisirDans(t('quiPeutLire'), [
+        { cle: 'tous', nom: t('toutLeMonde'), icone: 'monde' },
+        { cle: 'prive', nom: t('seulementMaah'), icone: 'cadenas' }
+      ], prive ? 'prive' : 'tous', (choix) => {
+        prive = choix === 'prive';
         dessinerChoix();
         noter();
       });
@@ -228,7 +218,7 @@ export async function ecranPublier(page, depart) {
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
-          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande()
+          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive
         });
         finirBrouillon(cle);
         imagesEnCours.delete(cle);

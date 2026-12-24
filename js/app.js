@@ -8,7 +8,7 @@
 //   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
 //   #/autre/ajouter                une nouvelle entrée libre (pour M)
-//   #/publier                      la fenêtre Publier
+//   #/publier, #/recommander       les fenêtres pour écrire un post, une recommandation
 //   #/a-valider                    les titres sans fiche qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/invites                      les invités et leurs pseudos (pour M)
@@ -25,7 +25,7 @@
 //   #/a-propos
 //   #/rechercher, #/notifications  la loupe et la cloche, en haut à droite
 //
-// Les adresses qui finissent par publier, modifier ou ajouter s'ouvrent dans une fenêtre,
+// Les adresses qui finissent par publier, recommander, modifier ou ajouter s'ouvrent dans une fenêtre,
 // par-dessus l'écran où l'on était.
 //
 // Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
@@ -40,8 +40,8 @@ import {
   ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
 import { ecranFil, ecranPublication, oublierPseudos } from './publications.js';
-import { ecranPublier, oublierBrouillons } from './publier.js';
-import { ouvrirFenetre, remplirFenetre, fermerFenetre } from './fenetre.js';
+import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
+import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
@@ -255,12 +255,16 @@ function cacherBarre() {
 barre.addEventListener('click', (e) => {
   const lien = e.target.closest('a');
   if (!lien) return;
+  // Publier demande d'abord quoi, par-dessus l'écran où l'on est.
+  if (lien.dataset.onglet === 'publier') {
+    e.preventDefault();
+    if (moi) choisirSorte(moi.role === 'administratrice');
+    return;
+  }
   oublierRecherches();
   // L'onglet s'allume tout de suite, sans attendre l'écran.
-  if (lien.dataset.onglet !== 'publier') {
-    barre.querySelector('[aria-current]')?.removeAttribute('aria-current');
-    lien.setAttribute('aria-current', 'page');
-  }
+  barre.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  lien.setAttribute('aria-current', 'page');
   if (location.hash === lien.getAttribute('href')) {
     e.preventDefault();
     window.scrollTo(0, 0);
@@ -316,6 +320,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'affiche') return ecranCategorie(page);
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
   if (ecran === 'publier') return ecranPublier(page);
+  if (ecran === 'recommander') return ecranPublier(page, { recommande: true });
   if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
@@ -335,7 +340,7 @@ function ecranConnecte(page, ecran) {
   const [, adresse, saison, episode, publier] = morceaux;
   if (publier) {
     if (saison && !episode) return introuvable(page); // on ne publie pas sur une saison entière
-    return ecranPublier(page, { adresse, saison: Number(saison), numero: Number(episode) });
+    return ecranPublier(page, { depart: { adresse, saison: Number(saison), numero: Number(episode) } });
   }
   if (episode) return ecranEpisode(page, adresse, Number(saison), Number(episode));
   return ecranFiche(page, adresse, saison && Number(saison));
@@ -362,6 +367,8 @@ let derriere = null;
 
 function titreFenetre(ecran) {
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
+  if (ecran === 'watchlist/publier') return t('watchlist');
+  if (ecran === 'recommander') return t('recommander');
   return t(ecran.endsWith('/modifier') ? 'modifier' : 'publier');
 }
 
@@ -374,6 +381,7 @@ async function afficher() {
   if (!session) {
     moi = null;
     derriere = null;
+    fermerVolets();
     fermerFenetre();
     cacherBarre();
     if (ecran === 'code') return ecranCode();
@@ -382,6 +390,7 @@ async function afficher() {
   }
   if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
 
+  fermerVolets();
   const enFenetre = dansLaFenetre(ecran);
   if (enFenetre) ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)));
   // La fenêtre se referme sur l'écran resté dessous : rien à redessiner, sauf si elle a changé quelque chose.

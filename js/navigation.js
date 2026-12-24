@@ -60,4 +60,4 @@ export function parentDe(ecran) {
 }
 
 // Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
-export const dansLaFenetre = (ecran) => /(^|\/)(publier|modifier|ajouter)$/.test(ecran);
+export const dansLaFenetre = (ecran) => /(^|\/)(publier|recommander|modifier|ajouter)$/.test(ecran);

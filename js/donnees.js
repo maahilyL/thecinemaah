@@ -222,7 +222,7 @@ export async function proposerFicheLibre({ titre, genre }) {
 
 export async function fichesAValider() {
   const { data, error } = await supabase.from('oeuvres')
-    .select(`${POUR_LISTE}, publications!inner(id, auteur, texte, images, recommandation, creee_le, episodes(saison, numero))`)
+    .select(`${POUR_LISTE}, publications!inner(id, auteur, texte, images, recommandation, prive, creee_le, episodes(saison, numero))`)
     .eq('etat', 'en_attente').order('id').order('id', { referencedTable: 'publications' });
   if (error) throw error;
   return avecImages(data);
@@ -305,7 +305,7 @@ export async function retirerMembre(id) {
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation,
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive,
   oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -365,12 +365,12 @@ export async function envoyerImage(image, dossier) {
 }
 
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
-export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false }) {
+export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false }) {
   const chemins = [];
   try {
     for (const image of images) chemins.push(await envoyerImage(image, dossier));
     const { data, error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation })
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive })
       .select('id').single();
     if (error) throw error;
     return data.id;
