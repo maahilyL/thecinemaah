@@ -6,7 +6,7 @@ import {
   publicationsDe, publicationsDuFil, unePublication, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
-  prevenir,
+  prevenir, envoyerMessage,
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
@@ -17,6 +17,7 @@ import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
+import { piluleAudience, choisirAudience } from './fenetre.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
@@ -28,7 +29,8 @@ export async function chargerPseudos(auteurs) {
   pseudos = new Map((await lesPseudos()).map((p) => [p.id, p.pseudo]));
 }
 
-const nomDe = (auteur) => sur(pseudos.get(auteur) || t('ancienMembre'));
+export const connu = (membre) => pseudos.has(membre);
+export const nomDe = (auteur) => sur(pseudos.get(auteur) || t('ancienMembre'));
 
 export function oublierPseudos() {
   pseudos = new Map();
@@ -244,7 +246,15 @@ export async function ecranPublication(page, id) {
   const p = await unePublication(id);
   if (!p) return introuvable(page, 'publicationIntrouvable');
   const cleBrouillon = 'publication/' + id;
-  let [commentaires, brouillon] = await Promise.all([commentairesDe(id), ouvrirBrouillon(cleBrouillon)]);
+  // Une réponse que seule l'administratrice lira a son propre brouillon : le texte
+  // ne peut pas se retrouver, plus tard, dans un commentaire pour tout le monde.
+  const clePrivee = cleBrouillon + '/prive';
+  const choixAudience = !page.admin && !p.prive && !p.en_attente;
+  let [commentaires, brouillon, brouillonPrive] = await Promise.all([
+    commentairesDe(id), ouvrirBrouillon(cleBrouillon), choixAudience ? ouvrirBrouillon(clePrivee) : ''
+  ]);
+  let enPrive = Boolean(brouillonPrive);
+  if (enPrive) brouillon = brouillonPrive;
   const [adresses] = await Promise.all([
     adressesImages(imagesDe(p)),
     chargerFiches([p], true),
@@ -315,19 +325,38 @@ export async function ecranPublication(page, id) {
   }
 
   function formulaireCommenter() {
+    const cle = enPrive ? clePrivee : cleBrouillon;
+    const vider = () => {
+      finirBrouillon(cle);
+      brouillon = '';
+      formulaireCommenter();
+    };
     formulaireTexte(zone, {
-      etiquetteChamp: t('tonCommentaire'), bouton: t('envoyer'), max: 2000, lignes: 3,
+      avant: choixAudience ? `<div class="pilules">${piluleAudience(enPrive)}</div>` : '',
+      etiquetteChamp: t(enPrive ? 'tonMessage' : 'tonCommentaire'), bouton: t('envoyer'), max: 2000, lignes: 3,
       valeur: brouillon,
-      frappe: (v) => noterBrouillon(cleBrouillon, v),
+      frappe: (v) => { brouillon = v; noterBrouillon(cle, v); },
       action: async (texte) => {
+        if (enPrive) {
+          prevenir('message', await envoyerMessage(page.moi.id, texte, id));
+          vider();
+          zone.querySelector('.message').innerHTML = `${t('messageEnvoye')} <a href="#/messages">${t('voirConversation')}</a>`;
+          return;
+        }
         const nouveau = await commenter(id, texte);
         prevenir('commentaire', nouveau);
-        finirBrouillon(cleBrouillon);
-        brouillon = '';
-        formulaireCommenter();
+        vider();
         await rechargerCommentaires();
       }
     });
+    zone.querySelector('[data-pilule]')?.addEventListener('click', () => choisirAudience(enPrive, (choix) => {
+      if (choix === enPrive) return;
+      // Le texte déjà tapé suit le choix.
+      finirBrouillon(cle);
+      enPrive = choix;
+      if (brouillon) noterBrouillon(enPrive ? clePrivee : cleBrouillon, brouillon);
+      formulaireCommenter();
+    }));
   }
 
   async function supprimer(bouton, estPublication, cible) {
@@ -388,12 +417,13 @@ export async function ecranPublication(page, id) {
 let compteur = 0;
 
 // Un petit formulaire avec un seul champ de texte (commenter, modifier).
-function formulaireTexte(place, options) {
+export function formulaireTexte(place, options) {
   const numero = 'champ-' + (++compteur);
   const form = document.createElement('form');
   form.className = 'formulaire';
   form.noValidate = true;
   form.innerHTML = `
+    ${options.avant || ''}
     <label for="${numero}">${options.etiquetteChamp}</label>
     <textarea id="${numero}" rows="${options.lignes}" maxlength="${options.max}"></textarea>
     <button type="submit">${options.bouton}</button>

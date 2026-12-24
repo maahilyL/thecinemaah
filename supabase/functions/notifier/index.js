@@ -3,6 +3,7 @@
 //   { action: 'essai', endpoint }          un membre vérifie que son téléphone reçoit bien
 //   { action: 'publication', id }          la personne connectée vient de publier
 //   { action: 'commentaire', id }          la personne connectée vient de commenter
+//   { action: 'message', id }              la personne connectée vient d'envoyer un message privé
 //
 // La notification dit où on a écrit, jamais quoi (contre les spoilers).
 //
@@ -139,6 +140,7 @@ async function essai(moi, endpoint) {
 async function prevenir(moi, quoi, id) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
   if (!auteur) throw new Refus('interdit', 403);
+  if (quoi === 'message') return prevenirDuMessage(moi, auteur, id);
 
   let publicationId = id;
   if (quoi === 'commentaire') {
@@ -154,6 +156,21 @@ async function prevenir(moi, quoi, id) {
   if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
   return auteur.role === 'administratrice'
     ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi);
+}
+
+// La messagerie : le membre à qui elle écrit, ou l'administratrice, si elle veut être prévenue.
+async function prevenirDuMessage(moi, auteur, id) {
+  const [m] = await base(`messages?select=membre,auteur,cree_le&id=eq.${id}`);
+  verifierRecent(m, moi, m && m.cree_le);
+  const versMembre = auteur.role === 'administratrice';
+  const destinataires = versMembre ? [m.membre]
+    : (await base('membres?select=id&role=eq.administratrice&notif_messages=is.true')).map((e) => e.id);
+  if (!destinataires.length) return { envoyees: 0 };
+  const abonnements = await base(
+    `abonnements?select=endpoint,p256dh,auth,membre&membre=in.(${destinataires.join(',')})`);
+  return envoyerATous(abonnements, (mots) => ({
+    titre: mots.prive(auteur.pseudo), texte: mots.general, adresse: '#/messages/' + m.membre
+  }));
 }
 
 // L'administratrice a répondu à une publication privée : son auteur est toujours prévenu.
@@ -241,7 +258,7 @@ export async function traiter(requete) {
     if (demande.action === 'essai' && typeof demande.endpoint === 'string') {
       return repondre(await essai(moi, demande.endpoint));
     }
-    if ((demande.action === 'publication' || demande.action === 'commentaire') && estNumero(demande.id)) {
+    if (['publication', 'commentaire', 'message'].includes(demande.action) && estNumero(demande.id)) {
       return repondre(await prevenir(moi, demande.action, demande.id));
     }
     throw new Refus('demande_invalide', 400);

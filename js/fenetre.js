@@ -100,3 +100,17 @@ export function choisirDans(titre, choix, actuel, choisi) {
     choisi(bouton.dataset.cle);
   });
 }
+
+// Le bouton qui ouvre un volet et montre le choix fait.
+export const pilule = (nom, texte, choisi = true) =>
+  `<button type="button" class="pilule ${choisi ? '' : 'pilule-vide'}" data-pilule="${nom}"><span>${sur(texte)}</span>${dessin('bas')}</button>`;
+
+// Qui peut lire : tout le monde, ou seulement l'administratrice.
+export const piluleAudience = (prive) => pilule('audience', t(prive ? 'seulementMaah' : 'toutLeMonde'));
+
+export function choisirAudience(prive, choisi) {
+  choisirDans(t('quiPeutLire'), [
+    { cle: 'tous', nom: t('toutLeMonde'), icone: 'monde' },
+    { cle: 'prive', nom: t('seulementMaah'), icone: 'cadenas' }
+  ], prive ? 'prive' : 'tous', (cle) => choisi(cle === 'prive'));
+}

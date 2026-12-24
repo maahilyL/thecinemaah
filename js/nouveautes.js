@@ -41,12 +41,12 @@ export async function chargerNouveautes() {
 // --- L'écran de la cloche ---
 
 function uneNotification(n) {
-  const ou = n.quoi === 'watchlist'
+  const ou = n.quoi === 'message' ? [t('messagerie')] : n.quoi === 'watchlist'
     ? [t('watchlist'), n.titre]
     : [selonLangue(n, 'serie'), n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
   // Pour l'administratrice : qui a fait quoi, au-dessus de l'endroit.
   const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
-  return `<li><a class="ligne-membre" href="#/${n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
+  return `<li><a class="ligne-membre" href="#/${n.conversation ? `messages/${n.conversation}` : n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
     ${n.neuf ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${geste ? `${sur(geste.replace('{nom}', () => n.qui || ''))}<br>` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
     <span class="discret">${momentLisible(n.quand)}</span></a></li>`;
 }

@@ -11,7 +11,7 @@ import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
-import { ouvrirVolet, choisirDans } from './fenetre.js';
+import { ouvrirVolet, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
 
 const IMAGES_MAX = 4;
 
@@ -36,9 +36,6 @@ export function choisirSorte(admin) {
   choisirDans(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
     '', (ecran) => { location.hash = '#/' + ecran; });
 }
-
-const pilule = (nom, texte, choisi = true) =>
-  `<button type="button" class="pilule ${choisi ? '' : 'pilule-vide'}" data-pilule="${nom}"><span>${sur(texte)}</span>${dessin('bas')}</button>`;
 
 // --- Le brouillon : le texte et les choix déjà faits ---
 
@@ -119,7 +116,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     }
 
     function dessinerChoix() {
-      pilules.innerHTML = (page.admin ? '' : pilule('audience', t(prive ? 'seulementMaah' : 'toutLeMonde')))
+      pilules.innerHTML = (page.admin ? '' : piluleAudience(prive))
         + pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre))
         + (oeuvre && oeuvre.categorie === 'series' && !recommande
           ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '');
@@ -153,11 +150,8 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
 
     pilules.addEventListener('click', (e) => {
       const nom = e.target.closest('[data-pilule]')?.dataset.pilule;
-      if (nom === 'audience') choisirDans(t('quiPeutLire'), [
-        { cle: 'tous', nom: t('toutLeMonde'), icone: 'monde' },
-        { cle: 'prive', nom: t('seulementMaah'), icone: 'cadenas' }
-      ], prive ? 'prive' : 'tous', (choix) => {
-        prive = choix === 'prive';
+      if (nom === 'audience') choisirAudience(prive, (choix) => {
+        prive = choix;
         dessinerChoix();
         noter();
       });

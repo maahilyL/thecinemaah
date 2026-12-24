@@ -11,6 +11,7 @@
 //   #/publier, #/recommander       les fenêtres pour écrire un post, une recommandation
 //   #/a-valider                    les titres sans fiche qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
+//   #/messages, #/messages/…       la messagerie : une conversation par membre
 //   #/invites                      les invités et leurs pseudos (pour M)
 //   #/publication/12               une publication et ses commentaires
 //   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
@@ -51,7 +52,9 @@ import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin } from './commun.js';
 import { noterPassage, revenir, parentDe, dansLaFenetre } from './navigation.js';
 import { reglerUne } from './une.js';
-import { ecranAValider, chargerAValider, dessinerCompteur, oublierAValider } from './valider.js';
+import { ecranAValider, chargerAValider } from './valider.js';
+import { ecranMessagerie, chargerMessages } from './messagerie.js';
+import { compter, dessinerCompteur } from './compteur.js';
 
 const zone = document.getElementById('app');
 
@@ -231,7 +234,7 @@ function ongletDe(ecran) {
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
   if (/^(rechercher|notifications)$/.test(ecran)) return '';
-  if (/^(profil|reglages|invites|a-valider|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
+  if (/^(profil|messages|reglages|invites|a-valider|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
   return 'home';
 }
 
@@ -282,7 +285,8 @@ async function deconnecter() {
   oublierBrouillons();
   oublierPseudos();
   oublierNouveautes();
-  oublierAValider();
+  compter('aValider', 0);
+  compter('messages', 0);
   oublierRecherches();
   moi = null;
   aller('connexion');
@@ -330,6 +334,8 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'a-propos') return ecranAPropos(page);
   const liste = ecran.match(/^(favoris|enregistres)(?:\/([0-9a-f-]{36}))?$/);
   if (liste) return (liste[1] === 'favoris' ? ecranFavoris : ecranEnregistres)(page, liste[2]);
+  const messages = ecran.match(/^messages(?:\/([0-9a-f-]{36}))?$/);
+  if (messages) return ecranMessagerie(page, messages[1]);
   const publication = ecran.match(/^publication\/(\d+)(\/modifier)?$/);
   if (publication) return (publication[2] ? ecranComposer : ecranPublication)(page, Number(publication[1]));
   if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
@@ -461,6 +467,7 @@ async function afficher() {
 function regarderNouveautes() {
   if (!moi || document.hidden) return;
   chargerNouveautes();
+  chargerMessages();
   if (moi.role === 'administratrice') chargerAValider();
 }
 setInterval(regarderNouveautes, 60000);

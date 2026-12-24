@@ -53,8 +53,8 @@ export function parentDe(ecran) {
   if (/^(publication|oeuvre)\/.+\/(modifier|publier)$/.test(ecran)) return '#/' + ecran.replace(/\/\w+$/, '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
-  if (/^(favoris|enregistres)\//.test(ecran)) return '#/' + ecran.split('/')[0];
-  if (/^(favoris|enregistres|reglages|invites|a-valider)$/.test(ecran)) return '#/profil';
+  if (/^(favoris|enregistres|messages)\//.test(ecran)) return '#/' + ecran.split('/')[0];
+  if (/^(messages|favoris|enregistres|reglages|invites|a-valider)$/.test(ecran)) return '#/profil';
   if (ecran === 'a-propos') return '#/reglages';
   return '#/fil';
 }

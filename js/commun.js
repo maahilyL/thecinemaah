@@ -38,6 +38,7 @@ const TRAITS = {
   etoile: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>',
   cadenas: '<rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 018 0v2.500"/>',
   monde: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 19c.8-3.500 3.200-5 6.500-5s5.700 1.500 6.500 5M15.500 5a3.500 3.500 0 010 6.500M18 14.500c2 .7 3.200 2.200 3.700 4.500"/>',
+  corbeille: '<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6"/>',
   image: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4 4.500 4"/>',
   bas: '<path d="M7 10l5 5 5-5"/>',
   retour: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
@@ -52,7 +53,7 @@ export function introuvable(page, phrase = 'ficheIntrouvable') {
 // 20 secondes, et tout de suite quand la personne revient dans l'appli.
 let arreter = null;
 
-export function surveiller(element, verifier) {
+export function surveiller(element, verifier, attente = 20000) {
   arreter?.();
   let enCours = false;
   const passer = async () => {
@@ -64,7 +65,7 @@ export function surveiller(element, verifier) {
     }
     enCours = false;
   };
-  const minuterie = setInterval(passer, 20000);
+  const minuterie = setInterval(passer, attente);
   document.addEventListener('visibilitychange', passer);
   const fin = () => {
     clearInterval(minuterie);

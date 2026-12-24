@@ -54,7 +54,7 @@ export async function maFiche() {
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres')
+    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres, notif_messages')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -592,8 +592,8 @@ export async function mesNotifications() {
 }
 
 // Ce dont l'administratrice veut être prévenue (cloche et téléphone).
-export async function reglerNotifications({ publications, miens, autres }) {
-  const { error } = await supabase.rpc('regler_notifications', { publications, miens, autres });
+export async function reglerNotifications({ publications, miens, autres, messages }) {
+  const { error } = await supabase.rpc('regler_notifications', { publications, miens, autres, messages });
   if (error) throw error;
 }
 
@@ -672,4 +672,45 @@ export async function prevenir(quoi, id) {
   try { await notifier({ action: quoi, id }); } catch (erreur) {
     console.warn('notifications pas envoyées', erreur && erreur.message);
   }
+}
+
+// --- La messagerie ---
+
+// Les derniers échanges privés avec ce membre, du plus ancien au plus récent.
+export async function conversation(avec, nombre) {
+  const { data, error } = await supabase.rpc('conversation', { avec, nombre });
+  if (error) throw error;
+  return data;
+}
+
+// Pour l'administratrice : tous les membres, avec leurs messages pas encore lus.
+export async function mesConversations() {
+  const { data, error } = await supabase.rpc('mes_conversations');
+  if (error) throw error;
+  return data;
+}
+
+export async function messagesNonLus() {
+  const { data, error } = await supabase.rpc('messages_non_lus');
+  if (error) throw error;
+  return data;
+}
+
+export async function lireMessages(avec, jusqua) {
+  const { error } = await supabase.rpc('lire_messages', { avec, jusqua });
+  if (error) throw error;
+}
+
+// « membre » : la conversation. « publicationId » : la publication à laquelle on répond en privé.
+// Donne le numéro du nouveau message.
+export async function envoyerMessage(membre, texte, publicationId = null) {
+  const { data, error } = await supabase.from('messages')
+    .insert({ membre, texte, publication_id: publicationId }).select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function supprimerMessage(id) {
+  const { error } = await supabase.from('messages').delete().eq('id', id);
+  if (error) throw error;
 }

@@ -7,7 +7,9 @@ import {
 } from './donnees.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, introuvable } from './commun.js';
-import { chargerAValider, nombreAValider } from './valider.js';
+import { chargerAValider } from './valider.js';
+import { chargerMessages } from './messagerie.js';
+import { combienDe } from './compteur.js';
 import { grille, nomCategorie } from './fiches.js';
 import { oublierPseudos } from './publications.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
@@ -15,23 +17,27 @@ import { etatNotifications, activerNotifications, desactiverNotifications } from
 
 const ligne = (ecran, texte) => `<li><a class="ligne-lien" href="#/${ecran}">${sur(texte)}</a></li>`;
 
+// « À valider (2) »
+const avecNombre = (nom, quoi = nom) => t(nom) + (combienDe(quoi) ? ` (${combienDe(quoi)})` : '');
+
 // --- La page du profil ---
 
 let categorieChoisie = 'series';
 
 export async function ecranProfil(page) {
   const [fiches, autres] = await Promise.all([
-    favorisDe(page.moi.id), membresAvecFavoris(), chargerNouveautes(),
+    favorisDe(page.moi.id), membresAvecFavoris(), chargerNouveautes(), chargerMessages(),
     page.admin ? chargerAValider() : null
   ]);
   if (!page.montrer(`
     <h1 class="titre-page">${sur(page.moi.pseudo || t('profil'))}</h1>
     ${page.admin ? `<section class="toi-seule">
       <h2>${t('toiSeule')}</h2>
-      <ul class="liste">${ligne('a-valider', t('aValider') + (nombreAValider() ? ` (${nombreAValider()})` : ''))}
+      <ul class="liste">${ligne('a-valider', avecNombre('aValider'))}
         ${ligne('invites', t('invites'))}</ul>
     </section>` : ''}
     <ul class="liste liens-profil">
+      ${ligne('messages', avecNombre('messagerie', 'messages'))}
       ${ligne('enregistres', t('enregistres'))}
       ${autres.length ? ligne('favoris', t('favorisDesAutres')) : ''}
       ${ligne('reglages', t('reglages'))}
@@ -65,7 +71,8 @@ export async function ecranProfil(page) {
 const CHOIX_NOTIF = [
   ['publications', 'notif_publications', 'notifPublications'],
   ['miens', 'notif_commentaires_miens', 'notifCommentairesMiens'],
-  ['autres', 'notif_commentaires_autres', 'notifCommentairesAutres']
+  ['autres', 'notif_commentaires_autres', 'notifCommentairesAutres'],
+  ['messages', 'notif_messages', 'notifMessages']
 ];
 
 export async function ecranReglages(page, { changerDeLangue, deconnecter }) {

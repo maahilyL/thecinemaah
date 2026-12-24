@@ -1,5 +1,5 @@
 {
-  "version": "947b6343d1af",
+  "version": "0ea0f5cc7d1d",
   "fichiers": [
     "./",
     "index.html",
@@ -10,11 +10,13 @@
     "js/blocs.js",
     "js/brouillons.js",
     "js/commun.js",
+    "js/compteur.js",
     "js/donnees.js",
     "js/favoris.js",
     "js/fenetre.js",
     "js/fiches.js",
     "js/images.js",
+    "js/messagerie.js",
     "js/mise-a-jour.js",
     "js/navigation.js",
     "js/notifications.js",

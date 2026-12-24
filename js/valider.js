@@ -6,26 +6,18 @@ import { fichesAValider, combienAValider, ouvrirFiche, retirerFiche, adressesIma
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
 import { lesImages } from './blocs.js';
+import { compter } from './compteur.js';
 import { signature, audience, chargerPseudos } from './publications.js';
 
 let nombre = 0;
 
-export const nombreAValider = () => nombre;
-export function oublierAValider() { nombre = 0; }
-
-// Le nombre affiché sur « Profil », dans la barre du bas.
-export function dessinerCompteur() {
-  const onglet = document.querySelector('#barre [data-onglet=profil]');
-  if (!onglet) return;
-  onglet.querySelector('.compteur')?.remove();
-  if (nombre) onglet.insertAdjacentHTML('beforeend', `<b class="compteur" aria-label="${t('aValider')} : ${nombre}">${nombre}</b>`);
-}
-
 export async function chargerAValider() {
-  try { nombre = await combienAValider(); } catch (erreur) {
+  try {
+    nombre = await combienAValider();
+    compter('aValider', nombre);
+  } catch (erreur) {
     console.warn('à valider', erreur && erreur.message); // on réessaiera plus tard
   }
-  dessinerCompteur();
 }
 
 export async function ecranAValider(page) {
@@ -56,7 +48,7 @@ export async function ecranAValider(page) {
     <h1 class="titre-page">${t('aValider')}</h1>
     <ul class="liste" id="a-valider">${fiches.map(uneFiche).join('')}</ul>
     <p class="explication" id="rien-a-valider" ${fiches.length ? 'hidden' : ''}>${t('rienAValider')}</p>`)) return;
-  dessinerCompteur();
+  compter('aValider', nombre);
 
   document.getElementById('a-valider').addEventListener('click', async (e) => {
     const bouton = e.target.closest('[data-ouvrir], [data-refuser]');
@@ -72,7 +64,7 @@ export async function ecranAValider(page) {
       nombre = document.querySelectorAll('[data-fiche]').length;
       const rien = document.getElementById('rien-a-valider');
       if (rien) rien.hidden = nombre > 0;
-      dessinerCompteur();
+      compter('aValider', nombre);
     } catch (erreur) {
       console.warn('valider', erreur && erreur.message);
       ligne.querySelectorAll('button').forEach((b) => { b.disabled = false; });
