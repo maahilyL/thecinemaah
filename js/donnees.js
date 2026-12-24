@@ -700,9 +700,9 @@ export async function messagesNonLus() {
   return data;
 }
 
-// Tout ce qui est à l'écran : jusqu'à ce message, et jusqu'à ce commentaire d'une publication privée.
-export async function lireMessages(avec, jusqua, commentaire) {
-  const { error } = await supabase.rpc('lire_messages', { avec, jusqua, commentaire });
+// Tout ce qui est à l'écran : jusqu'à ce message, ce commentaire et cette publication privée.
+export async function lireMessages(avec, jusqua, commentaire, publication) {
+  const { error } = await supabase.rpc('lire_messages', { avec, jusqua, commentaire, publication });
   if (error) throw error;
 }
 
@@ -711,7 +711,7 @@ export async function lireCommentaires(publication, jusqua) {
   if (error) throw error;
 }
 
-// Pour l'administratrice : ce que ce membre a lu d'elle, [{ sorte, id }].
+// Dans la conversation de ce membre, ce que l'autre a lu de moi : [{ sorte, id }].
 export async function lusPar(avec) {
   const { data, error } = await supabase.rpc('lus_par', { avec });
   if (error) throw error;

@@ -110,9 +110,9 @@ async function ecranConversation(page, avec) {
   async function marquerLus() {
     const dernier = (sorte) => Math.max(0, ...messages
       .filter((m) => m.sorte === sorte && m.auteur !== page.moi.id).map((m) => m.id));
-    const [message, commentaire] = [dernier('message'), dernier('commentaire')];
-    if (!(message || commentaire) || document.hidden) return;
-    try { await lireMessages(avec, message, commentaire); } catch (erreur) {
+    const [message, commentaire, publication] = ['message', 'commentaire', 'publication'].map(dernier);
+    if (!(message || commentaire || publication) || document.hidden) return;
+    try { await lireMessages(avec, message, commentaire, publication); } catch (erreur) {
       console.warn('lus', erreur && erreur.message); // on réessaiera à la prochaine ouverture
     }
     chargerMessages();

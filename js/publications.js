@@ -251,15 +251,16 @@ export async function ecranPublication(page, id) {
   // ne peut pas se retrouver, plus tard, dans un commentaire pour tout le monde.
   const clePrivee = cleBrouillon + '/prive';
   const choixAudience = !page.admin && !p.prive && !p.en_attente;
-  // Sous une publication privée, l'administratrice voit si ses réponses ont été lues.
+  // Une publication privée et ses réponses : chacun voit si l'autre l'a lu.
   async function chargerCommentaires() {
-    const [liste, lus] = await Promise.all([commentairesDe(id), page.admin && p.prive && p.auteur ? lusPar(p.auteur) : []]);
+    const [liste, lus] = await Promise.all([commentairesDe(id), p.prive && p.auteur ? lusPar(p.auteur) : []]);
+    p.lue = lus.some((l) => l.sorte === 'publication' && l.id === p.id);
     return liste.map((c) => ({ ...c, lu: lus.some((l) => l.sorte === 'commentaire' && l.id === c.id) }));
   }
   // Ce qui est à l'écran est lu.
   function marquerLus() {
-    if (!p.prive || !commentaires.length || document.hidden) return;
-    lireCommentaires(id, commentaires.at(-1).id).catch((erreur) => console.warn('lus', erreur && erreur.message));
+    if (!p.prive || document.hidden) return;
+    lireCommentaires(id, commentaires.length ? commentaires.at(-1).id : 0).catch((erreur) => console.warn('lus', erreur && erreur.message));
   }
   let [commentaires, brouillon, brouillonPrive] = await Promise.all([
     chargerCommentaires(), ouvrirBrouillon(cleBrouillon), choixAudience ? ouvrirBrouillon(clePrivee) : ''
@@ -288,7 +289,7 @@ export async function ecranPublication(page, id) {
     <div id="page-publication">
       <article class="publication publication-seule" data-bloc>
         ${etiquette(p)}
-        ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
+        ${signature(p, p.creee_le, p.modifiee_le, p.lue)}${attente(p)}
         ${p.blocs
           ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
           : `<p class="texte">${sur(p.texte)}</p>${lesImages(p.images, adresses)}`}
