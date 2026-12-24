@@ -80,10 +80,10 @@ export async function ecranChoisir(page, recommander) {
   const lien = recommander ? (adresse) => '#/recommander/' + adresse : versPublier;
   if (!page.montrer(`
     <h1 class="titre-page">${t(recommander ? 'queRecommander' : 'surQuoi')}</h1>
-    ${recommander ? '' : `<a class="choix" href="#/recommander">${t('recommander')}</a>`}
     ${page.admin && !recommander ? `<a class="choix" href="#/watchlist/publier">${t('watchlist')}</a>` : ''}
     ${champRecherche(page)}
     <div id="sans-recherche">
+      ${recommander ? '' : `<a class="choix" href="#/recommander">${t('recommander')}</a>`}
       ${fiches.length ? grille(fiches, undefined, lien) : `<p class="explication">${t('rubriqueVide')}</p>`}
     </div>`)) return;
   brancherRecherche(page, lien, recommander ? 'recommander' : 'publier', '#/nouvelle/' + (recommander ? 'recommander' : 'publier'));
