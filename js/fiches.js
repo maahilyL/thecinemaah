@@ -15,7 +15,7 @@ import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './com
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
-import { blocPublications, remplirPublications } from './publications.js';
+import { blocPublications, boutonPublier, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
@@ -360,6 +360,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
         ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
         ${infos.map((i) => `<p class="discret">${sur(i)}</p>`).join('')}
         ${enAttente ? `<p class="discret">${t('enAttente')}</p>` : ''}
+        ${boutonPublier(fiche)}
         <button type="button" class="bouton-favori" id="favori"></button>
         ${enAttente ? '' : boutonUne('oeuvre/' + fiche.id, 'bouton-favori')}
         ${enAttente && page.admin ? `<a class="bouton" href="#/a-valider">${t('aValider')}</a>` : ''}
@@ -380,7 +381,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
           </a></li>`).join('')}</ul>
       </details>`).join('')}
     ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
-    ${blocPublications(fiche)}
+    ${blocPublications()}
     ${page.admin && fiche.origine === 'main' ? `<p><a class="retour" href="#/oeuvre/${sur(fiche.adresse)}/modifier">${t('modifier')}</a></p>` : ''}
     ${page.admin ? `<p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
       <p class="message" id="message" role="status"></p>` : ''}`);
@@ -436,7 +437,8 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
     <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
     <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
-    ${blocPublications(fiche, episode)}`)) remplirPublications(fiche, episode);
+    ${boutonPublier(fiche, episode)}
+    ${blocPublications()}`)) remplirPublications(fiche, episode);
 }
 
 // TMDB demande son logo et cette phrase, en anglais, dans une page « À propos ».

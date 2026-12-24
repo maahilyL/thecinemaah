@@ -167,13 +167,11 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
   });
 }
 
-// Le bloc placé au bas d'une fiche ou d'un épisode.
-export function blocPublications(oeuvre, episode) {
-  return `<section class="publications">
-    <a class="bouton" href="#/${sur(adresseNiveau(oeuvre, episode))}/publier">${t('publier')}</a>
-    <div id="publications"></div>
-  </section>`;
-}
+export const boutonPublier = (oeuvre, episode) =>
+  `<a class="bouton" href="#/${sur(adresseNiveau(oeuvre, episode))}/publier">${t('publier')}</a>`;
+
+// La discussion, au bas d'une fiche ou d'un épisode.
+export const blocPublications = () => '<section class="publications"><div id="publications"></div></section>';
 
 export function remplirPublications(oeuvre, episode) {
   const zone = document.getElementById('publications');
