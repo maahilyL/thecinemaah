@@ -39,7 +39,7 @@ const TEXTES = {
     rubriqueVide: "Aucune fiche pour l'instant.",
     ajouterTitre: 'Ajouter un titre',
     titreCherche: "Titre d'un film ou d'une série",
-    dansLeSalon: 'Dans le salon',
+    dansLeSalon: 'Dans The Cinemaah',
     surTmdb: 'Sur TMDB',
     rienDansLeSalon: 'Aucune fiche avec ce titre.',
     rienSurTmdb: 'TMDB ne connaît pas ce titre.',
@@ -58,7 +58,7 @@ const TEXTES = {
     discussionVide: "Aucune discussion pour l'instant.",
     ficheIntrouvable: "Cette fiche n'existe pas ou a été retirée.",
     retirerFiche: 'Retirer cette fiche',
-    confirmerRetrait: 'Retirer cette fiche du salon ?',
+    confirmerRetrait: 'Retirer cette fiche de The Cinemaah ?',
     confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
 
     // publier et commenter
@@ -167,7 +167,7 @@ const TEXTES = {
     mauvaisCode: 'Ce code semble erroné ou expiré',
     petitProbleme: 'On rencontre un petit problème, réessaye dans 1 minute',
     filIndisponible: 'Impossible de charger le fil, réessaye dans 1 minute',
-    plusAcces: "Cette adresse n'a plus accès au salon."
+    plusAcces: "Cette adresse n'a plus accès à The Cinemaah."
   },
 
   en: {
@@ -206,7 +206,7 @@ const TEXTES = {
     rubriqueVide: 'No titles yet.',
     ajouterTitre: 'Add a title',
     titreCherche: 'Film or series title',
-    dansLeSalon: 'In the club',
+    dansLeSalon: 'In The Cinemaah',
     surTmdb: 'On TMDB',
     rienDansLeSalon: 'Nothing here with that title.',
     rienSurTmdb: "TMDB doesn't know that title.",
@@ -225,7 +225,7 @@ const TEXTES = {
     discussionVide: 'No discussion yet.',
     ficheIntrouvable: "This page doesn't exist or has been removed.",
     retirerFiche: 'Remove this title',
-    confirmerRetrait: 'Remove this title from the club?',
+    confirmerRetrait: 'Remove this title from The Cinemaah?',
     confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
 
     // posts and comments
@@ -334,7 +334,7 @@ const TEXTES = {
     mauvaisCode: 'Oops, that code is either wrong or has expired',
     petitProbleme: "We've hit a small problem, try again in 1 minute",
     filIndisponible: "Couldn't load the feed, try again in 1 minute",
-    plusAcces: 'This email no longer has access to the club.'
+    plusAcces: 'This email no longer has access to The Cinemaah.'
   }
 };
 
