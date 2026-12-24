@@ -13,6 +13,7 @@ import {
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './commun.js';
 import { remplacer } from './navigation.js';
+import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
 import { blocPublications, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
@@ -312,7 +313,8 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     estFavori(fiche.id),
     estSerie ? lesEpisodes(fiche.id) : [],
     estSerie ? publicationsParEpisode(fiche.id) : new Map(),
-    estSerie ? nouveautesDeLaFiche(fiche.id) : []
+    estSerie ? nouveautesDeLaFiche(fiche.id) : [],
+    chargerBoutonsUne()
   ]);
   const autour = { favori, nombres, nouvelles, saisonOuverte };
   if (!dessinerFiche(page, fiche, episodes, autour)) return;
@@ -371,6 +373,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
         ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
         ${infos.map((i) => `<p class="discret">${sur(i)}</p>`).join('')}
         <button type="button" class="bouton-favori" id="favori"></button>
+        ${boutonUne('oeuvre/' + fiche.id, 'bouton-favori')}
       </div>
     </div>
     ${blocNouvelles(nouvelles)}

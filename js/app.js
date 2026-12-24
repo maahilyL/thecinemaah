@@ -46,6 +46,7 @@ import { preparerNotifications, desactiverNotifications } from './notifications.
 import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin } from './commun.js';
 import { noterPassage, revenir, parentDe } from './navigation.js';
+import { reglerUne } from './une.js';
 
 const zone = document.getElementById('app');
 
@@ -336,6 +337,7 @@ async function preparer() {
   const fiche = await maFiche();
   if (!fiche) return false;
   moi = fiche;
+  reglerUne(moi.role === 'administratrice');
   await accorderLangue();
   if (!categories.length) categories = await lesCategories();
   return true;

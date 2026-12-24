@@ -14,6 +14,7 @@ import { sur, selonLangue, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
 import { publicationOuverte } from './nouveautes.js';
 import { remplacer } from './navigation.js';
+import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './une.js';
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
@@ -105,13 +106,14 @@ function carte(p, adresses, avecEtiquette) {
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
       ${boutonGarder(p.id)}
+      ${boutonUne('publication/' + p.id)}
     </p>
   </article>`;
 }
 
 // Remplit une zone avec des publications, un bouton pour voir les plus anciennes,
-// et la garde à jour tant qu'elle est à l'écran.
-export async function remplir(zone, charger, avecEtiquette, phraseVide) {
+// et la garde à jour tant qu'elle est à l'écran. « aussi » : à rafraîchir en même temps.
+export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
   const LOT = 20;
   let affiche = ''; // ce qui est montré, pour savoir si quelque chose a changé
   let ancienneOuverte = false;
@@ -121,7 +123,8 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide) {
       adressesImages(liste.flatMap(imagesDe)),
       chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
-      chargerGardees(liste.map((p) => p.id))
+      chargerGardees(liste.map((p) => p.id)),
+      chargerBoutonsUne()
     ]);
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
     else {
@@ -157,6 +160,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide) {
   surveiller(zone, async () => {
     // Ne pas faire bouger la page de quelqu'un qui est en train de lire plus bas.
     if (ancienneOuverte || zone.getBoundingClientRect().top < -50) return;
+    await aussi?.();
     const liste = await charger(LOT);
     if (JSON.stringify(liste) !== affiche && !ancienneOuverte) await dessiner(liste);
   });
@@ -183,11 +187,13 @@ export function remplirEnregistrees(membre, phraseVide) {
     (n, avant) => publicationsEnregistrees(membre, n, avant), true, phraseVide);
 }
 
-export function ecranFil(page) {
+export async function ecranFil(page) {
+  const une = await preparerLaUne({ chargerPseudos, nomDe });
   if (page.montrer(`
     <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
+    ${une}
     <div id="publications"></div>`)) {
-    remplir(document.getElementById('publications'), publicationsDuFil, true, t('filVide'));
+    remplir(document.getElementById('publications'), publicationsDuFil, true, t('filVide'), rafraichirLaUne);
   }
 }
 
@@ -356,12 +362,13 @@ export async function ecranPublication(page, id) {
     adressesImages(imagesDe(p)),
     chargerFiches([p], true),
     chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)]),
-    chargerGardees([p.id])
+    chargerGardees([p.id]),
+    chargerBoutonsUne()
   ]);
 
   const actions = (quoi, element) => {
     const mien = element.auteur === page.moi.id;
-    const garder = quoi === 'publication' ? boutonGarder(element.id) : '';
+    const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonUne('publication/' + element.id) : '';
     if (!mien && !page.admin && !garder) return '';
     return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
       ${garder}

@@ -600,6 +600,70 @@ a.bouton {
   -webkit-line-clamp: 3;
 }
 
+/* --- La une : la première en grand, les autres deux par deux --- */
+.une {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 1rem 0 0.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.une:empty {
+  display: none;
+}
+
+.une-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.une-carte:first-child {
+  grid-column: 1 / -1;
+  gap: 0.4rem;
+}
+
+.une-carte img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 0.3rem;
+  object-fit: cover;
+  object-position: center 8%;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+}
+
+.une-carte:first-child img {
+  aspect-ratio: 4 / 3;
+}
+
+.une-titre {
+  line-height: 1.25;
+}
+
+.une-carte:first-child .une-titre {
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+.une-texte {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.une-carte:first-child .une-texte {
+  font-size: 1.15rem;
+}
+
 /* dans les listes, un long texte est coupé : on le lit en entier sur sa page */
 .texte-court {
   display: -webkit-box;

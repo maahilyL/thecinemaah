@@ -1,5 +1,5 @@
 {
-  "version": "e3f384365e36",
+  "version": "b7dea84e9380",
   "fichiers": [
     "./",
     "index.html",
@@ -21,6 +21,7 @@
     "js/profil.js",
     "js/publications.js",
     "js/textes.js",
+    "js/une.js",
     "js/watchlist.js"
   ]
 }

@@ -355,6 +355,42 @@ export async function supprimerPublication(id, images) {
   await effacerImages(images);
 }
 
+// --- La une, en haut du fil : l'administratrice y met des publications et des fiches ---
+
+// La dernière mise à la une en premier. Une fiche ou une publication, jamais les deux.
+export async function laUne() {
+  const fiche = POUR_LISTE + ', photo';
+  const { data, error } = await supabase.from('une')
+    .select(`id, oeuvres(${fiche}), publications(id, auteur, texte, images, titre, blocs,
+      oeuvres(${fiche}), episodes(saison, numero))`)
+    .order('id', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+// Ce qui est à la une, sous la forme « publication/12 » ou « oeuvre/3 ».
+export async function dansLaUne() {
+  const { data, error } = await supabase.from('une').select('oeuvre_id, publication_id');
+  if (error) throw error;
+  return data.map((u) => (u.oeuvre_id ? 'oeuvre/' + u.oeuvre_id : 'publication/' + u.publication_id));
+}
+
+const colonneUne = (cle) => {
+  const [quoi, id] = cle.split('/');
+  return [quoi + '_id', Number(id)];
+};
+
+export async function mettreALaUne(cle) {
+  const [colonne, id] = colonneUne(cle);
+  const { error } = await supabase.from('une').insert({ [colonne]: id });
+  if (error && !dejaFait(error)) throw error;
+}
+
+export async function retirerDeLaUne(cle) {
+  const { error } = await supabase.from('une').delete().eq(...colonneUne(cle));
+  if (error) throw error;
+}
+
 // --- La Watchlist / Reco : des publications faites de blocs, écrites par l'administratrice ---
 
 export function publicationsWatchlist(combien, avant) {
