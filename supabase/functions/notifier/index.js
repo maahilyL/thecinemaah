@@ -6,6 +6,8 @@
 //
 // Sont prévenus : les membres qui ont mis la série en favori. La notification dit
 // où l'administratrice a écrit, jamais ce qu'elle a écrit (contre les spoilers).
+// Pour une nouvelle publication de la Watchlist : tous ceux qui ont activé les
+// notifications, avec le titre de la publication.
 
 import webpush from 'npm:web-push@3.6.7';
 
@@ -69,12 +71,14 @@ const TEXTES = {
     essai: ['The Cinemaah', 'Les notifications sont activées.'],
     titre: (nom, oeuvre) => `${nom} a écrit sur ${oeuvre}`,
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
+    watchlist: (nom) => `${nom} a publié dans la Watchlist`,
     general: 'Touche pour lire.'
   },
   en: {
     essai: ['The Cinemaah', 'Notifications are on.'],
     titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
     episode: (s, n) => `Season ${s}, episode ${n}`,
+    watchlist: (nom) => `${nom} posted in the Watchlist`,
     general: 'Tap to read.'
   }
 };
@@ -124,25 +128,32 @@ async function prevenir(moi, quoi, id) {
     verifierRecent(c, moi, c && c.cree_le);
     publicationId = c.publication_id;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,`
     + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
-  if (!p || p.oeuvres.categorie !== 'series') return { envoyees: 0 };
+  if (!p) return { envoyees: 0 };
+  const watchlist = !p.oeuvres;
+  if (watchlist ? quoi !== 'publication' : p.oeuvres.categorie !== 'series') return { envoyees: 0 };
 
-  const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
-  if (!favoris.length) return { envoyees: 0 };
-  const ids = favoris.map((f) => f.membre).join(',');
-  const [membres, abonnements] = await Promise.all([
-    base(`membres?select=id,langue&id=in.(${ids})`),
-    base(`abonnements?select=endpoint,p256dh,auth,membre&membre=in.(${ids})`)
-  ]);
+  let abonnements;
+  if (watchlist) {
+    abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`);
+  } else {
+    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
+    if (!favoris.length) return { envoyees: 0 };
+    abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
+      + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
+  }
+  if (!abonnements.length) return { envoyees: 0 };
+  const membres = await base(
+    `membres?select=id,langue&id=in.(${[...new Set(abonnements.map((a) => a.membre))].join(',')})`);
   const langues = new Map(membres.map((m) => [m.id, langueDe(m)]));
   const resultats = await Promise.allSettled(abonnements.map((a) => {
     const langue = langues.get(a.membre) || 'fr';
     const mots = TEXTES[langue];
     return envoyer(a, {
-      titre: mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
-      texte: p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
+      titre: watchlist ? mots.watchlist(auteur.pseudo) : mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
+      texte: watchlist ? p.titre || mots.general : p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
       adresse: '#/publication/' + p.id
     });
   }));

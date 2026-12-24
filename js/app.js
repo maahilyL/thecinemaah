@@ -6,6 +6,8 @@
 //   #/code       taper le code reçu par mail
 //   #/fil        le fil : les dernières publications du salon
 //   #/publication/12               une publication et ses commentaires
+//   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
+//   #/watchlist, #/watchlist/publier   la Watchlist / Reco, et l'écran pour composer (pour M)
 //   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
 //   #/films, #/series              une rubrique
 //   #/rechercher                   chercher un titre (et l'ajouter, pour M)
@@ -29,6 +31,7 @@ import {
 import {
   ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
 } from './publications.js';
+import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { aDuNouveau, chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
@@ -202,6 +205,7 @@ function dessinerMenu() {
   const liens = [
     ['fil', t('leFil')],
     ...categories.map((c) => [c.cle, nomCategorie(c)]),
+    ['watchlist', t('watchlist')],
     ['rechercher', t('rechercher')],
     ['favoris', t('mesFavoris'), aDuNouveau()],
     ['enregistres', t('enregistres')],
@@ -258,11 +262,13 @@ zone.addEventListener('click', (e) => {
 function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
   if (ecran === 'rechercher') return ecranRecherche(page);
+  if (ecran === 'watchlist') return ecranWatchlist(page);
+  if (ecran === 'watchlist/publier') return ecranComposer(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
   const liste = ecran.match(/^(favoris|enregistres)(?:\/([0-9a-f-]{36}))?$/);
   if (liste) return (liste[1] === 'favoris' ? ecranFavoris : ecranEnregistres)(page, liste[2]);
-  const publication = ecran.match(/^publication\/(\d+)$/);
-  if (publication) return ecranPublication(page, Number(publication[1]));
+  const publication = ecran.match(/^publication\/(\d+)(\/modifier)?$/);
+  if (publication) return (publication[2] ? ecranComposer : ecranPublication)(page, Number(publication[1]));
   const categorie = categories.find((c) => c.cle === ecran);
   if (categorie) return ecranCategorie(page, categorie);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);

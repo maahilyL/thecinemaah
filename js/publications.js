@@ -1,5 +1,6 @@
 // Publier, commenter, lire : tout ce qui concerne les publications.
 // Deux niveaux : sur une œuvre, ou sur un épisode précis.
+// Celles de la Watchlist, faites de blocs, s'écrivent dans watchlist.js.
 
 import {
   publicationsDe, publicationsDuFil, unePublication, publier, modifierPublication,
@@ -12,6 +13,9 @@ import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, lienRetour, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
 import { publicationOuverte } from './nouveautes.js';
+import {
+  lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
+} from './blocs.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 
 const IMAGES_MAX = 4;
@@ -68,6 +72,7 @@ const adresseNiveau = (oeuvre, episode) => `oeuvre/${oeuvre.adresse}`
   + (episode ? `/saison-${episode.saison}/episode-${episode.numero}` : '');
 
 function etiquette(p) {
+  if (p.blocs) return `<a class="etiquette" href="#/watchlist">${t('watchlist')}</a>`;
   const precision = p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '';
   return `<a class="etiquette" href="#/${sur(adresseNiveau(p.oeuvres, p.episodes))}">${sur(selonLangue(p.oeuvres, 'titre'))}${precision}</a>`;
@@ -76,13 +81,6 @@ function etiquette(p) {
 function signature(auteur, date, modifie) {
   return `<p class="signature"><strong>${nomDe(auteur)}</strong>
     <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}</span></p>`;
-}
-
-function lesImages(chemins, adresses) {
-  const visibles = chemins.filter((c) => adresses.has(c));
-  if (!visibles.length) return '';
-  return `<div class="images images-${visibles.length}">${visibles.map((c) =>
-    `<img src="${sur(adresses.get(c))}" alt="${t('imageJointe')}" loading="lazy">`).join('')}</div>`;
 }
 
 // Dans le fil, le dernier commentaire est montré sous la publication.
@@ -99,6 +97,7 @@ function carte(p, adresses, avecEtiquette) {
   return `<article class="publication">
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p.auteur, p.creee_le, p.modifiee_le)}
+    ${p.blocs ? resume(p, adresses) : ''}
     ${p.texte ? `<p class="texte texte-court">${sur(p.texte)}</p>` : ''}
     ${lesImages(p.images, adresses)}
     ${dernierCommentaire(p)}
@@ -111,14 +110,15 @@ function carte(p, adresses, avecEtiquette) {
 
 // Remplit une zone avec des publications, un bouton pour voir les plus anciennes,
 // et la garde à jour tant qu'elle est à l'écran.
-async function remplir(zone, charger, avecEtiquette, phraseVide) {
+export async function remplir(zone, charger, avecEtiquette, phraseVide) {
   const LOT = 20;
   let affiche = ''; // ce qui est montré, pour savoir si quelque chose a changé
   let ancienneOuverte = false;
 
   async function dessiner(liste, avant) {
     const [adresses] = await Promise.all([
-      adressesImages(liste.flatMap((p) => p.images)),
+      adressesImages(liste.flatMap(imagesDe)),
+      chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
       chargerGardees(liste.map((p) => p.id))
     ]);
@@ -194,7 +194,7 @@ export function ecranFil(page) {
 
 // Demandé une seule fois, avant la première publication ou le premier commentaire.
 // Il ne change plus ensuite : on doit toujours savoir qui a écrit quoi.
-function formulairePseudo(zone, page, apres) {
+export function formulairePseudo(zone, page, apres) {
   zone.innerHTML = `
     <form class="formulaire" id="form-pseudo" novalidate>
       <p class="explication">${t('pseudoAvant')}</p>
@@ -353,7 +353,8 @@ export async function ecranPublication(page, id) {
   const cleBrouillon = 'publication/' + id;
   let [commentaires, brouillon] = await Promise.all([commentairesDe(id), ouvrirBrouillon(cleBrouillon)]);
   const [adresses] = await Promise.all([
-    adressesImages(p.images),
+    adressesImages(imagesDe(p)),
+    chargerFiches([p], true),
     chargerPseudos([p.auteur, ...commentaires.map((c) => c.auteur)]),
     chargerGardees([p.id])
   ]);
@@ -373,8 +374,9 @@ export async function ecranPublication(page, id) {
       <article class="publication publication-seule" data-bloc>
         ${etiquette(p)}
         ${signature(p.auteur, p.creee_le, p.modifiee_le)}
-        <p class="texte">${sur(p.texte)}</p>
-        ${lesImages(p.images, adresses)}
+        ${p.blocs
+          ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
+          : `<p class="texte">${sur(p.texte)}</p>${lesImages(p.images, adresses)}`}
         ${actions('publication', p)}
       </article>
       <h2 class="sous-titre">${t('commentaires')}</h2>
@@ -439,8 +441,11 @@ export async function ecranPublication(page, id) {
     bouton.disabled = true;
     try {
       if (estPublication) {
-        await supprimerPublication(p);
-        location.replace('#/' + adresseNiveau(p.oeuvres, p.episodes));
+        // Pour la Watchlist, une modification commencée part avec la publication.
+        const reste = p.blocs && lireBrouillonDeBlocs(await ouvrirBrouillon('watchlist/' + id));
+        await supprimerPublication(id, [...new Set([...imagesDe(p), ...(reste ? imagesDesBlocs(reste.blocs) : [])])]);
+        if (reste) finirBrouillon('watchlist/' + id);
+        location.replace('#/' + (p.blocs ? 'watchlist' : adresseNiveau(p.oeuvres, p.episodes)));
       } else {
         await supprimerCommentaire(cible);
         await rechargerCommentaires();
@@ -475,10 +480,13 @@ export async function ecranPublication(page, id) {
   document.getElementById('page-publication').addEventListener('click', (e) => {
     const garder = e.target.closest('[data-garder]');
     if (garder) { basculerGarde(garder); return; }
+    const favori = e.target.closest('[data-favori]');
+    if (favori) { basculerFavori(favori); return; }
     const bouton = e.target.closest('[data-action]');
     if (!bouton) return;
     const { quoi, id: numero } = bouton.parentElement.dataset;
     if (bouton.dataset.action === 'supprimer') supprimer(bouton, quoi === 'publication', Number(numero));
+    else if (quoi === 'publication' && p.blocs) location.hash = `#/publication/${id}/modifier`;
     else modifier(bouton.closest('[data-bloc]'), quoi === 'publication', Number(numero));
   });
 }

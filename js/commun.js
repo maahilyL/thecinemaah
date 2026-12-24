@@ -13,6 +13,12 @@ export function selonLangue(objet, champ) {
   return objet[`${champ}_${langueActuelle()}`] || objet[`${champ}_${autre}`] || '';
 }
 
+// L'affiche d'un titre, donnée par TMDB. Sans affiche : un cadre avec le titre.
+export function affiche(chemin, titre) {
+  if (!chemin) return `<span class="affiche affiche-vide">${sur(titre)}</span>`;
+  return `<img class="affiche" src="https://image.tmdb.org/t/p/w342${sur(chemin)}" alt="" loading="lazy">`;
+}
+
 export function lienRetour(adresse, texte) {
   return `<p><a class="retour" href="${sur(adresse)}">‹ ${sur(texte)}</a></p>`;
 }

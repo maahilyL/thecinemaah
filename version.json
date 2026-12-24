@@ -1,5 +1,5 @@
 {
-  "version": "ec23c2e16c51",
+  "version": "9dcdfab44c21",
   "fichiers": [
     "./",
     "index.html",
@@ -7,6 +7,7 @@
     "manifest.webmanifest",
     "sw.js",
     "js/app.js",
+    "js/blocs.js",
     "js/brouillons.js",
     "js/commun.js",
     "js/donnees.js",
@@ -17,6 +18,7 @@
     "js/notifications.js",
     "js/nouveautes.js",
     "js/publications.js",
-    "js/textes.js"
+    "js/textes.js",
+    "js/watchlist.js"
   ]
 }

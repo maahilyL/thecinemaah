@@ -10,16 +10,11 @@ import {
   estFavori, ajouterFavori, retirerFavori
 } from './donnees.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable } from './commun.js';
+import { sur, selonLangue, lienRetour, introuvable, affiche } from './commun.js';
 import { blocPublications, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
-
-function affiche(chemin, titre) {
-  if (!chemin) return `<span class="affiche affiche-vide">${sur(titre)}</span>`;
-  return `<img class="affiche" src="https://image.tmdb.org/t/p/w342${sur(chemin)}" alt="" loading="lazy">`;
-}
 
 // Une photo de TMDB, en largeur. Tailles possibles : w300, w780.
 function photo(chemin, taille) {

@@ -103,6 +103,24 @@ export async function chercherFiches(texte) {
   return data;
 }
 
+// Les fiches qui portent ces numéros.
+export async function lesFiches(ids) {
+  if (!ids.length) return [];
+  const { data, error } = await supabase.from('oeuvres').select(POUR_LISTE).in('id', ids);
+  if (error) throw error;
+  return data;
+}
+
+// Parmi ces titres de TMDB, ceux qui ont une fiche : Map('series/136315' → numéro de la fiche).
+export async function fichesDesTitres(titres) {
+  const ids = [...new Set(titres.map((x) => x.tmdb_id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const { data, error } = await supabase
+    .from('oeuvres').select('id, categorie, tmdb_id').in('tmdb_id', ids);
+  if (error) throw error;
+  return new Map(data.map((f) => [`${f.categorie}/${f.tmdb_id}`, f.id]));
+}
+
 // Une fiche complète, ou null si elle n'existe pas.
 export async function uneFiche(adresse) {
   const { data, error } = await supabase
@@ -196,7 +214,8 @@ export async function choisirPseudo(pseudo) {
 
 // --- Les publications ---
 
-const POUR_PUBLICATION = `id, auteur, texte, images, creee_le, modifiee_le,
+// « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le,
   oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -244,17 +263,20 @@ export async function unePublication(id) {
   return data;
 }
 
+// Range une image et donne son chemin.
+export async function envoyerImage(image, dossier) {
+  const chemin = `${dossier}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from('images')
+    .upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '31536000' });
+  if (error) throw error;
+  return chemin;
+}
+
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
 export async function publier({ oeuvreId, episodeId, texte, images, dossier }) {
   const chemins = [];
   try {
-    for (const image of images) {
-      const chemin = `${dossier}/${crypto.randomUUID()}.jpg`;
-      const { error } = await supabase.storage.from('images')
-        .upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '31536000' });
-      if (error) throw error;
-      chemins.push(chemin);
-    }
+    for (const image of images) chemins.push(await envoyerImage(image, dossier));
     const { data, error } = await supabase.from('publications')
       .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins })
       .select('id').single();
@@ -271,10 +293,37 @@ export async function modifierPublication(id, texte) {
   if (error) throw error;
 }
 
-export async function supprimerPublication(publication) {
-  const { error } = await supabase.from('publications').delete().eq('id', publication.id);
+export async function supprimerPublication(id, images) {
+  const { error } = await supabase.from('publications').delete().eq('id', id);
   if (error) throw error;
-  await effacerImages(publication.images);
+  await effacerImages(images);
+}
+
+// --- La Watchlist / Reco : des publications faites de blocs, écrites par l'administratrice ---
+
+export function publicationsWatchlist(combien, avant) {
+  return lirePublications(supabase.from('publications').select(POUR_PUBLICATION)
+    .not('blocs', 'is', null), combien, avant);
+}
+
+// Donne le numéro de la nouvelle publication.
+export async function publierBlocs(titre, blocs) {
+  const { data, error } = await supabase.from('publications')
+    .insert({ titre, blocs }).select('id').single();
+  if (error) throw error;
+  return data.id;
+}
+
+export async function modifierBlocs(id, titre, blocs) {
+  const { error } = await supabase.from('publications').update({ titre, blocs }).eq('id', id);
+  if (error) throw error;
+}
+
+// La vraie adresse d'un lien TikTok ou Instagram raccourci, ou null.
+export async function retrouverLien(lien) {
+  const { data, error } = await supabase.functions.invoke('liens', { body: { lien } });
+  if (error) throw error;
+  return data.lien;
 }
 
 // --- Les images : rangement privé, on demande des adresses valables une heure ---
@@ -289,7 +338,7 @@ export async function adressesImages(chemins) {
   return new Map(data.filter((i) => i.signedUrl).map((i) => [i.path, i.signedUrl]));
 }
 
-async function effacerImages(chemins) {
+export async function effacerImages(chemins) {
   for (let i = 0; i < chemins.length; i += 100) {
     const { error } = await supabase.storage.from('images').remove(chemins.slice(i, i + 100));
     if (error) console.warn('images pas effacées', error.message);
@@ -354,6 +403,15 @@ export async function estFavori(oeuvreId) {
     .eq('membre', monId).eq('oeuvre_id', oeuvreId).maybeSingle();
   if (error) throw error;
   return Boolean(data);
+}
+
+// Parmi ces fiches, celles que j'ai en favori.
+export async function lesquellesFavorites(ids) {
+  if (!ids.length) return new Set();
+  const { data, error } = await supabase.from('favoris').select('oeuvre_id')
+    .eq('membre', monId).in('oeuvre_id', ids);
+  if (error) throw error;
+  return new Set(data.map((l) => l.oeuvre_id));
 }
 
 export async function ajouterFavori(oeuvreId) {
