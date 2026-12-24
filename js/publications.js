@@ -193,11 +193,12 @@ export function ecranFil(page) {
 // --- Le pseudo ---
 
 // Demandé une seule fois, avant la première publication ou le premier commentaire.
-// Il ne change plus ensuite : on doit toujours savoir qui a écrit quoi.
+// Un membre n'en change plus ensuite : on doit toujours savoir qui a écrit quoi.
+// L'administratrice change le sien dans ses réglages.
 export function formulairePseudo(zone, page, apres) {
   zone.innerHTML = `
     <form class="formulaire" id="form-pseudo" novalidate>
-      <p class="explication">${t('pseudoAvant')}</p>
+      <p class="explication">${t(page.admin ? 'pseudoAvantAdmin' : 'pseudoAvant')}</p>
       <label for="pseudo">${t('tonPseudo')}</label>
       <input id="pseudo" type="text" maxlength="30" autocomplete="nickname" autocorrect="off" spellcheck="false">
       <button type="submit">${t('valider')}</button>

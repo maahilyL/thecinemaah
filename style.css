@@ -181,58 +181,57 @@ button.lien {
   font-size: 1.4rem;
 }
 
-/* --- Le menu latéral --- */
+/* --- La barre du bas --- */
 
-.bouton-menu {
+[hidden] {
+  display: none !important;
+}
+
+#barre {
+  position: fixed;
+  z-index: 10;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 1px solid var(--couleur-bord);
+  background: var(--couleur-fond);
+}
+
+/* la place de la barre, pour que rien ne reste caché dessous */
+body:has(#barre:not([hidden])) #app {
+  padding-bottom: 4.5rem;
+}
+
+#barre a {
+  position: relative;
+  flex: 1;
+  max-width: 6rem;
+  min-height: 3.5rem;
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 44px;
-  height: 44px;
-  padding: 0 10px;
-  margin-left: -10px;
-  background: none;
-}
-
-.bouton-menu span {
-  height: 2px;
-  background: var(--couleur-texte);
-}
-
-#menu {
-  width: min(18rem, 80vw);
-  max-width: none;
-  height: 100vh;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  border: none;
-  border-right: 1px solid var(--couleur-bord);
-  background: var(--couleur-fond);
-  color: var(--couleur-texte);
-  padding: calc(env(safe-area-inset-top) + 1rem) var(--marge) calc(env(safe-area-inset-bottom) + 1rem) calc(env(safe-area-inset-left) + var(--marge));
-}
-
-#menu::backdrop {
-  background: rgb(0 0 0 / 0.6);
-}
-
-#menu nav {
-  margin: 1rem 0;
-}
-
-#menu nav a {
-  display: block;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--couleur-bord);
-  color: inherit;
+  gap: 0.2rem;
+  color: var(--couleur-discrete);
+  font-size: 0.7rem;
   text-decoration: none;
-  font-size: 1.1rem;
+  white-space: nowrap;
 }
 
-#menu nav a[aria-current] {
-  font-weight: 700;
+#barre a[aria-current] {
+  color: var(--couleur-texte);
+  font-weight: 600;
+}
+
+#barre svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* le point qui signale du nouveau */
@@ -244,19 +243,100 @@ button.lien {
   background: var(--couleur-signal);
 }
 
-.bouton-menu {
-  position: relative;
-}
-
-.bouton-menu.avec-point::after {
+#barre .avec-point::after {
   content: '';
   position: absolute;
-  top: 5px;
-  right: 3px;
+  top: 6px;
+  left: calc(50% + 0.6rem);
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
   background: var(--couleur-signal);
+}
+
+/* « Séries | Films | Autre » */
+.filtre {
+  display: flex;
+  margin-top: 1rem;
+  border: 1px solid var(--couleur-bord);
+  border-radius: 0.6rem;
+  overflow: hidden;
+}
+
+.filtre a,
+.filtre button {
+  flex: 1;
+  padding: 0.7rem 0.25rem;
+  border-radius: 0;
+  background: none;
+  color: var(--couleur-discrete);
+  font-size: 1rem;
+  font-weight: 400;
+  text-align: center;
+  text-decoration: none;
+}
+
+.filtre [aria-current],
+.filtre [aria-pressed="true"] {
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+  font-weight: 600;
+}
+
+/* un grand bouton pour choisir : la Waatchlist, toute la série */
+.choix {
+  display: block;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--couleur-bord);
+  border-radius: 0.6rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* --- Le profil --- */
+
+.toi-seule {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem 0;
+  border: 1px solid var(--couleur-texte);
+  border-radius: 0.6rem;
+}
+
+.toi-seule h2 {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--couleur-discrete);
+}
+
+.toi-seule li:last-child {
+  border-bottom: none;
+}
+
+.liens-profil {
+  margin-top: 1rem;
+}
+
+.ligne-lien {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.85rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ligne-lien::after {
+  content: '›';
+  color: var(--couleur-discrete);
+}
+
+.membre {
+  padding: 0.75rem 0;
+}
+
+.adresse-mail {
+  overflow-wrap: anywhere;
 }
 
 /* --- Les rubriques, la recherche et les fiches --- */
@@ -408,6 +488,8 @@ a.bouton {
 .description {
   margin: 1.25rem 0;
   line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .saison summary {
@@ -609,10 +691,42 @@ a.bouton {
   padding: 0.5rem 0;
 }
 
+/* un interrupteur à glisser, à la place d'une case à cocher */
 .reglage input {
   flex: none;
+  appearance: none;
+  position: relative;
+  width: 3rem;
+  height: 1.8rem;
+  border-radius: 1rem;
+  background: var(--couleur-bord);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.reglage input::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
   width: 1.4rem;
   height: 1.4rem;
+  border-radius: 50%;
+  background: var(--couleur-texte);
+  transition: transform 0.15s;
+}
+
+.reglage input:checked {
+  background: var(--couleur-discrete);
+}
+
+.reglage input:checked::after {
+  transform: translateX(1.2rem);
+}
+
+.reglage input:focus-visible {
+  outline: 2px solid var(--couleur-texte);
+  outline-offset: 2px;
 }
 
 #notifications button {
@@ -775,6 +889,25 @@ button.secondaire {
 .ligne-recherche {
   display: flex;
   gap: 0.5rem;
+}
+
+#form-recherche {
+  margin-top: 1rem;
+}
+
+/* 16px minimum : en dessous, l'iPhone zoome sur le champ */
+#form-recherche input {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--couleur-bord);
+  border-radius: 0.6rem;
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+}
+
+#form-recherche button {
+  padding: 0.7rem 0.8rem;
 }
 
 .ligne-recherche input {

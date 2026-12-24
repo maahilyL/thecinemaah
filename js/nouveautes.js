@@ -1,5 +1,5 @@
 // Ce que l'administratrice a écrit de nouveau sur les séries mises en favori :
-// c'est ce qui allume le point sur le menu, sur « Mes favoris » et sur la série.
+// c'est ce qui allume le point sur « Profil » dans la barre du bas, et sur la série.
 
 import { mesNouveautes, marquerVu } from './donnees.js';
 import { t } from './textes.js';
@@ -9,7 +9,7 @@ let nouveautes = [];
 // pour pouvoir toutes les ouvrir l'une après l'autre.
 const dejaMontrees = new Map();
 
-export const aDuNouveau = () => nouveautes.length > 0;
+const aDuNouveau = () => nouveautes.length > 0;
 export const seriesAvecNouveau = () => new Set(nouveautes.map((n) => n.oeuvre_id));
 
 export function oublierNouveautes() {
@@ -18,10 +18,10 @@ export function oublierNouveautes() {
 }
 
 export function dessinerPoint() {
-  const bouton = document.getElementById('ouvrir-menu');
-  if (!bouton) return;
-  bouton.classList.toggle('avec-point', aDuNouveau());
-  bouton.setAttribute('aria-label', aDuNouveau() ? `${t('menu')} (${t('duNouveau')})` : t('menu'));
+  const lien = document.querySelector('#barre [data-onglet="profil"]');
+  if (!lien) return;
+  lien.classList.toggle('avec-point', aDuNouveau());
+  lien.setAttribute('aria-label', aDuNouveau() ? `${t('profil')} (${t('duNouveau')})` : t('profil'));
 }
 
 export async function chargerNouveautes() {

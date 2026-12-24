@@ -47,13 +47,13 @@ export async function connexionActuelle() {
 let monId = null;
 
 // La fiche de la personne connectée dans la table des membres
-// (numéro, rôle, pseudo, langue, favoris visibles), ou null si elle n'y est plus.
+// (numéro, adresse mail, rôle, pseudo, langue, favoris visibles), ou null si elle n'y est plus.
 export async function maFiche() {
   const session = await connexionActuelle();
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, role, pseudo, langue, favoris_visibles')
+    .select('id, email, role, pseudo, langue, favoris_visibles')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -80,7 +80,14 @@ export async function lesCategories() {
   return data;
 }
 
-const POUR_LISTE = 'id, adresse, categorie, titre_fr, titre_en, affiche_fr, affiche_en, date_sortie';
+const POUR_LISTE = 'id, adresse, categorie, genre, titre_fr, titre_en, affiche_fr, affiche_en, image, date_sortie';
+
+// L'image d'une entrée libre est dans notre rangement : on ajoute son adresse (« image_url »).
+async function avecImages(fiches) {
+  const adresses = await adressesImages(fiches.map((f) => f.image).filter(Boolean));
+  fiches.forEach((f) => { f.image_url = adresses.get(f.image) || null; });
+  return fiches;
+}
 
 // Les fiches d'une rubrique, la dernière ajoutée en premier.
 export async function fichesDeCategorie(categorie) {
@@ -88,7 +95,15 @@ export async function fichesDeCategorie(categorie) {
     .from('oeuvres').select(POUR_LISTE)
     .eq('categorie', categorie).order('creee_le', { ascending: false });
   if (error) throw error;
-  return data;
+  return avecImages(data);
+}
+
+// Les dernières fiches ajoutées, toutes rubriques confondues.
+export async function dernieresFiches(combien) {
+  const { data, error } = await supabase
+    .from('oeuvres').select(POUR_LISTE).order('creee_le', { ascending: false }).limit(combien);
+  if (error) throw error;
+  return avecImages(data);
 }
 
 // Les fiches du salon dont le titre contient ce texte, en français ou en anglais.
@@ -100,7 +115,7 @@ export async function chercherFiches(texte) {
     .or(`titre_fr.ilike."${motif}",titre_en.ilike."${motif}",titre_original.ilike."${motif}"`)
     .order('titre_fr').limit(30);
   if (error) throw error;
-  return data;
+  return avecImages(data);
 }
 
 // Les fiches qui portent ces numéros.
@@ -108,7 +123,7 @@ export async function lesFiches(ids) {
   if (!ids.length) return [];
   const { data, error } = await supabase.from('oeuvres').select(POUR_LISTE).in('id', ids);
   if (error) throw error;
-  return data;
+  return avecImages(data);
 }
 
 // Parmi ces titres de TMDB, ceux qui ont une fiche : Map('series/136315' → numéro de la fiche).
@@ -126,7 +141,7 @@ export async function uneFiche(adresse) {
   const { data, error } = await supabase
     .from('oeuvres').select('*').eq('adresse', adresse).maybeSingle();
   if (error) throw error;
-  return data;
+  return data && (await avecImages([data]))[0];
 }
 
 // Tous les épisodes d'une série, dans l'ordre. La base en donne 1000 à la fois au plus.
@@ -161,9 +176,9 @@ export async function compterPublications(oeuvreId) {
   return count;
 }
 
-// Retire la fiche, avec ses publications, leurs commentaires et leurs images.
-export async function retirerFiche(id) {
-  const images = [];
+// Retire la fiche, avec son image, ses publications, leurs commentaires et leurs images.
+export async function retirerFiche({ id, image }) {
+  const images = image ? [image] : [];
   for (let debut = 0; ; debut += 1000) {
     const { data, error } = await supabase
       .from('publications').select('images').eq('oeuvre_id', id).order('id').range(debut, debut + 999);
@@ -174,6 +189,22 @@ export async function retirerFiche(id) {
   const { error } = await supabase.from('oeuvres').delete().eq('id', id);
   if (error) throw error;
   await effacerImages(images);
+}
+
+// --- Les entrées libres (« Autre »), écrites par l'administratrice ---
+
+// Donne l'adresse de la nouvelle fiche.
+export async function creerFicheLibre({ titre, genre, description, image }) {
+  const { data, error } = await supabase.rpc('creer_fiche_libre',
+    { le_titre: titre, le_genre: genre, la_description: description, l_image: image });
+  if (error) throw error;
+  return data;
+}
+
+export async function modifierFicheLibre(id, { titre, genre, description, image }) {
+  const { error } = await supabase.rpc('modifier_fiche_libre',
+    { fiche: id, le_titre: titre, le_genre: genre, la_description: description, l_image: image });
+  if (error) throw error;
 }
 
 // --- TMDB, par la petite fonction rangée dans Supabase (elle garde la clé cachée) ---
@@ -206,9 +237,34 @@ export async function lesPseudos() {
   return data;
 }
 
-// Une seule fois : la base refuse ensuite.
+// Une seule fois pour un membre : la base refuse ensuite. L'administratrice change le sien quand elle veut.
 export async function choisirPseudo(pseudo) {
   const { error } = await supabase.rpc('choisir_pseudo', { nouveau: pseudo });
+  if (error) throw error;
+}
+
+// --- Les invités : la base ne répond ici qu'à l'administratrice ---
+
+export async function lesMembres() {
+  const { data, error } = await supabase
+    .from('membres').select('id, email, role, pseudo').order('ajoute_le');
+  if (error) throw error;
+  return data;
+}
+
+export async function inviter(email) {
+  const { error } = await supabase.from('membres').insert({ email });
+  if (error) throw error;
+}
+
+export async function corrigerPseudo(id, pseudo) {
+  const { error } = await supabase.from('membres').update({ pseudo }).eq('id', id);
+  if (error) throw error;
+}
+
+// Enlève l'adresse de la liste et supprime le compte. Ce que la personne a écrit reste.
+export async function retirerMembre(id) {
+  const { error } = await supabase.rpc('retirer_membre', { qui: id });
   if (error) throw error;
 }
 
@@ -393,7 +449,7 @@ export async function effacerBrouillon(cle) {
   if (error) throw error;
 }
 
-// --- Les favoris (séries et films) ---
+// --- Les favoris (séries, films, autre) ---
 
 // Déjà fait depuis un autre téléphone : ce n'est pas une erreur.
 const dejaFait = (error) => error && error.code === '23505';
@@ -432,7 +488,7 @@ export async function favorisDe(membre) {
     .select(`ajoute_le, oeuvres(${POUR_LISTE})`)
     .eq('membre', membre).order('ajoute_le', { ascending: false });
   if (error) throw error;
-  return data.map((f) => f.oeuvres);
+  return avecImages(data.map((f) => f.oeuvres));
 }
 
 // Les autres membres dont on peut voir quelque chose dans cette table.

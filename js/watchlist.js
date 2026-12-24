@@ -300,7 +300,7 @@ export async function ecranComposer(page, id) {
         const choisis = element('<ul class="liste"></ul>');
         const numero = 'champ-bloc-' + (++compteur);
         const recherche = element(`<div class="recherche-titre">
-          <label for="${numero}">${t('titreCherche')}</label>
+          <label for="${numero}">${t('chercherTitre')}</label>
           <div class="ligne-recherche">
             <input id="${numero}" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off">
             <button type="button">${t('rechercher')}</button>

@@ -4,17 +4,22 @@
 // Chaque écran a sa propre adresse (règle 4 de CLAUDE.md) :
 //   #/connexion  taper son adresse
 //   #/code       taper le code reçu par mail
-//   #/fil        le fil : les dernières publications du salon
+//   #/fil        « Home », le fil : les dernières publications
+//   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
+//   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
+//   #/autre/ajouter                une nouvelle entrée libre (pour M)
+//   #/publier, #/publier/the-bear  choisir sur quoi publier
+//   #/profil, #/reglages           le profil et ses réglages
+//   #/invites                      les invités et leurs pseudos (pour M)
 //   #/publication/12               une publication et ses commentaires
 //   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
 //   #/watchlist, #/watchlist/publier   la Watchlist / Reco, et l'écran pour composer (pour M)
 //   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
-//   #/films, #/series              une rubrique
-//   #/rechercher                   chercher un titre (et l'ajouter, pour M)
 //   #/oeuvre/the-bear              une fiche
+//   #/oeuvre/l-etranger/modifier   modifier une entrée libre (pour M)
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
 //   #/oeuvre/the-bear/saison-1/episode-3
-//   #/favoris, #/favoris/…         mes favoris, ceux d'un autre membre
+//   #/favoris, #/favoris/…         les membres dont on voit les favoris, ceux de l'un d'eux
 //   #/enregistres, #/enregistres/… mes publications enregistrées, celles d'un membre (pour M)
 //   #/a-propos
 //
@@ -26,17 +31,19 @@ import {
 } from './donnees.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
-  ecranCategorie, ecranRecherche, ecranFiche, ecranEpisode, ecranAPropos, nomCategorie
+  ecranCategorie, ecranChoisir, ecranChoisirNiveau, ecranEntreeLibre,
+  ecranFiche, ecranEpisode, ecranAPropos, oublierRecherches
 } from './fiches.js';
 import {
   ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
 } from './publications.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
-import { aDuNouveau, chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
+import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
+import { chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
-import { sur, introuvable } from './commun.js';
+import { introuvable } from './commun.js';
 
 const zone = document.getElementById('app');
 
@@ -97,7 +104,7 @@ function dessinerLienLangue() {
   lienLangue.lang = autre;
 }
 
-lienLangue.addEventListener('click', async () => {
+async function changerDeLangue() {
   // Garder ce qui est déjà tapé dans l'écran en cours.
   const tapes = [...zone.querySelectorAll('input:not([type=file]), textarea')].map((champ) => [champ.id, champ.value]);
   changerLangue(langueActuelle() === 'fr' ? 'en' : 'fr');
@@ -109,7 +116,8 @@ lienLangue.addEventListener('click', async () => {
     const champ = document.getElementById(id);
     if (champ) champ.value = valeur;
   }
-});
+}
+lienLangue.addEventListener('click', changerDeLangue);
 
 function ecranConnexion() {
   zone.innerHTML = `
@@ -197,46 +205,72 @@ function ecranCode() {
   });
 }
 
-// --- Le menu ---
+// --- La barre du bas ---
 
-const menu = document.getElementById('menu');
+const barre = document.getElementById('barre');
+const pied = document.getElementById('pied'); // le lien de langue, avant la connexion
 
-function dessinerMenu() {
-  const liens = [
-    ['fil', t('leFil')],
-    ...categories.map((c) => [c.cle, nomCategorie(c)]),
-    ['watchlist', t('watchlist')],
-    ['rechercher', t('rechercher')],
-    ['favoris', t('mesFavoris'), aDuNouveau()],
-    ['enregistres', t('enregistres')],
-    ['a-propos', t('aPropos')]
-  ];
-  menu.setAttribute('aria-label', t('menu'));
-  menu.innerHTML = `
-    <button type="button" class="lien" id="fermer-menu">${t('fermer')}</button>
-    <nav>${liens.map(([ecran, nom, point]) => `
-      <a href="#/${sur(ecran)}" ${location.hash === '#/' + ecran ? 'aria-current="page"' : ''}>${sur(nom)}${point ? ` <span class="point" role="img" aria-label="${t('duNouveau')}"></span>` : ''}</a>`).join('')}
-    </nav>
-    <button type="button" class="lien" id="deconnexion">${t('seDeconnecter')}</button>`;
+// Dessins au trait, provisoires comme le reste de l'apparence.
+const dessin = (traits) => `<svg viewBox="0 0 24 24" aria-hidden="true">${traits}</svg>`;
+const ONGLETS = [
+  ['home', 'fil', 'home', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'],
+  ['affiche', 'affiche', 'aLAffiche', '<path d="M4 9h16v11H4zM4 9l1-4 15-1v5M9 5l-1 4M14 4.500l-1 4.500"/>'],
+  ['publier', 'publier', 'publier', '<path d="M12 5v14M5 12h14"/>'],
+  ['watchlist', 'watchlist', 'watchlist', '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>'],
+  ['profil', 'profil', 'profil', '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1-4 4-5 8-5s7 1 8 5"/>']
+];
+
+// L'onglet allumé pour chaque écran.
+function ongletDe(ecran) {
+  if (/(^|\/)publier(\/|$)/.test(ecran)) return ecran.startsWith('watchlist') ? 'watchlist' : 'publier';
+  if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
+  if (ecran.startsWith('watchlist')) return 'watchlist';
+  if (/^(profil|reglages|invites|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
+  return 'home';
 }
 
-menu.addEventListener('click', async (e) => {
-  // Toucher un lien, « Fermer » ou l'extérieur du menu le referme.
-  if (e.target === menu || e.target.closest('a, button')) menu.close();
-  if (e.target.id === 'deconnexion') {
-    // Ce téléphone ne doit plus recevoir les notifications de cette personne.
-    try { await desactiverNotifications(); } catch (erreur) {
-      console.warn('notifications', erreur && erreur.message);
-    }
-    await envoyerBrouillons();
-    await seDeconnecter();
-    oublierBrouillons();
-    oublierPseudos();
-    oublierNouveautes();
-    moi = null;
-    aller('connexion');
+function dessinerBarre(ecran) {
+  barre.hidden = false;
+  pied.hidden = true;
+  barre.setAttribute('aria-label', t('menu'));
+  const allume = ongletDe(ecran);
+  barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, traits]) => `
+    <a href="#/${adresse}" data-onglet="${onglet}" ${onglet === allume ? 'aria-current="page"' : ''}>${dessin(traits)}<span>${t(nom)}</span></a>`).join('');
+  dessinerPoint();
+}
+
+function cacherBarre() {
+  barre.hidden = true;
+  pied.hidden = false;
+}
+
+// Toucher un onglet repart du début : la dernière recherche est oubliée,
+// et l'écran se recharge si on y était déjà.
+barre.addEventListener('click', (e) => {
+  const lien = e.target.closest('a');
+  if (!lien) return;
+  oublierRecherches();
+  if (location.hash === lien.getAttribute('href')) {
+    e.preventDefault();
+    window.scrollTo(0, 0);
+    afficher();
   }
 });
+
+async function deconnecter() {
+  // Ce téléphone ne doit plus recevoir les notifications de cette personne.
+  try { await desactiverNotifications(); } catch (erreur) {
+    console.warn('notifications', erreur && erreur.message);
+  }
+  await envoyerBrouillons();
+  await seDeconnecter();
+  oublierBrouillons();
+  oublierPseudos();
+  oublierNouveautes();
+  oublierRecherches();
+  moi = null;
+  aller('connexion');
+}
 
 // --- Les écrans une fois connecté ---
 
@@ -244,7 +278,6 @@ function cadre(contenu) {
   return `
     <section class="ecran ecran-fil">
       <header class="entete">
-        <button type="button" class="bouton-menu" id="ouvrir-menu" aria-label="${t('menu')}"><span></span><span></span><span></span></button>
         <span class="entete-titre">The Cinemaah</span>
         <button type="button" class="bouton-rafraichir" id="rafraichir" aria-label="${t('rafraichir')}">↻</button>
       </header>
@@ -252,16 +285,16 @@ function cadre(contenu) {
     </section>`;
 }
 
-zone.addEventListener('click', (e) => {
-  if (e.target.closest('#rafraichir')) { afficher(); return; }
-  if (!e.target.closest('#ouvrir-menu')) return;
-  dessinerMenu();
-  menu.showModal();
-});
+zone.addEventListener('click', (e) => { if (e.target.closest('#rafraichir')) afficher(); });
 
 function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
-  if (ecran === 'rechercher') return ecranRecherche(page);
+  if (ecran === 'affiche') return ecranCategorie(page);
+  if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
+  if (ecran === 'publier') return ecranChoisir(page);
+  if (ecran === 'profil') return ecranProfil(page);
+  if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
+  if (ecran === 'invites') return ecranInvites(page);
   if (ecran === 'watchlist') return ecranWatchlist(page);
   if (ecran === 'watchlist/publier') return ecranComposer(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
@@ -269,8 +302,11 @@ function ecranConnecte(page, ecran) {
   if (liste) return (liste[1] === 'favoris' ? ecranFavoris : ecranEnregistres)(page, liste[2]);
   const publication = ecran.match(/^publication\/(\d+)(\/modifier)?$/);
   if (publication) return (publication[2] ? ecranComposer : ecranPublication)(page, Number(publication[1]));
-  const categorie = categories.find((c) => c.cle === ecran);
-  if (categorie) return ecranCategorie(page, categorie);
+  if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
+  const choisie = ecran.match(/^publier\/([a-z0-9-]+)$/);
+  if (choisie) return ecranChoisirNiveau(page, choisie[1]);
+  const libre = ecran.match(/^oeuvre\/([a-z0-9-]+)\/modifier$/);
+  if (libre) return ecranEntreeLibre(page, libre[1]);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);
   if (!morceaux) return introuvable(page);
   const [, adresse, saison, episode, publier] = morceaux;
@@ -299,12 +335,12 @@ let passage = 0;
 
 async function afficher() {
   const monPassage = ++passage;
-  if (menu.open) menu.close();
   const session = await connexionActuelle();
   if (monPassage !== passage) return;
   const ecran = location.hash.replace('#/', '');
   if (!session) {
     moi = null;
+    cacherBarre();
     if (ecran === 'code') return ecranCode();
     if (ecran !== 'connexion') return aller('connexion');
     return ecranConnexion();
@@ -318,7 +354,7 @@ async function afficher() {
     montrer(contenu) {
       if (monPassage !== passage) return false;
       zone.innerHTML = cadre(contenu);
-      dessinerPoint();
+      dessinerBarre(ecran);
       return true;
     }
   };
@@ -330,6 +366,7 @@ async function afficher() {
         await seDeconnecter();
         moi = null;
         if (monPassage !== passage) return;
+        cacherBarre();
         zone.innerHTML = `
           <section class="ecran ecran-entree">
             <h1 class="titre">The Cinemaah</h1>
@@ -344,6 +381,7 @@ async function afficher() {
     console.warn('écran', ecran, erreur && erreur.message);
     if (monPassage !== passage) return;
     zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`);
+    dessinerBarre(ecran);
   }
 }
 

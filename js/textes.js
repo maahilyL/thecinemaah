@@ -27,18 +27,48 @@ const TEXTES = {
     filVide: "Le fil est vide pour l'instant.",
     seDeconnecter: 'Se déconnecter',
 
-    // le menu
+    // la barre du bas (noms choisis par M)
     menu: 'Menu',
-    fermer: 'Fermer',
     rafraichir: 'Rafraîchir',
-    leFil: 'Le fil',
-    rechercher: 'Rechercher',
+    home: 'Home',
+    aLAffiche: "À l'affiche",
+    profil: 'Profil',
+
+    // choisir sur quoi publier
+    surQuoi: 'Sur quoi veux-tu publier ?',
+    touteLaSerie: 'Toute la série',
+
+    // les entrées libres
+    ajouterEntreeLibre: 'Ajouter une entrée libre',
+    titre: 'Titre',
+    titreVide: 'Tape un titre',
+    genreLibre: "Ce que c'est (facultatif)",
+    genreExemples: 'Livre, expo, podcast…',
+    descriptionFacultative: 'Description (facultative)',
+
+    // le profil, les réglages, les invités
+    toiSeule: 'Toi seule vois cette partie',
+    invites: 'Invités et pseudos',
+    reglages: 'Réglages',
+    adresseMail: 'Adresse mail',
+    langue: 'Langue',
+    pseudo: 'Pseudo',
+    adresseAInviter: 'Adresse mail à inviter',
+    inviter: 'Inviter',
+    inviteAjoute: "C'est fait, cette personne peut se connecter. L'appli ne lui envoie rien : préviens-la toi-même.",
+    dejaInvitee: 'Cette adresse est déjà invitée',
+    cestToi: "c'est toi",
+    pasEncoreDePseudo: 'Pas encore de pseudo',
+    retirerInvite: 'Retirer',
+    confirmerRetraitInvite: "Retirer {nom} ? Cette personne ne pourra plus entrer. Ses publications restent, signées « Ancien membre ». Si tu l'invites à nouveau, elle repartira de zéro.",
     aPropos: 'À propos',
 
     // les rubriques et la recherche
     rubriqueVide: "Aucune fiche pour l'instant.",
-    ajouterTitre: 'Ajouter un titre',
-    titreCherche: "Titre d'un film ou d'une série",
+    rubriques: 'Séries, films, autre',
+    rechercher: 'Rechercher',
+    chercherTitre: 'Chercher un titre',
+    chercherOuAjouter: 'Chercher ou ajouter un titre',
     dansLeSalon: 'Dans The Cinemaah',
     surTmdb: 'Sur TMDB',
     rienDansLeSalon: 'Aucune fiche avec ce titre.',
@@ -96,7 +126,7 @@ const TEXTES = {
     mesFavoris: 'Mes favoris',
     ajouterFavoris: 'Ajouter aux favoris',
     dansMesFavoris: '✓ Dans mes favoris',
-    aucunFavori: "Aucun favori pour l'instant. Touche « Ajouter aux favoris » sur la fiche d'une série ou d'un film.",
+    aucunFavori: "Aucun favori pour l'instant. Touche « Ajouter aux favoris » sur une fiche.",
     aucunFavoriVisible: 'Aucun favori à voir ici.',
     favorisDe: 'Favoris de {nom}',
     favorisDesAutres: 'Les favoris des autres',
@@ -154,6 +184,7 @@ const TEXTES = {
     // le pseudo
     tonPseudo: 'Ton pseudo',
     pseudoAvant: "Choisis d'abord ton pseudo. C'est le nom que les autres verront, et tu ne pourras plus le changer ensuite.",
+    pseudoAvantAdmin: "Choisis d'abord ton pseudo. C'est le nom que les autres verront. Tu pourras le changer dans tes réglages.",
     pseudoVide: 'Tape un pseudo',
     pseudoPris: 'Ce pseudo est déjà pris',
     valider: 'Valider',
@@ -194,18 +225,48 @@ const TEXTES = {
     filVide: 'The feed is empty for now.',
     seDeconnecter: 'Sign out',
 
-    // menu
+    // bottom bar (names chosen by M)
     menu: 'Menu',
-    fermer: 'Close',
     rafraichir: 'Refresh',
-    leFil: 'Feed',
-    rechercher: 'Search',
+    home: 'Home',
+    aLAffiche: 'Now showing',
+    profil: 'Profile',
+
+    // choosing what to post about
+    surQuoi: 'What do you want to post about?',
+    touteLaSerie: 'The whole series',
+
+    // free entries
+    ajouterEntreeLibre: 'Add a free entry',
+    titre: 'Title',
+    titreVide: 'Enter a title',
+    genreLibre: 'What it is (optional)',
+    genreExemples: 'Book, exhibition, podcast…',
+    descriptionFacultative: 'Description (optional)',
+
+    // profile, settings, guests
+    toiSeule: 'Only you can see this part',
+    invites: 'Guests and names',
+    reglages: 'Settings',
+    adresseMail: 'Email',
+    langue: 'Language',
+    pseudo: 'Name',
+    adresseAInviter: 'Email to invite',
+    inviter: 'Invite',
+    inviteAjoute: "Done, they can sign in. The app doesn't send them anything, so let them know yourself.",
+    dejaInvitee: 'This email is already invited',
+    cestToi: "that's you",
+    pasEncoreDePseudo: 'No name yet',
+    retirerInvite: 'Remove',
+    confirmerRetraitInvite: "Remove {nom}? They won't be able to come in anymore. Their posts stay, signed “Former member”. If you invite them again, they'll start from scratch.",
     aPropos: 'About',
 
     // categories and search
     rubriqueVide: 'No titles yet.',
-    ajouterTitre: 'Add a title',
-    titreCherche: 'Film or series title',
+    rubriques: 'Series, films, other',
+    rechercher: 'Search',
+    chercherTitre: 'Search for a title',
+    chercherOuAjouter: 'Search for or add a title',
     dansLeSalon: 'In The Cinemaah',
     surTmdb: 'On TMDB',
     rienDansLeSalon: 'Nothing here with that title.',
@@ -263,7 +324,7 @@ const TEXTES = {
     mesFavoris: 'My favorites',
     ajouterFavoris: 'Add to favorites',
     dansMesFavoris: '✓ In my favorites',
-    aucunFavori: 'No favorites yet. Tap “Add to favorites” on a series or film page.',
+    aucunFavori: 'No favorites yet. Tap “Add to favorites” on a title page.',
     aucunFavoriVisible: 'No favorites to see here.',
     favorisDe: "{nom}'s favorites",
     favorisDesAutres: "Other people's favorites",
@@ -321,6 +382,7 @@ const TEXTES = {
     // name
     tonPseudo: 'Your name',
     pseudoAvant: "First, choose your name. It's what others will see, and you won't be able to change it later.",
+    pseudoAvantAdmin: "First, choose your name. It's what others will see. You can change it in your settings.",
     pseudoVide: 'Enter a name',
     pseudoPris: 'That name is already taken',
     valider: 'Confirm',

@@ -1,16 +1,18 @@
-// Les écrans des œuvres : rubriques, recherche, fiches, épisodes, à propos.
+// Les écrans des œuvres : À l'affiche, choisir sur quoi publier, entrées libres, fiches, épisodes, à propos.
 // Chaque écran reçoit « page », préparée par app.js :
 //   page.montrer(html)  affiche l'écran ; répond false si la personne est déjà partie ailleurs
 //   page.admin          vrai pour l'administratrice
 //   page.categories     les rubriques
 
 import {
-  fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
+  fichesDeCategorie, dernieresFiches, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
-  estFavori, ajouterFavori, retirerFavori
+  estFavori, ajouterFavori, retirerFavori,
+  creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './donnees.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable, affiche } from './commun.js';
+import { sur, selonLangue, lienRetour, introuvable, affiche, afficheDe } from './commun.js';
+import { reduireImage } from './images.js';
 import { blocPublications, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 
@@ -27,58 +29,136 @@ const aujourdhui = () => new Date().toLocaleDateString('sv'); // 2026-12-23
 const PAS_SORTI = ['Rumored', 'Planned', 'In Production', 'Post Production', 'Pilot'];
 
 // « signalees » : les numéros des séries où il y a du nouveau (un point est affiché).
-export function grille(fiches, signalees = new Set()) {
+// « lien » dit où mène chaque affiche : la fiche, sauf quand on choisit sur quoi publier.
+export function grille(fiches, signalees = new Set(), lien = (adresse) => '#/oeuvre/' + adresse) {
   return `<ul class="grille">${fiches.map((f) => {
     const titre = selonLangue(f, 'titre');
-    return `<li><a href="#/oeuvre/${sur(f.adresse)}">
-      ${affiche(selonLangue(f, 'affiche'), titre)}
+    return `<li><a href="${sur(lien(f.adresse))}">
+      ${afficheDe(f)}
       <span class="grille-titre">${signalees.has(f.id) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${sur(titre)}</span>
-      <span class="discret">${annee(f.date_sortie)}</span>
+      <span class="discret">${sur(f.genre || annee(f.date_sortie))}</span>
     </a></li>`;
   }).join('')}</ul>`;
 }
 
-export async function ecranCategorie(page, categorie) {
-  const fiches = await fichesDeCategorie(categorie.cle);
-  page.montrer(`
-    <h1 class="titre-page">${sur(nomCategorie(categorie))}</h1>
-    ${page.admin ? `<p><a class="bouton" href="#/rechercher">${t('ajouterTitre')}</a></p>` : ''}
-    ${fiches.length ? grille(fiches) : `<p class="explication">${t('rubriqueVide')}</p>`}`);
+// --- À l'affiche : séries, films, autre, avec la recherche en haut ---
+
+// « Séries | Films | Autre ». « choisie » est la rubrique montrée.
+export function filtreCategories(page, choisie) {
+  return `<nav class="filtre" aria-label="${t('rubriques')}">${page.categories.map((c) =>
+    `<a href="#/${sur(c.cle)}" ${c.cle === choisie ? 'aria-current="page"' : ''}>${sur(nomCategorie(c))}</a>`).join('')}</nav>`;
 }
 
-// Ce qui a été cherché en dernier, pour le retrouver en revenant d'une fiche.
-let derniereRecherche = '';
+// La dernière rubrique ouverte : c'est là que mène « À l'affiche ».
+let derniereCategorie = 'series';
 
-export function ecranRecherche(page) {
+export async function ecranCategorie(page, cle) {
+  const categorie = page.categories.find((c) => c.cle === (cle || derniereCategorie)) || page.categories[0];
+  derniereCategorie = categorie.cle;
+  const fiches = await fichesDeCategorie(categorie.cle);
+  if (!page.montrer(`
+    <h1 class="titre-page">${t('aLAffiche')}</h1>
+    ${champRecherche(page)}
+    <div id="sans-recherche">
+      ${filtreCategories(page, categorie.cle)}
+      ${page.admin && categorie.cle === 'autre' ? lienEntreeLibre() : ''}
+      ${fiches.length ? grille(fiches) : `<p class="explication">${t('rubriqueVide')}</p>`}
+    </div>`)) return;
+  brancherRecherche(page, (adresse) => '#/oeuvre/' + adresse, 'affiche');
+}
+
+const lienEntreeLibre = () => `<p><a class="bouton" href="#/autre/ajouter">${t('ajouterEntreeLibre')}</a></p>`;
+
+// --- Publier : on choisit d'abord sur quoi ---
+
+export async function ecranChoisir(page) {
+  const fiches = await dernieresFiches(30);
+  if (!page.montrer(`
+    <h1 class="titre-page">${t('surQuoi')}</h1>
+    ${page.admin ? `<a class="choix" href="#/watchlist/publier">${t('watchlist')}</a>` : ''}
+    ${champRecherche(page)}
+    <div id="sans-recherche">
+      ${fiches.length ? grille(fiches, undefined, versPublier) : `<p class="explication">${t('rubriqueVide')}</p>`}
+    </div>`)) return;
+  brancherRecherche(page, versPublier, 'publier');
+}
+
+const versPublier = (adresse) => '#/publier/' + adresse;
+
+// Pour une série : toute la série, ou un épisode précis. Pour le reste, on écrit tout de suite.
+export async function ecranChoisirNiveau(page, adresse) {
+  const fiche = await uneFiche(adresse);
+  if (!fiche) return introuvable(page);
+  const debut = '#/oeuvre/' + sur(fiche.adresse);
+  // « replace » : revenir en arrière ne ramène pas sur cette page de passage.
+  if (fiche.categorie !== 'series') { location.replace(debut + '/publier'); return; }
+  const saisons = parSaison(await lesEpisodes(fiche.id));
   page.montrer(`
-    <h1 class="titre-page">${t('rechercher')}</h1>
-    <form class="formulaire" id="form-recherche" role="search">
-      <label for="recherche">${t('titreCherche')}</label>
-      <input id="recherche" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off">
+    ${lienRetour('#/publier', t('surQuoi'))}
+    <h1 class="titre-page">${sur(selonLangue(fiche, 'titre'))}</h1>
+    <a class="choix" href="${debut}/publier">${t('touteLaSerie')}</a>
+    ${[...saisons].map(([numero, liste]) => `
+      <details class="saison">
+        <summary>${t('saison')} ${numero}</summary>
+        <ul class="liste">${liste.map((e) => `
+          <li><a class="ligne-membre" href="${debut}/saison-${e.saison}/episode-${e.numero}/publier">${e.numero}. ${sur(selonLangue(e, 'titre'))}</a></li>`).join('')}</ul>
+      </details>`).join('')}`);
+}
+
+function parSaison(episodes) {
+  const saisons = new Map();
+  for (const e of episodes) {
+    if (!saisons.has(e.saison)) saisons.set(e.saison, []);
+    saisons.get(e.saison).push(e);
+  }
+  return saisons;
+}
+
+// --- La recherche, en haut d'« À l'affiche » et de « Publier » ---
+
+// Ce qui a été cherché en dernier dans chaque écran, pour le retrouver en revenant d'une fiche.
+const recherches = new Map();
+export const oublierRecherches = () => recherches.clear();
+
+function champRecherche(page) {
+  return `<form class="ligne-recherche" id="form-recherche" role="search">
+      <input id="recherche" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off"
+             placeholder="${t(page.admin ? 'chercherOuAjouter' : 'chercherTitre')}"
+             aria-label="${t(page.admin ? 'chercherOuAjouter' : 'chercherTitre')}">
       <button type="submit">${t('rechercher')}</button>
     </form>
-    <div id="resultats" aria-live="polite"></div>`);
+    <div id="resultats" aria-live="polite"></div>`;
+}
+
+// « lien » dit où mène un titre trouvé. Tant qu'il y a une recherche, elle remplace le reste de l'écran.
+function brancherRecherche(page, lien, ecran) {
   const form = document.getElementById('form-recherche');
   const champ = document.getElementById('recherche');
   const resultats = document.getElementById('resultats');
+  const reste = document.getElementById('sans-recherche');
   let tour = 0;
 
   async function lancer() {
     const texte = champ.value.trim();
-    derniereRecherche = texte;
+    recherches.set(ecran, texte);
     const monTour = ++tour;
+    reste.hidden = Boolean(texte);
     if (!texte) { resultats.innerHTML = ''; return; }
     resultats.innerHTML = `<p class="explication">${t('rechercheEnCours')}</p>`;
     try {
+      // Si TMDB ne répond pas, on montre quand même ce qui est déjà dans l'appli.
       const [fiches, trouves] = await Promise.all([
         chercherFiches(texte),
-        page.admin ? chercherSurTmdb(texte, langueActuelle()) : null
+        page.admin ? chercherSurTmdb(texte, langueActuelle()).catch((erreur) => {
+          console.warn('tmdb', erreur && erreur.message);
+          return 'panne';
+        }) : null
       ]);
       if (monTour !== tour) return;
       resultats.innerHTML = `
         ${page.admin ? `<h2 class="sous-titre">${t('dansLeSalon')}</h2>` : ''}
-        ${fiches.length ? grille(fiches) : `<p class="explication">${t('rienDansLeSalon')}</p>`}
-        ${trouves ? listeTmdb(trouves) : ''}`;
+        ${fiches.length ? grille(fiches, undefined, lien) : `<p class="explication">${t('rienDansLeSalon')}</p>`}
+        ${trouves ? listeTmdb(trouves) + lienEntreeLibre() : ''}`;
     } catch (erreur) {
       console.warn('recherche', erreur && erreur.message);
       if (monTour === tour) resultats.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
@@ -86,7 +166,9 @@ export function ecranRecherche(page) {
   }
 
   function listeTmdb(trouves) {
-    return `<h2 class="sous-titre">${t('surTmdb')}</h2>
+    const titre = `<h2 class="sous-titre">${t('surTmdb')}</h2>`;
+    if (trouves === 'panne') return `${titre}<p class="explication">${t('petitProbleme')}</p>`;
+    return `${titre}
       ${trouves.length ? '' : `<p class="explication">${t('rienSurTmdb')}</p>`}
       <ul class="liste">${trouves.map((r) => {
         const categorie = page.categories.find((c) => c.cle === r.categorie);
@@ -109,7 +191,7 @@ export function ecranRecherche(page) {
     bouton.textContent = t('ajoutEnCours');
     try {
       const adresse = await ajouterFiche(bouton.dataset.categorie, Number(bouton.dataset.id));
-      if (location.hash === ici) location.hash = '#/oeuvre/' + adresse;
+      if (location.hash === ici) location.hash = lien(adresse);
     } catch (erreur) {
       console.warn('ajout', erreur && erreur.message);
       bouton.disabled = false;
@@ -119,7 +201,97 @@ export function ecranRecherche(page) {
   });
 
   form.addEventListener('submit', (e) => { e.preventDefault(); champ.blur(); lancer(); });
-  if (derniereRecherche) { champ.value = derniereRecherche; lancer(); }
+  champ.addEventListener('input', () => { if (!champ.value.trim()) lancer(); }); // vidé : on revient aux affiches
+  if (recherches.get(ecran)) { champ.value = recherches.get(ecran); lancer(); }
+}
+
+// --- Une entrée libre : un livre, une expo, un podcast… (pour l'administratrice) ---
+
+export async function ecranEntreeLibre(page, adresse) {
+  if (!page.admin) return introuvable(page);
+  const fiche = adresse ? await uneFiche(adresse) : null;
+  if (adresse && (!fiche || fiche.origine !== 'main')) return introuvable(page);
+  const retour = fiche ? '#/oeuvre/' + fiche.adresse : '#/autre';
+  if (!page.montrer(`
+    ${lienRetour(retour, fiche ? selonLangue(fiche, 'titre') : t('aLAffiche'))}
+    <h1 class="titre-page">${t(fiche ? 'modifier' : 'ajouterEntreeLibre')}</h1>
+    <form class="formulaire" id="form-libre" novalidate>
+      <label for="libre-titre">${t('titre')}</label>
+      <input id="libre-titre" type="text" maxlength="200" autocomplete="off">
+      <label for="libre-genre">${t('genreLibre')}</label>
+      <input id="libre-genre" type="text" maxlength="40" autocomplete="off" placeholder="${t('genreExemples')}">
+      <label for="libre-description">${t('descriptionFacultative')}</label>
+      <textarea id="libre-description" rows="5" maxlength="5000"></textarea>
+      <div class="apercus" id="apercu"></div>
+      <label class="bouton-image">${t('ajouterUneImage')}
+        <input type="file" id="libre-image" accept="image/*"></label>
+      <button type="submit">${t(fiche ? 'enregistrer' : 'ajouter')}</button>
+      <p class="message" role="status"></p>
+    </form>`)) return;
+
+  const form = document.getElementById('form-libre');
+  const [titre, genre, description] = ['titre', 'genre', 'description'].map((n) => document.getElementById('libre-' + n));
+  const choix = document.getElementById('libre-image');
+  const apercu = document.getElementById('apercu');
+  const message = form.querySelector('.message');
+  const envoyer = form.querySelector('button[type=submit]');
+  titre.value = fiche ? fiche.titre_fr : '';
+  genre.value = fiche?.genre || '';
+  description.value = fiche?.description_fr || '';
+  let neuve = null;                      // une image choisie, pas encore envoyée
+  let actuelle = fiche?.image || null;   // l'image déjà rangée
+
+  function dessinerApercu() {
+    const adresseImage = neuve ? URL.createObjectURL(neuve) : actuelle && fiche.image_url;
+    apercu.innerHTML = adresseImage ? `<div><img src="${sur(adresseImage)}" alt="">
+      <button type="button" aria-label="${t('retirerImage')}">×</button></div>` : '';
+    apercu.querySelector('button')?.addEventListener('click', () => { neuve = null; actuelle = null; dessinerApercu(); });
+  }
+  dessinerApercu();
+
+  choix.addEventListener('change', async () => {
+    const fichier = choix.files[0];
+    choix.value = '';
+    if (!fichier) return;
+    message.textContent = t('preparationImages');
+    envoyer.disabled = true;
+    try {
+      neuve = await reduireImage(fichier);
+      message.textContent = '';
+    } catch (erreur) {
+      console.warn('image', erreur && erreur.message);
+      message.textContent = t('imageIllisible');
+    }
+    envoyer.disabled = false;
+    dessinerApercu();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!titre.value.trim()) { message.textContent = t('titreVide'); return; }
+    envoyer.disabled = true;
+    message.textContent = t('ajoutEnCours');
+    let envoyee = null;
+    try {
+      if (neuve) envoyee = await envoyerImage(neuve, page.moi.id);
+      const contenu = {
+        titre: titre.value.trim(), genre: genre.value.trim() || null,
+        description: description.value.trim() || null, image: envoyee || actuelle
+      };
+      const arrivee = fiche ? fiche.adresse : await creerFicheLibre(contenu);
+      if (fiche) {
+        await modifierFicheLibre(fiche.id, contenu);
+        if (fiche.image && fiche.image !== contenu.image) effacerImages([fiche.image]);
+      }
+      // « replace » : revenir en arrière ne ramène pas sur le formulaire.
+      if (form.isConnected) location.replace('#/oeuvre/' + arrivee);
+    } catch (erreur) {
+      console.warn('entrée libre', erreur && erreur.message);
+      if (envoyee) effacerImages([envoyee]);
+      message.textContent = t('petitProbleme');
+      envoyer.disabled = false;
+    }
+  });
 }
 
 function datePrevue(date, passe) {
@@ -140,6 +312,7 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
   const autour = { favori, nombres, nouvelles, saisonOuverte };
   if (!dessinerFiche(page, fiche, episodes, autour)) return;
 
+  if (fiche.origine === 'main') return; // une entrée libre : rien à demander à TMDB
   // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates).
   if (Date.now() - new Date(fiche.mise_a_jour_le) < 24 * 60 * 60 * 1000) return;
   try {
@@ -177,22 +350,19 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const estSerie = fiche.categorie === 'series';
   const pasSorti = fiche.date_sortie ? fiche.date_sortie > aujourdhui() : PAS_SORTI.includes(fiche.statut);
   const infos = [
+    fiche.genre,
     pasSorti && t('pasEncoreSorti'),
     estSerie && !pasSorti ? annee(fiche.date_sortie) : datePrevue(fiche.date_sortie, 'sortieLe')
   ].filter(Boolean);
 
-  const saisons = new Map();
-  for (const e of episodes) {
-    if (!saisons.has(e.saison)) saisons.set(e.saison, []);
-    saisons.get(e.saison).push(e);
-  }
+  const saisons = parSaison(episodes);
   const ouverte = saisonOuverte || saisons.keys().next().value;
 
   const affichee = page.montrer(`
     ${lienRetour('#/' + fiche.categorie, categorie ? nomCategorie(categorie) : '')}
     ${photo(fiche.photo, 'w780')}
     <div class="fiche-haut">
-      ${affiche(selonLangue(fiche, 'affiche'), titre)}
+      ${afficheDe(fiche)}
       <div>
         <h1 class="titre-page">${sur(titre)}</h1>
         ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
@@ -216,6 +386,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
       </details>`).join('')}
     ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
     ${blocPublications(fiche)}
+    ${page.admin && fiche.origine === 'main' ? `<p><a class="retour" href="#/oeuvre/${sur(fiche.adresse)}/modifier">${t('modifier')}</a></p>` : ''}
     ${page.admin ? `<p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
       <p class="message" id="message" role="status"></p>` : ''}`);
   if (!affichee) return false;
@@ -227,7 +398,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
     try {
       const n = await compterPublications(fiche.id);
       if (!confirm(n ? t('confirmerRetraitPlein').replace('{n}', combien(n, 'publication')) : t('confirmerRetrait'))) return;
-      await retirerFiche(fiche.id);
+      await retirerFiche(fiche);
       location.hash = '#/' + fiche.categorie;
     } catch (erreur) {
       console.warn('retrait', erreur && erreur.message);

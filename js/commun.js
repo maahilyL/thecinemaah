@@ -19,6 +19,12 @@ export function affiche(chemin, titre) {
   return `<img class="affiche" src="https://image.tmdb.org/t/p/w342${sur(chemin)}" alt="" loading="lazy">`;
 }
 
+// L'affiche d'une fiche : celle de TMDB, ou l'image d'une entrée libre.
+export function afficheDe(fiche) {
+  if (fiche.image_url) return `<img class="affiche" src="${sur(fiche.image_url)}" alt="" loading="lazy">`;
+  return affiche(selonLangue(fiche, 'affiche'), selonLangue(fiche, 'titre'));
+}
+
 export function lienRetour(adresse, texte) {
   return `<p><a class="retour" href="${sur(adresse)}">‹ ${sur(texte)}</a></p>`;
 }

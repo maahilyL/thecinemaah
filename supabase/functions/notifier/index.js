@@ -115,7 +115,7 @@ async function essai(moi, endpoint) {
   if (!abonnement) throw new Refus('introuvable', 404);
   const [membre] = await base(`membres?select=langue&id=eq.${moi}`);
   const [titre, texte] = TEXTES[langueDe(membre)].essai;
-  return { envoyees: await envoyer(abonnement, { titre, texte, adresse: '#/favoris' }) ? 1 : 0 };
+  return { envoyees: await envoyer(abonnement, { titre, texte, adresse: '#/profil' }) ? 1 : 0 };
 }
 
 async function prevenir(moi, quoi, id) {
