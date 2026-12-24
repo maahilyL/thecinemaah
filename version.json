@@ -1,5 +1,5 @@
 {
-  "version": "76bcee6e4426",
+  "version": "bf9ec99bc799",
   "fichiers": [
     "./",
     "index.html",
@@ -15,6 +15,7 @@
     "js/fiches.js",
     "js/images.js",
     "js/mise-a-jour.js",
+    "js/navigation.js",
     "js/notifications.js",
     "js/nouveautes.js",
     "js/profil.js",

@@ -149,16 +149,27 @@ button.lien {
   overflow-wrap: anywhere;
 }
 
+/* l'en-tête reste en haut quand on fait défiler : retour, loupe et cloche toujours à portée */
+.ecran-fil {
+  padding-top: 0;
+}
+
 .entete {
+  position: sticky;
+  z-index: 5;
+  top: 0;
   display: flex;
-  gap: 1rem;
   align-items: center;
-  padding-bottom: 1rem;
+  gap: 0.25rem;
+  margin: 0 calc(-1 * var(--marge)) 1.5rem;
+  padding: 0.5rem var(--marge);
   border-bottom: 1px solid var(--couleur-bord);
-  margin-bottom: 2rem;
+  background: var(--couleur-fond);
 }
 
 .entete-titre {
+  flex: 1;
+  min-width: 0;
   font-weight: 700;
   font-size: 1.1rem;
 }
@@ -169,16 +180,50 @@ button.lien {
   margin-bottom: 0.5rem;
 }
 
-/* pousse le bouton pour rafraîchir tout à droite */
+/* la loupe, la cloche et le bouton pour rafraîchir, à droite */
+.bouton-haut,
 .bouton-rafraichir {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 44px;
-  margin-left: auto;
-  margin-right: -10px;
   padding: 0;
   background: none;
   color: var(--couleur-texte);
+}
+
+.bouton-rafraichir {
+  margin-right: -10px;
   font-size: 1.4rem;
+}
+
+.bouton-retour {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 0.5rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.dessin {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bouton-retour .dessin {
+  stroke-width: 2.4;
 }
 
 /* --- La barre du bas --- */
@@ -224,16 +269,6 @@ body:has(#barre:not([hidden])) #app {
   font-weight: 600;
 }
 
-#barre svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* le point qui signale du nouveau */
 .point {
   display: inline-block;
@@ -243,11 +278,11 @@ body:has(#barre:not([hidden])) #app {
   background: var(--couleur-signal);
 }
 
-#barre .avec-point::after {
+#cloche.avec-point::after {
   content: '';
   position: absolute;
-  top: 6px;
-  left: calc(50% + 0.6rem);
+  top: 7px;
+  right: 7px;
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
@@ -891,23 +926,52 @@ button.secondaire {
   gap: 0.5rem;
 }
 
+/* la recherche : un grand champ clair, qu'on voit tout de suite */
 #form-recherche {
+  display: flex;
   margin-top: 1rem;
+  border: 2px solid var(--couleur-texte);
+  border-radius: 0.8rem;
+  overflow: hidden;
+  background: var(--couleur-texte);
 }
 
 /* 16px minimum : en dessous, l'iPhone zoome sur le champ */
 #form-recherche input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  appearance: none;
+  background: var(--couleur-texte);
+  color: var(--couleur-fond);
   font: inherit;
-  font-size: 1rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--couleur-bord);
-  border-radius: 0.6rem;
-  background: var(--couleur-champ);
-  color: var(--couleur-texte);
+  font-size: 1.05rem;
+}
+
+#form-recherche input::placeholder {
+  color: #5e5a53;
+  opacity: 1;
+}
+
+#form-recherche:focus-within {
+  outline: 2px solid var(--couleur-signal);
+  outline-offset: 2px;
 }
 
 #form-recherche button {
-  padding: 0.7rem 0.8rem;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  padding: 0;
+  border-radius: 0;
+  background: var(--couleur-fond);
+  color: var(--couleur-texte);
 }
 
 .ligne-recherche input {

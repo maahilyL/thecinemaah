@@ -512,6 +512,18 @@ export async function mesNouveautes() {
   return data;
 }
 
+// Ce que montre la cloche : les 30 dernières choses dont on a été prévenu.
+export async function mesNotifications() {
+  const { data, error } = await supabase.rpc('mes_notifications');
+  if (error) throw error;
+  return data;
+}
+
+export async function voirNotifications(jusqua) {
+  const { error } = await supabase.rpc('voir_notifications', { jusqua });
+  if (error) throw error;
+}
+
 export async function marquerVu(oeuvreId, jusqua) {
   const { error } = await supabase.rpc('marquer_vu', { oeuvre: oeuvreId, jusqua });
   if (error) throw error;

@@ -10,9 +10,10 @@ import {
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable, surveiller } from './commun.js';
+import { sur, selonLangue, introuvable, surveiller } from './commun.js';
 import { reduireImage } from './images.js';
 import { publicationOuverte } from './nouveautes.js';
+import { remplacer } from './navigation.js';
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
@@ -249,7 +250,6 @@ export async function ecranPublier(page, adresse, saison, numero) {
   const precision = episode
     ? `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero} : ${selonLangue(episode, 'titre')}` : '';
   if (!page.montrer(`
-    ${lienRetour('#/' + niveau, titre)}
     <h1 class="titre-page">${t('publier')}</h1>
     <p class="discret">${sur(precision ? `${titre} · ${precision}` : titre)}</p>
     <div id="zone-publier"></div>`)) return;
@@ -335,8 +335,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
         finirBrouillon(niveau);
         imagesEnCours.delete(niveau);
         if (page.admin && oeuvre.categorie === 'series') prevenirLesFavoris('publication', nouvelle);
-        // « replace » : revenir en arrière ne ramène pas sur le formulaire vide.
-        if (form.isConnected) location.replace('#/' + niveau);
+        if (form.isConnected) remplacer('#/' + niveau);
       } catch (erreur) {
         console.warn('publier', erreur && erreur.message);
         message.textContent = t('petitProbleme');
@@ -446,7 +445,7 @@ export async function ecranPublication(page, id) {
         const reste = p.blocs && lireBrouillonDeBlocs(await ouvrirBrouillon('watchlist/' + id));
         await supprimerPublication(id, [...new Set([...imagesDe(p), ...(reste ? imagesDesBlocs(reste.blocs) : [])])]);
         if (reste) finirBrouillon('watchlist/' + id);
-        location.replace('#/' + (p.blocs ? 'watchlist' : adresseNiveau(p.oeuvres, p.episodes)));
+        remplacer('#/' + (p.blocs ? 'watchlist' : adresseNiveau(p.oeuvres, p.episodes)));
       } else {
         await supprimerCommentaire(cible);
         await rechargerCommentaires();

@@ -3,7 +3,7 @@
 
 import { favorisDe, membresAvecFavoris, membresAvecEnregistrements, lesPseudos } from './donnees.js';
 import { t } from './textes.js';
-import { sur, lienRetour } from './commun.js';
+import { sur } from './commun.js';
 import { grille } from './fiches.js';
 import { remplirEnregistrees } from './publications.js';
 
@@ -23,7 +23,6 @@ export async function ecranFavoris(page, qui) {
   if (qui) {
     const [fiches, nom] = await Promise.all([favorisDe(qui), nomDuMembre(qui)]);
     page.montrer(`
-      ${lienRetour('#/favoris', t('favorisDesAutres'))}
       <h1 class="titre-page">${sur(t('favorisDe').replace('{nom}', () => nom))}</h1>
       ${fiches.length ? grille(fiches) : `<p class="explication">${t('aucunFavoriVisible')}</p>`}`);
     return;
@@ -31,7 +30,6 @@ export async function ecranFavoris(page, qui) {
   const ids = await membresAvecFavoris();
   const autres = ids.length ? await autresMembres(ids, 'favoris') : `<p class="explication">${t('aucunFavoriVisible')}</p>`;
   page.montrer(`
-    ${lienRetour('#/profil', t('profil'))}
     <h1 class="titre-page">${t('favorisDesAutres')}</h1>
     ${autres}`);
 }
@@ -40,7 +38,6 @@ export async function ecranEnregistres(page, qui) {
   if (qui && qui !== page.moi.id) {
     const nom = await nomDuMembre(qui);
     if (page.montrer(`
-      ${lienRetour('#/enregistres', t('enregistres'))}
       <h1 class="titre-page">${sur(t('enregistresDe').replace('{nom}', () => nom))}</h1>
       <div id="publications"></div>`)) remplirEnregistrees(qui, t('rienDEnregistreIci'));
     return;
@@ -50,7 +47,6 @@ export async function ecranEnregistres(page, qui) {
   const autres = ids.length
     ? `<h2 class="sous-titre">${t('enregistresDesMembres')}</h2>${await autresMembres(ids, 'enregistres')}` : '';
   if (page.montrer(`
-    ${lienRetour('#/profil', t('profil'))}
     <h1 class="titre-page">${t('enregistres')}</h1>
     <div id="publications"></div>
     ${autres}`)) remplirEnregistrees(page.moi.id, t('rienDEnregistre'));

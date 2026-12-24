@@ -1,35 +1,71 @@
 // Ce que l'administratrice a écrit de nouveau sur les séries mises en favori :
-// c'est ce qui allume le point sur « Profil » dans la barre du bas, et sur la série.
+// c'est ce qui allume le point sur la série. Et la cloche, en haut à droite, qui
+// garde la liste de tout ce dont on a été prévenu.
 
-import { mesNouveautes, marquerVu } from './donnees.js';
-import { t } from './textes.js';
+import { mesNouveautes, marquerVu, mesNotifications, voirNotifications } from './donnees.js';
+import { t, momentLisible } from './textes.js';
+import { sur, selonLangue } from './commun.js';
 
 let nouveautes = [];
+let notifications = [];
 // Déjà signalées pendant cette visite : on les laisse sur la fiche de la série,
 // pour pouvoir toutes les ouvrir l'une après l'autre.
 const dejaMontrees = new Map();
 
-const aDuNouveau = () => nouveautes.length > 0;
 export const seriesAvecNouveau = () => new Set(nouveautes.map((n) => n.oeuvre_id));
 
 export function oublierNouveautes() {
   nouveautes = [];
+  notifications = [];
   dejaMontrees.clear();
 }
 
+// Le point sur la cloche.
 export function dessinerPoint() {
-  const lien = document.querySelector('#barre [data-onglet="profil"]');
-  if (!lien) return;
-  lien.classList.toggle('avec-point', aDuNouveau());
-  lien.setAttribute('aria-label', aDuNouveau() ? `${t('profil')} (${t('duNouveau')})` : t('profil'));
+  const cloche = document.getElementById('cloche');
+  if (!cloche) return;
+  const neuf = notifications.some((n) => n.neuf);
+  cloche.classList.toggle('avec-point', neuf);
+  cloche.setAttribute('aria-label', neuf ? `${t('notifications')} (${t('duNouveau')})` : t('notifications'));
 }
 
 export async function chargerNouveautes() {
   try {
-    nouveautes = await mesNouveautes();
+    [nouveautes, notifications] = await Promise.all([mesNouveautes(), mesNotifications()]);
   } catch (erreur) {
     console.warn('nouveautés', erreur && erreur.message); // on réessaiera plus tard
   }
+  dessinerPoint();
+}
+
+// --- L'écran de la cloche ---
+
+function uneNotification(n) {
+  const ou = n.quoi === 'watchlist'
+    ? [t('watchlist'), n.titre]
+    : [selonLangue(n, 'serie'), n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : t('surLaSerie')];
+  return `<li><a class="ligne-membre" href="#/publication/${n.publication_id}">
+    ${n.neuf ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
+    <span class="discret">${momentLisible(n.quand)}</span></a></li>`;
+}
+
+export async function ecranNotifications(page) {
+  notifications = await mesNotifications();
+  if (!page.montrer(`
+    <h1 class="titre-page">${t('notifications')}</h1>
+    ${notifications.length ? `<ul class="liste liens-profil">${notifications.map(uneNotification).join('')}</ul>`
+      : `<p class="explication">${t('aucuneNotification')}</p>`}
+    <p><a class="bouton" href="#/reglages">${t('reglerNotifications')}</a></p>`)) return;
+  await toutVu();
+}
+
+// La plus récente est la première de la liste.
+async function toutVu() {
+  if (!notifications.some((n) => n.neuf)) return;
+  try {
+    await voirNotifications(notifications[0].quand);
+    notifications = notifications.map((n) => ({ ...n, neuf: false }));
+  } catch (erreur) { console.warn('cloche', erreur && erreur.message); }
   dessinerPoint();
 }
 
@@ -55,9 +91,11 @@ export async function nouveautesDeLaFiche(oeuvreId) {
 }
 
 // Ouvrir directement une publication (depuis une notification, par exemple) :
-// le point s'éteint si c'était la seule nouveauté de cette série.
+// les points s'éteignent si c'était la seule nouveauté.
 export async function publicationOuverte(publicationId) {
   await chargerNouveautes();
+  const neuves = notifications.filter((n) => n.neuf);
+  if (neuves.length && neuves.every((n) => n.publication_id === publicationId)) await toutVu();
   const elle = nouveautes.find((n) => n.publication_id === publicationId);
   if (!elle) return;
   if (nouveautes.some((n) => n.oeuvre_id === elle.oeuvre_id && n.publication_id !== publicationId)) return;

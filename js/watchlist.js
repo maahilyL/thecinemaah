@@ -7,8 +7,9 @@ import {
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
 } from './donnees.js';
 import { t, langueActuelle } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable, affiche } from './commun.js';
+import { sur, selonLangue, introuvable, affiche } from './commun.js';
 import { reduireImage } from './images.js';
+import { remplacer } from './navigation.js';
 import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo } from './blocs.js';
 import { remplir, formulairePseudo } from './publications.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
@@ -72,9 +73,7 @@ export async function ecranComposer(page, id) {
     adressesImages(imagesDesBlocs(etat.blocs)), fichesDesTitres(titresDuDepart)
   ]);
 
-  const retour = id ? 'publication/' + id : 'watchlist';
   if (!page.montrer(`
-    ${lienRetour('#/' + retour, publiee?.titre || t('watchlist'))}
     <h1 class="titre-page">${t(id ? 'modifier' : 'publier')}</h1>
     <div id="zone-composer"></div>`)) return;
   const zone = document.getElementById('zone-composer');
@@ -478,7 +477,7 @@ export async function ecranComposer(page, id) {
           if (retirees.length) effacerImages(retirees).catch((erreur) => console.warn('image', erreur && erreur.message));
         } else prevenirLesFavoris('publication', numero);
         // « replace » : revenir en arrière ne ramène pas sur l'écran pour composer.
-        if (zone.isConnected) location.replace('#/publication/' + numero);
+        if (zone.isConnected) remplacer('#/publication/' + numero);
       } catch (erreur) {
         console.warn('publier', erreur && erreur.message);
         message.textContent = t('petitProbleme');
@@ -490,7 +489,7 @@ export async function ecranComposer(page, id) {
       if (modifie && !confirm(t('confirmerAbandon'))) return;
       jeterImages(imagesDesBlocs(etat.blocs));
       finirBrouillon(cle);
-      location.replace('#/publication/' + id);
+      remplacer('#/publication/' + id);
     });
 
     dessinerListe();

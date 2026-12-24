@@ -22,6 +22,7 @@
 //   #/favoris, #/favoris/…         les membres dont on voit les favoris, ceux de l'un d'eux
 //   #/enregistres, #/enregistres/… mes publications enregistrées, celles d'un membre (pour M)
 //   #/a-propos
+//   #/rechercher, #/notifications  la loupe et la cloche, en haut à droite
 //
 // Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
 
@@ -32,7 +33,7 @@ import {
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
   ecranCategorie, ecranChoisir, ecranChoisirNiveau, ecranEntreeLibre,
-  ecranFiche, ecranEpisode, ecranAPropos, oublierRecherches
+  ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
 import {
   ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
@@ -40,10 +41,11 @@ import {
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
-import { chargerNouveautes, dessinerPoint, oublierNouveautes } from './nouveautes.js';
+import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
-import { introuvable } from './commun.js';
+import { introuvable, dessin } from './commun.js';
+import { noterPassage, revenir, parentDe } from './navigation.js';
 
 const zone = document.getElementById('app');
 
@@ -210,14 +212,12 @@ function ecranCode() {
 const barre = document.getElementById('barre');
 const pied = document.getElementById('pied'); // le lien de langue, avant la connexion
 
-// Dessins au trait, provisoires comme le reste de l'apparence.
-const dessin = (traits) => `<svg viewBox="0 0 24 24" aria-hidden="true">${traits}</svg>`;
 const ONGLETS = [
-  ['home', 'fil', 'home', '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'],
-  ['affiche', 'affiche', 'aLAffiche', '<path d="M4 9h16v11H4zM4 9l1-4 15-1v5M9 5l-1 4M14 4.500l-1 4.500"/>'],
-  ['publier', 'publier', 'publier', '<path d="M12 5v14M5 12h14"/>'],
-  ['watchlist', 'watchlist', 'watchlist', '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>'],
-  ['profil', 'profil', 'profil', '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1-4 4-5 8-5s7 1 8 5"/>']
+  ['home', 'fil', 'home', 'sofa'],
+  ['affiche', 'affiche', 'aLAffiche', 'clap'],
+  ['publier', 'publier', 'publier', 'plus'],
+  ['watchlist', 'watchlist', 'watchlist', 'pile'],
+  ['profil', 'profil', 'profil', 'profil']
 ];
 
 // L'onglet allumé pour chaque écran.
@@ -225,6 +225,7 @@ function ongletDe(ecran) {
   if (/(^|\/)publier(\/|$)/.test(ecran)) return ecran.startsWith('watchlist') ? 'watchlist' : 'publier';
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
+  if (/^(rechercher|notifications)$/.test(ecran)) return '';
   if (/^(profil|reglages|invites|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
   return 'home';
 }
@@ -234,9 +235,8 @@ function dessinerBarre(ecran) {
   pied.hidden = true;
   barre.setAttribute('aria-label', t('menu'));
   const allume = ongletDe(ecran);
-  barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, traits]) => `
-    <a href="#/${adresse}" data-onglet="${onglet}" ${onglet === allume ? 'aria-current="page"' : ''}>${dessin(traits)}<span>${t(nom)}</span></a>`).join('');
-  dessinerPoint();
+  barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, icone]) => `
+    <a href="#/${adresse}" data-onglet="${onglet}" ${onglet === allume ? 'aria-current="page"' : ''}>${dessin(icone)}<span>${t(nom)}</span></a>`).join('');
 }
 
 function cacherBarre() {
@@ -274,21 +274,33 @@ async function deconnecter() {
 
 // --- Les écrans une fois connecté ---
 
-function cadre(contenu) {
+function cadre(contenu, ecran) {
   return `
     <section class="ecran ecran-fil">
       <header class="entete">
+        ${parentDe(ecran) ? `<button type="button" class="bouton-retour" id="retour" aria-label="${t('retour')}">${dessin('retour')}</button>` : ''}
         <span class="entete-titre">The Cinemaah</span>
+        <a class="bouton-haut" id="loupe" href="#/rechercher" aria-label="${t('rechercher')}">${dessin('loupe')}</a>
+        <a class="bouton-haut" id="cloche" href="#/notifications" aria-label="${t('notifications')}">${dessin('cloche')}</a>
         <button type="button" class="bouton-rafraichir" id="rafraichir" aria-label="${t('rafraichir')}">↻</button>
       </header>
       ${contenu}
     </section>`;
 }
 
-zone.addEventListener('click', (e) => { if (e.target.closest('#rafraichir')) afficher(); });
+zone.addEventListener('click', (e) => {
+  if (e.target.closest('#rafraichir')) afficher();
+  if (e.target.closest('#retour')) revenir(parentDe(location.hash.replace('#/', '')));
+  if (e.target.closest('#loupe')) {
+    oublierRecherches();
+    if (location.hash === '#/rechercher') document.getElementById('recherche')?.focus();
+  }
+});
 
 function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
+  if (ecran === 'rechercher') return ecranRecherche(page);
+  if (ecran === 'notifications') return ecranNotifications(page);
   if (ecran === 'affiche') return ecranCategorie(page);
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
   if (ecran === 'publier') return ecranChoisir(page);
@@ -335,6 +347,7 @@ let passage = 0;
 
 async function afficher() {
   const monPassage = ++passage;
+  noterPassage();
   const session = await connexionActuelle();
   if (monPassage !== passage) return;
   const ecran = location.hash.replace('#/', '');
@@ -353,8 +366,9 @@ async function afficher() {
     get categories() { return categories; },
     montrer(contenu) {
       if (monPassage !== passage) return false;
-      zone.innerHTML = cadre(contenu);
+      zone.innerHTML = cadre(contenu, ecran);
       dessinerBarre(ecran);
+      dessinerPoint();
       return true;
     }
   };
@@ -380,8 +394,9 @@ async function afficher() {
   } catch (erreur) {
     console.warn('écran', ecran, erreur && erreur.message);
     if (monPassage !== passage) return;
-    zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`);
+    zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`, ecran);
     dessinerBarre(ecran);
+    dessinerPoint();
   }
 }
 

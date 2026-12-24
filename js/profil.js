@@ -6,7 +6,7 @@ import {
   lesMembres, inviter, corrigerPseudo, retirerMembre
 } from './donnees.js';
 import { t, langueActuelle } from './textes.js';
-import { sur, lienRetour, introuvable } from './commun.js';
+import { sur, introuvable } from './commun.js';
 import { grille, nomCategorie } from './fiches.js';
 import { oublierPseudos } from './publications.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
@@ -60,7 +60,6 @@ export async function ecranProfil(page) {
 
 export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
   if (!page.montrer(`
-    ${lienRetour('#/profil', t('profil'))}
     <h1 class="titre-page">${t('reglages')}</h1>
     <h2 class="sous-titre">${t('tonPseudo')}</h2>
     <div id="mon-pseudo"></div>
@@ -192,7 +191,6 @@ export async function ecranInvites(page) {
   if (!page.admin) return introuvable(page);
   let membres = await lesMembres();
   if (!page.montrer(`
-    ${lienRetour('#/profil', t('profil'))}
     <h1 class="titre-page">${t('invites')}</h1>
     <form class="formulaire" id="form-inviter" novalidate>
       <label for="invitee">${t('adresseAInviter')}</label>

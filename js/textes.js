@@ -30,6 +30,7 @@ const TEXTES = {
     // la barre du bas (noms choisis par M)
     menu: 'Menu',
     rafraichir: 'Rafraîchir',
+    retour: 'Retour',
     home: 'Home',
     aLAffiche: "À l'affiche",
     profil: 'Profil',
@@ -143,6 +144,8 @@ const TEXTES = {
     duNouveau: 'Du nouveau',
     surLaSerie: 'Sur la série',
     notifications: 'Notifications',
+    aucuneNotification: "Aucune notification pour l'instant.",
+    reglerNotifications: 'Régler les notifications',
     notifExplication: "Reçois une notification quand l'administratrice écrit sur une de tes séries favorites ou publie dans la Waatchlist.",
     notifExplicationAdmin: 'Tes amis peuvent recevoir une notification quand tu écris sur une de leurs séries favorites ou publies dans la Waatchlist. Active-les ici pour vérifier que ça marche sur ton téléphone.',
     notifActives: 'Les notifications sont activées sur ce téléphone.',
@@ -228,6 +231,7 @@ const TEXTES = {
     // bottom bar (names chosen by M)
     menu: 'Menu',
     rafraichir: 'Refresh',
+    retour: 'Back',
     home: 'Home',
     aLAffiche: 'Now showing',
     profil: 'Profile',
@@ -341,6 +345,8 @@ const TEXTES = {
     duNouveau: 'New',
     surLaSerie: 'About the series',
     notifications: 'Notifications',
+    aucuneNotification: 'No notifications yet.',
+    reglerNotifications: 'Notification settings',
     notifExplication: 'Get a notification when the host writes about one of your favorite series or posts in the Waatchlist.',
     notifExplicationAdmin: 'Your friends can get a notification when you write about one of their favorite series or post in the Waatchlist. Turn them on here to check that they work on your phone.',
     notifActives: 'Notifications are on for this phone.',

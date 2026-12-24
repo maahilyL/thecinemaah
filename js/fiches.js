@@ -11,7 +11,8 @@ import {
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './donnees.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
-import { sur, selonLangue, lienRetour, introuvable, affiche, afficheDe } from './commun.js';
+import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './commun.js';
+import { remplacer } from './navigation.js';
 import { reduireImage } from './images.js';
 import { blocPublications, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
@@ -90,11 +91,9 @@ export async function ecranChoisirNiveau(page, adresse) {
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
   const debut = '#/oeuvre/' + sur(fiche.adresse);
-  // « replace » : revenir en arrière ne ramène pas sur cette page de passage.
-  if (fiche.categorie !== 'series') { location.replace(debut + '/publier'); return; }
+  if (fiche.categorie !== 'series') { remplacer(debut + '/publier'); return; }
   const saisons = parSaison(await lesEpisodes(fiche.id));
   page.montrer(`
-    ${lienRetour('#/publier', t('surQuoi'))}
     <h1 class="titre-page">${sur(selonLangue(fiche, 'titre'))}</h1>
     <a class="choix" href="${debut}/publier">${t('touteLaSerie')}</a>
     ${[...saisons].map(([numero, liste]) => `
@@ -114,18 +113,27 @@ function parSaison(episodes) {
   return saisons;
 }
 
-// --- La recherche, en haut d'« À l'affiche » et de « Publier » ---
+// --- La recherche : la loupe en haut à droite, et en haut d'« À l'affiche » et de « Publier » ---
+
+export function ecranRecherche(page) {
+  if (!page.montrer(`
+    <h1 class="titre-page">${t('rechercher')}</h1>
+    ${champRecherche(page)}
+    <div id="sans-recherche"></div>`)) return;
+  brancherRecherche(page, (adresse) => '#/oeuvre/' + adresse, 'rechercher');
+  if (!recherches.get('rechercher')) document.getElementById('recherche').focus();
+}
 
 // Ce qui a été cherché en dernier dans chaque écran, pour le retrouver en revenant d'une fiche.
 const recherches = new Map();
 export const oublierRecherches = () => recherches.clear();
 
 function champRecherche(page) {
-  return `<form class="ligne-recherche" id="form-recherche" role="search">
+  const invite = t(page.admin ? 'chercherOuAjouter' : 'chercherTitre');
+  return `<form id="form-recherche" role="search">
       <input id="recherche" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off"
-             placeholder="${t(page.admin ? 'chercherOuAjouter' : 'chercherTitre')}"
-             aria-label="${t(page.admin ? 'chercherOuAjouter' : 'chercherTitre')}">
-      <button type="submit">${t('rechercher')}</button>
+             placeholder="${invite}" aria-label="${invite}">
+      <button type="submit" aria-label="${t('rechercher')}">${dessin('loupe')}</button>
     </form>
     <div id="resultats" aria-live="polite"></div>`;
 }
@@ -211,9 +219,7 @@ export async function ecranEntreeLibre(page, adresse) {
   if (!page.admin) return introuvable(page);
   const fiche = adresse ? await uneFiche(adresse) : null;
   if (adresse && (!fiche || fiche.origine !== 'main')) return introuvable(page);
-  const retour = fiche ? '#/oeuvre/' + fiche.adresse : '#/autre';
   if (!page.montrer(`
-    ${lienRetour(retour, fiche ? selonLangue(fiche, 'titre') : t('aLAffiche'))}
     <h1 class="titre-page">${t(fiche ? 'modifier' : 'ajouterEntreeLibre')}</h1>
     <form class="formulaire" id="form-libre" novalidate>
       <label for="libre-titre">${t('titre')}</label>
@@ -283,8 +289,7 @@ export async function ecranEntreeLibre(page, adresse) {
         await modifierFicheLibre(fiche.id, contenu);
         if (fiche.image && fiche.image !== contenu.image) effacerImages([fiche.image]);
       }
-      // « replace » : revenir en arrière ne ramène pas sur le formulaire.
-      if (form.isConnected) location.replace('#/oeuvre/' + arrivee);
+      if (form.isConnected) remplacer('#/oeuvre/' + arrivee);
     } catch (erreur) {
       console.warn('entrée libre', erreur && erreur.message);
       if (envoyee) effacerImages([envoyee]);
@@ -346,7 +351,6 @@ function blocNouvelles(nouvelles) {
 function dessinerFiche(page, fiche, episodes, autour) {
   const { nombres, nouvelles, saisonOuverte } = autour;
   const titre = selonLangue(fiche, 'titre');
-  const categorie = page.categories.find((c) => c.cle === fiche.categorie);
   const estSerie = fiche.categorie === 'series';
   const pasSorti = fiche.date_sortie ? fiche.date_sortie > aujourdhui() : PAS_SORTI.includes(fiche.statut);
   const infos = [
@@ -359,7 +363,6 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const ouverte = saisonOuverte || saisons.keys().next().value;
 
   const affichee = page.montrer(`
-    ${lienRetour('#/' + fiche.categorie, categorie ? nomCategorie(categorie) : '')}
     ${photo(fiche.photo, 'w780')}
     <div class="fiche-haut">
       ${afficheDe(fiche)}
@@ -399,7 +402,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
       const n = await compterPublications(fiche.id);
       if (!confirm(n ? t('confirmerRetraitPlein').replace('{n}', combien(n, 'publication')) : t('confirmerRetrait'))) return;
       await retirerFiche(fiche);
-      location.hash = '#/' + fiche.categorie;
+      remplacer('#/' + fiche.categorie);
     } catch (erreur) {
       console.warn('retrait', erreur && erreur.message);
       document.getElementById('message').textContent = t('petitProbleme');
@@ -435,7 +438,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   const episode = await unEpisode(fiche.id, saison, numero);
   if (!episode) return introuvable(page);
   if (page.montrer(`
-    ${lienRetour(`#/oeuvre/${fiche.adresse}/saison-${saison}`, selonLangue(fiche, 'titre'))}
+    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}/saison-${saison}">${sur(selonLangue(fiche, 'titre'))}</a></p>
     ${photo(episode.photo, 'w780')}
     <p class="discret">${t('saison')} ${saison} · ${t('episode')} ${numero}</p>
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
