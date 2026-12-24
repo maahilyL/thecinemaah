@@ -269,6 +269,29 @@ body:has(#barre:not([hidden])) #app {
   font-weight: 600;
 }
 
+/* combien de titres attendent l'administratrice */
+.compteur {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% + 0.5rem);
+  min-width: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 0.6rem;
+  background: var(--couleur-signal);
+  color: var(--couleur-fond);
+  font-size: 0.7rem;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+.a-valider {
+  padding: 1rem 0;
+}
+
+.a-valider .publication {
+  border-bottom: none;
+}
+
 /* le point qui signale du nouveau */
 .point {
   display: inline-block;

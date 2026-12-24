@@ -8,7 +8,7 @@ import {
   fichesDeCategorie, dernieresFiches, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
   estFavori, ajouterFavori, retirerFavori,
-  creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
+  creerFicheLibre, modifierFicheLibre, proposerFicheLibre, envoyerImage, effacerImages
 } from './donnees.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './commun.js';
@@ -73,19 +73,57 @@ const lienEntreeLibre = () => `<p><a class="bouton" href="#/autre/ajouter">${t('
 
 // --- Publier : on choisit d'abord sur quoi ---
 
-export async function ecranChoisir(page) {
+// « recommander » : on choisit ce qu'on recommande, au lieu de choisir sur quoi écrire.
+// Si le titre n'a pas de fiche, on le prend dans TMDB, ou on écrit son nom.
+export async function ecranChoisir(page, recommander) {
   const fiches = await dernieresFiches(30);
+  const lien = recommander ? (adresse) => '#/recommander/' + adresse : versPublier;
   if (!page.montrer(`
-    <h1 class="titre-page">${t('surQuoi')}</h1>
-    ${page.admin ? `<a class="choix" href="#/watchlist/publier">${t('watchlist')}</a>` : ''}
+    <h1 class="titre-page">${t(recommander ? 'queRecommander' : 'surQuoi')}</h1>
+    ${recommander ? '' : `<a class="choix" href="#/recommander">${t('recommander')}</a>`}
+    ${page.admin && !recommander ? `<a class="choix" href="#/watchlist/publier">${t('watchlist')}</a>` : ''}
     ${champRecherche(page)}
     <div id="sans-recherche">
-      ${fiches.length ? grille(fiches, undefined, versPublier) : `<p class="explication">${t('rubriqueVide')}</p>`}
+      ${fiches.length ? grille(fiches, undefined, lien) : `<p class="explication">${t('rubriqueVide')}</p>`}
     </div>`)) return;
-  brancherRecherche(page, versPublier, 'publier');
+  brancherRecherche(page, lien, recommander ? 'recommander' : 'publier', '#/nouvelle/' + (recommander ? 'recommander' : 'publier'));
 }
 
 const versPublier = (adresse) => '#/publier/' + adresse;
+
+// Un titre que TMDB ne connaît pas (livre, expo, podcast…) : son nom et ce que c'est, puis on écrit.
+export function ecranNouveauTitre(page, suite) {
+  if (!page.montrer(`
+    <h1 class="titre-page">${t('autreTitre')}</h1>
+    <form class="formulaire" id="form-nouveau" novalidate>
+      <label for="nouveau-titre">${t('titre')}</label>
+      <input id="nouveau-titre" type="text" maxlength="200" autocomplete="off">
+      <label for="nouveau-genre">${t('genreLibre')}</label>
+      <input id="nouveau-genre" type="text" maxlength="40" autocomplete="off" placeholder="${t('genreExemples')}">
+      <button type="submit">${t('continuer')}</button>
+      <p class="message" role="status"></p>
+    </form>`)) return;
+  const form = document.getElementById('form-nouveau');
+  const [titre, genre] = form.querySelectorAll('input');
+  titre.value = recherches.get(suite) || ''; // ce qui vient d'être cherché
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = form.querySelector('.message');
+    const bouton = form.querySelector('button');
+    if (!titre.value.trim()) { message.textContent = t('titreVide'); return; }
+    bouton.disabled = true;
+    try {
+      const contenu = { titre: titre.value.trim(), genre: genre.value.trim() || null };
+      const adresse = await (page.admin
+        ? creerFicheLibre({ ...contenu, description: null, image: null }) : proposerFicheLibre(contenu));
+      if (form.isConnected) remplacer(`#/${suite}/${adresse}`);
+    } catch (erreur) {
+      console.warn('nouveau titre', erreur && erreur.message);
+      message.textContent = t('petitProbleme');
+      bouton.disabled = false;
+    }
+  });
+}
 
 // Pour une série : toute la série, ou un épisode précis. Pour le reste, on écrit tout de suite.
 export async function ecranChoisirNiveau(page, adresse) {
@@ -139,12 +177,15 @@ function champRecherche(page) {
     <div id="resultats" aria-live="polite"></div>`;
 }
 
-// « lien » dit où mène un titre trouvé. Tant qu'il y a une recherche, elle remplace le reste de l'écran.
-function brancherRecherche(page, lien, ecran) {
+// « lien » dit où mène un titre trouvé. « nouveau » : l'écran pour un titre que TMDB ne connaît pas,
+// quand on choisit sur quoi écrire ; tout le monde peut alors prendre un titre sans fiche. Tant qu'il y a une recherche, elle remplace le reste de l'écran.
+function brancherRecherche(page, lien, ecran, nouveau) {
+  const avecTmdb = page.admin || Boolean(nouveau);
   const form = document.getElementById('form-recherche');
   const champ = document.getElementById('recherche');
   const resultats = document.getElementById('resultats');
   const reste = document.getElementById('sans-recherche');
+  const verbe = nouveau ? 'choisir' : 'ajouter';
   let tour = 0;
 
   async function lancer() {
@@ -158,16 +199,17 @@ function brancherRecherche(page, lien, ecran) {
       // Si TMDB ne répond pas, on montre quand même ce qui est déjà dans l'appli.
       const [fiches, trouves] = await Promise.all([
         chercherFiches(texte),
-        page.admin ? chercherSurTmdb(texte, langueActuelle()).catch((erreur) => {
+        avecTmdb ? chercherSurTmdb(texte, langueActuelle()).catch((erreur) => {
           console.warn('tmdb', erreur && erreur.message);
           return 'panne';
         }) : null
       ]);
       if (monTour !== tour) return;
       resultats.innerHTML = `
-        ${page.admin ? `<h2 class="sous-titre">${t('dansLeSalon')}</h2>` : ''}
+        ${avecTmdb ? `<h2 class="sous-titre">${t('dansLeSalon')}</h2>` : ''}
         ${fiches.length ? grille(fiches, undefined, lien) : `<p class="explication">${t('rienDansLeSalon')}</p>`}
-        ${trouves ? listeTmdb(trouves) + lienEntreeLibre() : ''}`;
+        ${trouves ? listeTmdb(trouves) : ''}
+        ${nouveau ? `<p><a class="bouton" href="${nouveau}">${t('autreTitre')}</a></p>` : page.admin ? lienEntreeLibre() : ''}`;
     } catch (erreur) {
       console.warn('recherche', erreur && erreur.message);
       if (monTour === tour) resultats.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
@@ -187,7 +229,7 @@ function brancherRecherche(page, lien, ecran) {
             <span class="discret">${[categorie && sur(nomCategorie(categorie)), annee(r.annee)].filter(Boolean).join(' · ')}</span>
           </span>
           <button type="button" data-categorie="${sur(r.categorie)}" data-id="${Number(r.tmdb_id)}"
-                  aria-label="${t('ajouter')} : ${sur(r.titre)}">${t('ajouter')}</button>
+                  aria-label="${t(verbe)} : ${sur(r.titre)}">${t(verbe)}</button>
         </li>`;
       }).join('')}</ul>`;
   }
@@ -197,14 +239,14 @@ function brancherRecherche(page, lien, ecran) {
     if (!bouton) return;
     const ici = location.hash;
     bouton.disabled = true;
-    bouton.textContent = t('ajoutEnCours');
+    bouton.textContent = t(nouveau ? 'chargement' : 'ajoutEnCours');
     try {
       const adresse = await ajouterFiche(bouton.dataset.categorie, Number(bouton.dataset.id));
       if (location.hash === ici) location.hash = lien(adresse);
     } catch (erreur) {
       console.warn('ajout', erreur && erreur.message);
       bouton.disabled = false;
-      bouton.textContent = t('ajouter');
+      bouton.textContent = t(verbe);
       bouton.closest('li').querySelector('.discret').textContent = t('petitProbleme');
     }
   });
@@ -354,6 +396,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const { nombres, nouvelles, saisonOuverte } = autour;
   const titre = selonLangue(fiche, 'titre');
   const estSerie = fiche.categorie === 'series';
+  const enAttente = fiche.etat === 'en_attente';
   const pasSorti = fiche.date_sortie ? fiche.date_sortie > aujourdhui() : PAS_SORTI.includes(fiche.statut);
   const infos = [
     fiche.genre,
@@ -372,8 +415,10 @@ function dessinerFiche(page, fiche, episodes, autour) {
         <h1 class="titre-page">${sur(titre)}</h1>
         ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
         ${infos.map((i) => `<p class="discret">${sur(i)}</p>`).join('')}
+        ${enAttente ? `<p class="discret">${t('enAttente')}</p>` : ''}
         <button type="button" class="bouton-favori" id="favori"></button>
-        ${boutonUne('oeuvre/' + fiche.id, 'bouton-favori')}
+        ${enAttente ? '' : boutonUne('oeuvre/' + fiche.id, 'bouton-favori')}
+        ${enAttente && page.admin ? `<a class="bouton" href="#/a-valider">${t('aValider')}</a>` : ''}
       </div>
     </div>
     ${blocNouvelles(nouvelles)}

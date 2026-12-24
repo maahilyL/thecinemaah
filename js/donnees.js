@@ -45,6 +45,7 @@ export async function connexionActuelle() {
 
 // Le numéro de la personne connectée, retenu par maFiche().
 let monId = null;
+let suisAdministratrice = false;
 
 // La fiche de la personne connectée dans la table des membres
 // (numéro, adresse mail, rôle, pseudo, langue, réglages), ou null si elle n'y est plus.
@@ -58,6 +59,7 @@ export async function maFiche() {
     .maybeSingle();
   if (error) throw error;
   monId = data && data.id;
+  suisAdministratrice = Boolean(data) && data.role === 'administratrice';
   return data;
 }
 
@@ -93,7 +95,7 @@ async function avecImages(fiches) {
 export async function fichesDeCategorie(categorie) {
   const { data, error } = await supabase
     .from('oeuvres').select(POUR_LISTE)
-    .eq('categorie', categorie).order('creee_le', { ascending: false });
+    .eq('categorie', categorie).eq('etat', 'validee').order('creee_le', { ascending: false });
   if (error) throw error;
   return avecImages(data);
 }
@@ -101,7 +103,8 @@ export async function fichesDeCategorie(categorie) {
 // Les dernières fiches ajoutées, toutes rubriques confondues.
 export async function dernieresFiches(combien) {
   const { data, error } = await supabase
-    .from('oeuvres').select(POUR_LISTE).order('creee_le', { ascending: false }).limit(combien);
+    .from('oeuvres').select(POUR_LISTE).eq('etat', 'validee')
+    .order('creee_le', { ascending: false }).limit(combien);
   if (error) throw error;
   return avecImages(data);
 }
@@ -111,7 +114,7 @@ export async function chercherFiches(texte) {
   // Ces signes ont un sens spécial pour la base : on les remplace par « n'importe quoi ».
   const motif = '%' + texte.replace(/[%_\\,()"*.:]/g, '_') + '%';
   const { data, error } = await supabase
-    .from('oeuvres').select(POUR_LISTE)
+    .from('oeuvres').select(POUR_LISTE).eq('etat', 'validee')
     .or(`titre_fr.ilike."${motif}",titre_en.ilike."${motif}",titre_original.ilike."${motif}"`)
     .order('titre_fr').limit(30);
   if (error) throw error;
@@ -131,7 +134,7 @@ export async function fichesDesTitres(titres) {
   const ids = [...new Set(titres.map((x) => x.tmdb_id).filter(Boolean))];
   if (!ids.length) return new Map();
   const { data, error } = await supabase
-    .from('oeuvres').select('id, categorie, tmdb_id').in('tmdb_id', ids);
+    .from('oeuvres').select('id, categorie, tmdb_id').eq('etat', 'validee').in('tmdb_id', ids);
   if (error) throw error;
   return new Map(data.map((f) => [`${f.categorie}/${f.tmdb_id}`, f.id]));
 }
@@ -207,6 +210,36 @@ export async function modifierFicheLibre(id, { titre, genre, description, image 
   if (error) throw error;
 }
 
+// Proposée par un membre : un titre et ce que c'est. La fiche attend que l'administratrice l'ouvre.
+export async function proposerFicheLibre({ titre, genre }) {
+  const { data, error } = await supabase.rpc('proposer_fiche_libre', { le_titre: titre, le_genre: genre });
+  if (error) throw error;
+  return data;
+}
+
+// --- Les fiches en attente (pour l'administratrice) ---
+// Un titre choisi par un membre qui n'a finalement rien écrit n'y est pas.
+
+export async function fichesAValider() {
+  const { data, error } = await supabase.from('oeuvres')
+    .select(`${POUR_LISTE}, publications!inner(id, auteur, texte, images, recommandation, creee_le, episodes(saison, numero))`)
+    .eq('etat', 'en_attente').order('id').order('id', { referencedTable: 'publications' });
+  if (error) throw error;
+  return avecImages(data);
+}
+
+export async function combienAValider() {
+  const { count, error } = await supabase.from('oeuvres')
+    .select('id, publications!inner(id)', { count: 'exact', head: true }).eq('etat', 'en_attente');
+  if (error) throw error;
+  return count;
+}
+
+export async function ouvrirFiche(id) {
+  const { error } = await supabase.rpc('ouvrir_fiche', { fiche: id });
+  if (error) throw error;
+}
+
 // --- TMDB, par la petite fonction rangée dans Supabase (elle garde la clé cachée) ---
 
 async function demanderATmdb(demande) {
@@ -220,6 +253,7 @@ export async function chercherSurTmdb(texte, langue) {
 }
 
 // Crée la fiche et donne son adresse (the-bear). Si elle existe déjà, donne la même adresse.
+// Demandée par un membre, une nouvelle fiche reste en attente.
 export async function ajouterFiche(categorie, tmdbId) {
   return (await demanderATmdb({ action: 'ajouter', categorie, tmdb_id: tmdbId })).adresse;
 }
@@ -271,7 +305,7 @@ export async function retirerMembre(id) {
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le,
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation,
   oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -289,6 +323,8 @@ export async function publicationsDuFil(combien, avant) {
     .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le)')
     .order('activite_le', { ascending: false }).order('id', { ascending: false }).limit(combien)
     .order('id', { ascending: false, referencedTable: 'dernier' }).limit(1, { referencedTable: 'dernier' });
+  // Ce qui attend l'administratrice est dans « À valider », pas dans son fil.
+  if (suisAdministratrice) requete = requete.eq('en_attente', false);
   if (avant) {
     const quand = `"${avant.activite_le}"`;
     requete = requete.or(`activite_le.lt.${quand},and(activite_le.eq.${quand},id.lt.${avant.id})`);
@@ -329,12 +365,12 @@ export async function envoyerImage(image, dossier) {
 }
 
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
-export async function publier({ oeuvreId, episodeId, texte, images, dossier }) {
+export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false }) {
   const chemins = [];
   try {
     for (const image of images) chemins.push(await envoyerImage(image, dossier));
     const { data, error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins })
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation })
       .select('id').single();
     if (error) throw error;
     return data.id;
@@ -361,7 +397,7 @@ export async function supprimerPublication(id, images) {
 export async function laUne() {
   const fiche = POUR_LISTE + ', photo';
   const { data, error } = await supabase.from('une')
-    .select(`id, oeuvres(${fiche}), publications(id, auteur, texte, images, titre, blocs,
+    .select(`id, oeuvres(${fiche}), publications(id, auteur, texte, images, titre, blocs, recommandation,
       oeuvres(${fiche}), episodes(saison, numero))`)
     .order('id', { ascending: false });
   if (error) throw error;

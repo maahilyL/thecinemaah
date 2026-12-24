@@ -84,7 +84,7 @@ function contenuDe(u, adresses, nomDe) {
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
   const texte = p.episodes ? '' : p.texte;
-  return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) };
+  return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) + (p.recommandation ? ` ${t('recommande')}` : '') };
 }
 
 function carte(u, adresses, nomDe) {

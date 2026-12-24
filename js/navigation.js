@@ -37,13 +37,14 @@ export function remplacer(adresse) {
 export function parentDe(ecran) {
   if (/^(fil|affiche|series|films|autre|publier|watchlist|profil)$/.test(ecran)) return null;
   if (ecran === 'autre/ajouter') return '#/autre';
-  if (ecran.startsWith('publier/')) return '#/publier';
+  if (ecran.startsWith('publier/') || ecran === 'recommander' || ecran === 'nouvelle/publier') return '#/publier';
+  if (ecran.startsWith('recommander/') || ecran === 'nouvelle/recommander') return '#/recommander';
   if (ecran === 'watchlist/publier') return '#/watchlist';
   if (/^(publication|oeuvre)\/.+\/(modifier|publier)$/.test(ecran)) return '#/' + ecran.replace(/\/\w+$/, '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
   if (/^(favoris|enregistres)\//.test(ecran)) return '#/' + ecran.split('/')[0];
-  if (/^(favoris|enregistres|reglages|invites)$/.test(ecran)) return '#/profil';
+  if (/^(favoris|enregistres|reglages|invites|a-valider)$/.test(ecran)) return '#/profil';
   if (ecran === 'a-propos') return '#/reglages';
   return '#/fil';
 }

@@ -26,7 +26,7 @@ const IMAGES_MAX = 4;
 
 let pseudos = new Map();
 
-async function chargerPseudos(auteurs) {
+export async function chargerPseudos(auteurs) {
   if (auteurs.every((a) => !a || pseudos.has(a))) return;
   pseudos = new Map((await lesPseudos()).map((p) => [p.id, p.pseudo]));
 }
@@ -80,10 +80,14 @@ function etiquette(p) {
   return `<a class="etiquette" href="#/${sur(adresseNiveau(p.oeuvres, p.episodes))}">${sur(selonLangue(p.oeuvres, 'titre'))}${precision}</a>`;
 }
 
-function signature(auteur, date, modifie) {
-  return `<p class="signature"><strong>${nomDe(auteur)}</strong>
+// « element » : une publication ou un commentaire.
+export function signature(element, date, modifie) {
+  return `<p class="signature"><strong>${nomDe(element.auteur)}</strong>${element.recommandation ? ` ${t('recommande')}` : ''}
     <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}</span></p>`;
 }
+
+// Sur une fiche que l'administratrice n'a pas encore ouverte.
+const attente = (p) => (p.en_attente ? `<p class="discret">${t('enAttente')}</p>` : '');
 
 // Dans le fil, le dernier commentaire est montré sous la publication.
 function dernierCommentaire(p) {
@@ -98,7 +102,7 @@ function carte(p, adresses, avecEtiquette) {
   const n = p.commentaires[0]?.count || 0;
   return `<article class="publication">
     ${avecEtiquette ? etiquette(p) : ''}
-    ${signature(p.auteur, p.creee_le, p.modifiee_le)}
+    ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses) : ''}
     ${p.texte ? `<p class="texte texte-court">${sur(p.texte)}</p>` : ''}
     ${lesImages(p.images, adresses)}
@@ -106,7 +110,7 @@ function carte(p, adresses, avecEtiquette) {
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
       ${boutonGarder(p.id)}
-      ${boutonUne('publication/' + p.id)}
+      ${p.en_attente ? '' : boutonUne('publication/' + p.id)}
     </p>
   </article>`;
 }
@@ -244,19 +248,21 @@ export function oublierBrouillons() {
   oublierCopies();
 }
 
-export async function ecranPublier(page, adresse, saison, numero) {
+// « recommander » : sur une œuvre entière, et il faut dire pourquoi.
+export async function ecranPublier(page, adresse, saison, numero, recommander) {
   const oeuvre = await uneFiche(adresse);
   if (!oeuvre) return introuvable(page);
   const episode = numero ? await unEpisode(oeuvre.id, saison, numero) : null;
   if (numero && !episode) return introuvable(page);
 
   const niveau = adresseNiveau(oeuvre, episode);
-  const brouillon = await ouvrirBrouillon(niveau);
+  const cle = recommander ? 'recommander/' + oeuvre.adresse : niveau;
+  const brouillon = await ouvrirBrouillon(cle);
   const titre = selonLangue(oeuvre, 'titre');
   const precision = episode
     ? `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero} : ${selonLangue(episode, 'titre')}` : '';
   if (!page.montrer(`
-    <h1 class="titre-page">${t('publier')}</h1>
+    <h1 class="titre-page">${t(recommander ? 'recommander' : 'publier')}</h1>
     <p class="discret">${sur(precision ? `${titre} · ${precision}` : titre)}</p>
     <div id="zone-publier"></div>`)) return;
 
@@ -265,17 +271,17 @@ export async function ecranPublier(page, adresse, saison, numero) {
   else formulairePseudo(zone, page, formulairePublier);
 
   function formulairePublier() {
-    if (!imagesEnCours.has(niveau)) imagesEnCours.set(niveau, []);
-    const images = imagesEnCours.get(niveau);
+    if (!imagesEnCours.has(cle)) imagesEnCours.set(cle, []);
+    const images = imagesEnCours.get(cle);
     zone.innerHTML = `
       <form class="formulaire" id="form-publier" novalidate>
-        <label for="texte">${t('tonTexte')}</label>
+        <label for="texte">${t(recommander ? 'pourquoi' : 'tonTexte')}</label>
         <textarea id="texte" rows="7" maxlength="5000"></textarea>
         <div class="apercus" id="apercus"></div>
         <label class="bouton-image">${t('ajouterImages')}
           <input type="file" id="choix-images" accept="image/*" multiple>
         </label>
-        <button type="submit">${t('publier')}</button>
+        <button type="submit">${t(recommander ? 'recommander' : 'publier')}</button>
         <p class="message" role="status"></p>
       </form>`;
     const form = zone.querySelector('form');
@@ -287,7 +293,11 @@ export async function ecranPublier(page, adresse, saison, numero) {
     let reductions = 0;
 
     texte.value = brouillon;
-    texte.addEventListener('input', () => noterBrouillon(niveau, texte.value));
+    texte.addEventListener('input', () => { noterBrouillon(cle, texte.value); regler(); });
+
+    // Pour recommander, le bouton ne s'allume que quand on a dit pourquoi.
+    function regler() { envoyer.disabled = reductions > 0 || Boolean(recommander && !texte.value.trim()); }
+    regler();
 
     function dessinerApercus() {
       apercus.innerHTML = '';
@@ -313,7 +323,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
       choix.value = '';
       message.textContent = t('preparationImages');
       reductions += 1;
-      envoyer.disabled = true;
+      regler();
       let souci = '';
       for (const fichier of fichiers) {
         if (images.length >= IMAGES_MAX) { souci = t('quatreImages'); break; }
@@ -323,7 +333,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
         }
       }
       reductions -= 1;
-      envoyer.disabled = reductions > 0;
+      regler();
       message.textContent = souci;
       dessinerApercus();
     });
@@ -336,10 +346,10 @@ export async function ecranPublier(page, adresse, saison, numero) {
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
-          texte: texte.value.trim(), images, dossier: page.moi.id
+          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: Boolean(recommander)
         });
-        finirBrouillon(niveau);
-        imagesEnCours.delete(niveau);
+        finirBrouillon(cle);
+        imagesEnCours.delete(cle);
         prevenir('publication', nouvelle);
         if (form.isConnected) remplacer('#/' + niveau);
       } catch (erreur) {
@@ -368,7 +378,7 @@ export async function ecranPublication(page, id) {
 
   const actions = (quoi, element) => {
     const mien = element.auteur === page.moi.id;
-    const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonUne('publication/' + element.id) : '';
+    const garder = quoi === 'publication' ? boutonGarder(element.id) + (p.en_attente ? '' : boutonUne('publication/' + element.id)) : '';
     if (!mien && !page.admin && !garder) return '';
     return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
       ${garder}
@@ -380,7 +390,7 @@ export async function ecranPublication(page, id) {
     <div id="page-publication">
       <article class="publication publication-seule" data-bloc>
         ${etiquette(p)}
-        ${signature(p.auteur, p.creee_le, p.modifiee_le)}
+        ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
         ${p.blocs
           ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
           : `<p class="texte">${sur(p.texte)}</p>${lesImages(p.images, adresses)}`}
@@ -398,7 +408,7 @@ export async function ecranPublication(page, id) {
   function dessinerCommentaires() {
     liste.innerHTML = commentaires.length ? commentaires.map((c) => `
       <article class="commentaire" data-bloc>
-        ${signature(c.auteur, c.cree_le, c.modifie_le)}
+        ${signature(c, c.cree_le, c.modifie_le)}
         <p class="texte">${sur(c.texte)}</p>
         ${actions('commentaire', c)}
       </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`;
@@ -475,7 +485,7 @@ export async function ecranPublication(page, id) {
     formulaireTexte(bloc.querySelector('.texte'), {
       etiquetteChamp: t(estPublication ? 'tonTexte' : 'tonCommentaire'), bouton: t('enregistrer'),
       max: estPublication ? 5000 : 2000, lignes: 5, valeur: element.texte,
-      videPermis: estPublication && p.images.length > 0,
+      videPermis: estPublication && p.images.length > 0 && !p.recommandation,
       annuler: recharger,
       action: async (texte) => {
         await (estPublication ? modifierPublication : modifierCommentaire)(cible, texte);

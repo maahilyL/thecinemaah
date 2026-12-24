@@ -9,6 +9,9 @@
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
 //   #/autre/ajouter                une nouvelle entrée libre (pour M)
 //   #/publier, #/publier/the-bear  choisir sur quoi publier
+//   #/recommander, #/recommander/the-bear   choisir ce qu'on recommande, dire pourquoi
+//   #/nouvelle/publier, #/nouvelle/recommander   un titre que TMDB ne connaît pas
+//   #/a-valider                    les titres sans fiche qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/invites                      les invités et leurs pseudos (pour M)
 //   #/publication/12               une publication et ses commentaires
@@ -32,7 +35,7 @@ import {
 } from './donnees.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
-  ecranCategorie, ecranChoisir, ecranChoisirNiveau, ecranEntreeLibre,
+  ecranCategorie, ecranChoisir, ecranNouveauTitre, ecranChoisirNiveau, ecranEntreeLibre,
   ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
 import {
@@ -47,6 +50,7 @@ import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin } from './commun.js';
 import { noterPassage, revenir, parentDe } from './navigation.js';
 import { reglerUne } from './une.js';
+import { ecranAValider, chargerAValider, dessinerCompteur, oublierAValider } from './valider.js';
 
 const zone = document.getElementById('app');
 
@@ -223,11 +227,12 @@ const ONGLETS = [
 
 // L'onglet allumé pour chaque écran.
 function ongletDe(ecran) {
+  if (/^(recommander|nouvelle)(\/|$)/.test(ecran)) return 'publier';
   if (/(^|\/)publier(\/|$)/.test(ecran)) return ecran.startsWith('watchlist') ? 'watchlist' : 'publier';
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
   if (/^(rechercher|notifications)$/.test(ecran)) return '';
-  if (/^(profil|reglages|invites|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
+  if (/^(profil|reglages|invites|a-valider|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
   return 'home';
 }
 
@@ -238,6 +243,7 @@ function dessinerBarre(ecran) {
   const allume = ongletDe(ecran);
   barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, icone]) => `
     <a href="#/${adresse}" data-onglet="${onglet}" ${onglet === allume ? 'aria-current="page"' : ''}>${dessin(icone)}<span>${t(nom)}</span></a>`).join('');
+  dessinerCompteur();
 }
 
 function cacherBarre() {
@@ -268,6 +274,7 @@ async function deconnecter() {
   oublierBrouillons();
   oublierPseudos();
   oublierNouveautes();
+  oublierAValider();
   oublierRecherches();
   moi = null;
   aller('connexion');
@@ -305,6 +312,9 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'affiche') return ecranCategorie(page);
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
   if (ecran === 'publier') return ecranChoisir(page);
+  if (ecran === 'recommander') return ecranChoisir(page, true);
+  if (/^nouvelle\/(publier|recommander)$/.test(ecran)) return ecranNouveauTitre(page, ecran.split('/')[1]);
+  if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
   if (ecran === 'invites') return ecranInvites(page);
@@ -318,6 +328,8 @@ function ecranConnecte(page, ecran) {
   if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
   const choisie = ecran.match(/^publier\/([a-z0-9-]+)$/);
   if (choisie) return ecranChoisirNiveau(page, choisie[1]);
+  const recommandee = ecran.match(/^recommander\/([a-z0-9-]+)$/);
+  if (recommandee) return ecranPublier(page, recommandee[1], 0, 0, true);
   const libre = ecran.match(/^oeuvre\/([a-z0-9-]+)\/modifier$/);
   if (libre) return ecranEntreeLibre(page, libre[1]);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);
@@ -405,7 +417,9 @@ async function afficher() {
 // Le point : on regarde s'il y a du nouveau à l'ouverture, au retour dans
 // l'appli, puis une fois par minute.
 function regarderNouveautes() {
-  if (moi && !document.hidden) chargerNouveautes();
+  if (!moi || document.hidden) return;
+  chargerNouveautes();
+  if (moi.role === 'administratrice') chargerAValider();
 }
 setInterval(regarderNouveautes, 60000);
 document.addEventListener('visibilitychange', regarderNouveautes);

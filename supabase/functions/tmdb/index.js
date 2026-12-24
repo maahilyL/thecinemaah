@@ -3,8 +3,9 @@
 // l'appli ne la voit jamais.
 //
 // Elle sait faire trois choses :
-//   chercher    { texte, langue }    administratrice : trouver un film ou une série
-//   ajouter     { categorie, tmdb_id } administratrice : créer la fiche
+//   chercher    { texte, langue }    membre : trouver un film ou une série
+//   ajouter     { categorie, tmdb_id } administratrice : créer la fiche, ou ouvrir celle qui attend
+//                                      membre : la proposer, elle reste en attente
 //   rafraichir  { oeuvre_id }        membre : remettre une fiche à jour (une fois par jour au plus)
 
 const BASE = Deno.env.get('SUPABASE_URL');
@@ -142,16 +143,18 @@ async function base(chemin, { cle = CLE_SERVEUR, jeton, methode = 'GET', corps, 
 }
 
 // Pose une question à la base au nom de la personne connectée.
-async function verifier(question, jeton) {
+async function demander(question, jeton, corps = {}) {
   if (!jeton) throw new Refus('non_connecte', 401);
-  let oui;
   try {
-    oui = await base('rpc/' + question, { cle: CLE_PUBLIQUE, jeton, methode: 'POST', corps: {} });
+    return await base('rpc/' + question, { cle: CLE_PUBLIQUE, jeton, methode: 'POST', corps });
   } catch (erreur) {
     if (erreur.statutBase === 401 || erreur.statutBase === 403) throw new Refus('non_connecte', 401);
     throw erreur;
   }
-  if (oui !== true) throw new Refus('interdit', 403);
+}
+
+async function verifier(question, jeton) {
+  if (await demander(question, jeton) !== true) throw new Refus('interdit', 403);
 }
 
 // « The Bear » devient « the-bear ».
@@ -178,18 +181,34 @@ async function enregistrerEpisodes(oeuvreId, episodes) {
   });
 }
 
-async function ajouter(categorie, id) {
-  const deja = await base(`oeuvres?select=adresse&categorie=eq.${categorie}&tmdb_id=eq.${id}`);
-  if (deja.length) return { adresse: deja[0].adresse };
+// « membre » : le numéro du membre qui propose, vide pour l'administratrice.
+async function ajouter(categorie, id, jeton, membre) {
+  const [deja] = await base(`oeuvres?select=id,adresse,etat&categorie=eq.${categorie}&tmdb_id=eq.${id}`);
+  if (deja) {
+    if (deja.etat === 'en_attente') {
+      if (membre) await proposer(deja.id, membre);
+      else await demander('ouvrir_fiche', jeton, { fiche: deja.id });
+    }
+    return { adresse: deja.adresse };
+  }
   const { oeuvre, episodes } = await lireOeuvre(categorie, id);
   const adresse = await choisirAdresse(oeuvre, categorie, id);
   const [creee] = await base('oeuvres?select=id,adresse', {
     methode: 'POST',
     preferer: 'return=representation',
-    corps: { adresse, categorie, tmdb_id: id, ...oeuvre }
+    corps: { adresse, categorie, tmdb_id: id, ...oeuvre, etat: membre ? 'en_attente' : 'validee' }
   });
   await enregistrerEpisodes(creee.id, episodes);
+  if (membre) await proposer(creee.id, membre);
   return { adresse: creee.adresse };
+}
+
+// Celui qui propose une fiche peut la voir et y écrire en attendant.
+async function proposer(oeuvreId, membre) {
+  await base('propositions?on_conflict=oeuvre_id,membre', {
+    methode: 'POST', preferer: 'resolution=ignore-duplicates,return=minimal',
+    corps: { oeuvre_id: oeuvreId, membre }
+  });
 }
 
 const UN_JOUR = 24 * 60 * 60 * 1000;
@@ -222,17 +241,18 @@ export async function traiter(requete) {
     const demande = await requete.json().catch(() => ({}));
 
     if (demande.action === 'chercher') {
-      await verifier('est_administratrice', jeton);
+      await verifier('est_membre', jeton);
       const texte = String(demande.texte || '').trim().slice(0, 200);
       if (!texte) return repondre({ resultats: [] });
       return repondre({ resultats: await chercher(texte, demande.langue) });
     }
     if (demande.action === 'ajouter') {
-      await verifier('est_administratrice', jeton);
+      await verifier('est_membre', jeton);
       if (!Object.hasOwn(TYPES, demande.categorie) || !estNumero(demande.tmdb_id)) {
         throw new Refus('demande_invalide', 400);
       }
-      return repondre(await ajouter(demande.categorie, demande.tmdb_id));
+      const membre = await demander('est_administratrice', jeton) === true ? null : await demander('mon_id', jeton);
+      return repondre(await ajouter(demande.categorie, demande.tmdb_id, jeton, membre));
     }
     if (demande.action === 'rafraichir') {
       await verifier('est_membre', jeton);

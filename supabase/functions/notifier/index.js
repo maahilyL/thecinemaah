@@ -76,6 +76,8 @@ const TEXTES = {
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
     general: 'Touche pour lire.',
     publication: (nom) => `${nom} a publié`,
+    recommandation: (nom) => `${nom} recommande`,
+    a_valider: (nom) => `${nom} attend ta validation`,
     commentaire_mien: (nom) => `${nom} a commenté ta publication`,
     commentaire: (nom) => `${nom} a commenté une publication`
   },
@@ -86,6 +88,8 @@ const TEXTES = {
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
     general: 'Tap to read.',
     publication: (nom) => `${nom} posted`,
+    recommandation: (nom) => `${nom} recommends`,
+    a_valider: (nom) => `${nom} is waiting for your approval`,
     commentaire_mien: (nom) => `${nom} commented on your post`,
     commentaire: (nom) => `${nom} commented on a post`
   }
@@ -136,10 +140,11 @@ async function prevenir(moi, quoi, id) {
     verifierRecent(c, moi, c && c.cree_le);
     publicationId = c.publication_id;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,`
     + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
-  if (!p) return { envoyees: 0 };
+  // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
+  if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
   return auteur.role === 'administratrice'
     ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi);
 }
@@ -168,7 +173,9 @@ async function prevenirLAdministratrice(auteur, p, quoi) {
   const elles = await base('membres?select=id,notif_publications,notif_commentaires_miens,notif_commentaires_autres'
     + '&role=eq.administratrice');
   const gestes = new Map(elles.map((e) => {
-    if (quoi === 'publication') return [e.id, e.notif_publications && 'publication'];
+    if (quoi === 'publication') {
+      return [e.id, e.notif_publications && (p.en_attente ? 'a_valider' : p.recommandation ? 'recommandation' : 'publication')];
+    }
     return p.auteur === e.id ? [e.id, e.notif_commentaires_miens && 'commentaire_mien']
       : [e.id, e.notif_commentaires_autres && 'commentaire'];
   }).filter(([, geste]) => geste));
@@ -179,7 +186,7 @@ async function prevenirLAdministratrice(auteur, p, quoi) {
     titre: mots[gestes.get(membre)](auteur.pseudo),
     texte: (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
       : ['Waatchlist', p.titre]).filter(Boolean).join(' · '),
-    adresse: '#/publication/' + p.id
+    adresse: p.en_attente ? '#/a-valider' : '#/publication/' + p.id
   }));
 }
 

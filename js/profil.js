@@ -7,6 +7,7 @@ import {
 } from './donnees.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, introuvable } from './commun.js';
+import { chargerAValider, nombreAValider } from './valider.js';
 import { grille, nomCategorie } from './fiches.js';
 import { oublierPseudos } from './publications.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
@@ -20,13 +21,15 @@ let categorieChoisie = 'series';
 
 export async function ecranProfil(page) {
   const [fiches, autres] = await Promise.all([
-    favorisDe(page.moi.id), membresAvecFavoris(), chargerNouveautes()
+    favorisDe(page.moi.id), membresAvecFavoris(), chargerNouveautes(),
+    page.admin ? chargerAValider() : null
   ]);
   if (!page.montrer(`
     <h1 class="titre-page">${sur(page.moi.pseudo || t('profil'))}</h1>
     ${page.admin ? `<section class="toi-seule">
       <h2>${t('toiSeule')}</h2>
-      <ul class="liste">${ligne('invites', t('invites'))}</ul>
+      <ul class="liste">${ligne('a-valider', t('aValider') + (nombreAValider() ? ` (${nombreAValider()})` : ''))}
+        ${ligne('invites', t('invites'))}</ul>
     </section>` : ''}
     <ul class="liste liens-profil">
       ${ligne('enregistres', t('enregistres'))}
