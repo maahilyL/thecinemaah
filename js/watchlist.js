@@ -2,7 +2,7 @@
 // une publication en empilant des blocs. Leur affichage est dans blocs.js.
 
 import {
-  publicationsWatchlist, unePublication, publierBlocs, modifierBlocs, prevenirLesFavoris,
+  publicationsWatchlist, unePublication, publierBlocs, modifierBlocs, prevenir,
   envoyerImage, effacerImages, adressesImages,
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
 } from './donnees.js';
@@ -475,7 +475,7 @@ export async function ecranComposer(page, id) {
           const gardees = new Set(imagesDesBlocs(blocs));
           const retirees = [...enLigne].filter((c) => !gardees.has(c));
           if (retirees.length) effacerImages(retirees).catch((erreur) => console.warn('image', erreur && erreur.message));
-        } else prevenirLesFavoris('publication', numero);
+        } else prevenir('publication', numero);
         // « replace » : revenir en arrière ne ramène pas sur l'écran pour composer.
         if (zone.isConnected) remplacer('#/publication/' + numero);
       } catch (erreur) {

@@ -43,9 +43,11 @@ export async function chargerNouveautes() {
 function uneNotification(n) {
   const ou = n.quoi === 'watchlist'
     ? [t('watchlist'), n.titre]
-    : [selonLangue(n, 'serie'), n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : t('surLaSerie')];
+    : [selonLangue(n, 'serie'), n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
+  // Pour l'administratrice : qui a fait quoi, au-dessus de l'endroit.
+  const geste = n.geste && t({ publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
   return `<li><a class="ligne-membre" href="#/publication/${n.publication_id}">
-    ${n.neuf ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
+    ${n.neuf ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${geste ? `${sur(geste.replace('{nom}', () => n.qui || ''))}<br>` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
     <span class="discret">${momentLisible(n.quand)}</span></a></li>`;
 }
 

@@ -47,13 +47,13 @@ export async function connexionActuelle() {
 let monId = null;
 
 // La fiche de la personne connectée dans la table des membres
-// (numéro, adresse mail, rôle, pseudo, langue, favoris visibles), ou null si elle n'y est plus.
+// (numéro, adresse mail, rôle, pseudo, langue, réglages), ou null si elle n'y est plus.
 export async function maFiche() {
   const session = await connexionActuelle();
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, email, role, pseudo, langue, favoris_visibles')
+    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -519,6 +519,12 @@ export async function mesNotifications() {
   return data;
 }
 
+// Ce dont l'administratrice veut être prévenue (cloche et téléphone).
+export async function reglerNotifications({ publications, miens, autres }) {
+  const { error } = await supabase.rpc('regler_notifications', { publications, miens, autres });
+  if (error) throw error;
+}
+
 export async function voirNotifications(jusqua) {
   const { error } = await supabase.rpc('voir_notifications', { jusqua });
   if (error) throw error;
@@ -587,9 +593,10 @@ export async function essayerNotification(endpoint) {
   return await notifier({ action: 'essai', endpoint }) > 0;
 }
 
-// quoi : 'publication' ou 'commentaire'. Réservé à l'administratrice.
+// quoi : 'publication' ou 'commentaire', que la personne connectée vient d'écrire.
+// C'est la fonction « notifier » qui décide qui prévenir.
 // Un échec n'empêche pas de publier : le point dans l'appli reste là.
-export async function prevenirLesFavoris(quoi, id) {
+export async function prevenir(quoi, id) {
   try { await notifier({ action: quoi, id }); } catch (erreur) {
     console.warn('notifications pas envoyées', erreur && erreur.message);
   }

@@ -1,13 +1,15 @@
 // Envoie les notifications sur les téléphones, installée chez Supabase.
 //
 //   { action: 'essai', endpoint }          un membre vérifie que son téléphone reçoit bien
-//   { action: 'publication', id }          l'administratrice vient de publier
-//   { action: 'commentaire', id }          l'administratrice vient de commenter
+//   { action: 'publication', id }          la personne connectée vient de publier
+//   { action: 'commentaire', id }          la personne connectée vient de commenter
 //
-// Sont prévenus : les membres qui ont mis la série en favori. La notification dit
-// où l'administratrice a écrit, jamais ce qu'elle a écrit (contre les spoilers).
-// Pour une nouvelle publication de la Waatchlist : tous ceux qui ont activé les
-// notifications, avec le titre de la publication.
+// La notification dit où on a écrit, jamais quoi (contre les spoilers).
+//
+// Quand l'administratrice écrit, sont prévenus les membres qui ont mis la série en
+// favori ; pour une nouvelle publication de la Waatchlist, tous ceux qui ont activé
+// les notifications.
+// Quand un membre écrit, l'administratrice est prévenue, selon ses choix (réglages).
 
 import webpush from 'npm:web-push@3.6.7';
 
@@ -72,14 +74,20 @@ const TEXTES = {
     titre: (nom, oeuvre) => `${nom} a écrit sur ${oeuvre}`,
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
-    general: 'Touche pour lire.'
+    general: 'Touche pour lire.',
+    publication: (nom) => `${nom} a publié`,
+    commentaire_mien: (nom) => `${nom} a commenté ta publication`,
+    commentaire: (nom) => `${nom} a commenté une publication`
   },
   en: {
     essai: ['The Cinemaah', 'Notifications are on.'],
     titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
     episode: (s, n) => `Season ${s}, episode ${n}`,
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
-    general: 'Tap to read.'
+    general: 'Tap to read.',
+    publication: (nom) => `${nom} posted`,
+    commentaire_mien: (nom) => `${nom} commented on your post`,
+    commentaire: (nom) => `${nom} commented on a post`
   }
 };
 const langueDe = (membre) => (membre && membre.langue === 'en' ? 'en' : 'fr');
@@ -120,7 +128,7 @@ async function essai(moi, endpoint) {
 
 async function prevenir(moi, quoi, id) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
-  if (!auteur || auteur.role !== 'administratrice') throw new Refus('interdit', 403);
+  if (!auteur) throw new Refus('interdit', 403);
 
   let publicationId = id;
   if (quoi === 'commentaire') {
@@ -132,6 +140,11 @@ async function prevenir(moi, quoi, id) {
     + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   if (!p) return { envoyees: 0 };
+  return auteur.role === 'administratrice'
+    ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi);
+}
+
+async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;
   if (watchlist ? quoi !== 'publication' : p.oeuvres.categorie !== 'series') return { envoyees: 0 };
 
@@ -144,23 +157,46 @@ async function prevenir(moi, quoi, id) {
     abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
       + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
   }
+  return envoyerATous(abonnements, (mots, langue) => ({
+    titre: watchlist ? mots.watchlist(auteur.pseudo) : mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
+    texte: watchlist ? p.titre || mots.general : p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
+    adresse: '#/publication/' + p.id
+  }));
+}
+
+async function prevenirLAdministratrice(auteur, p, quoi) {
+  const elles = await base('membres?select=id,notif_publications,notif_commentaires_miens,notif_commentaires_autres'
+    + '&role=eq.administratrice');
+  const gestes = new Map(elles.map((e) => {
+    if (quoi === 'publication') return [e.id, e.notif_publications && 'publication'];
+    return p.auteur === e.id ? [e.id, e.notif_commentaires_miens && 'commentaire_mien']
+      : [e.id, e.notif_commentaires_autres && 'commentaire'];
+  }).filter(([, geste]) => geste));
+  if (!gestes.size) return { envoyees: 0 };
+  const abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
+    + `&membre=in.(${[...gestes.keys()].join(',')})`);
+  return envoyerATous(abonnements, (mots, langue, membre) => ({
+    titre: mots[gestes.get(membre)](auteur.pseudo),
+    texte: (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
+      : ['Waatchlist', p.titre]).filter(Boolean).join(' · '),
+    adresse: '#/publication/' + p.id
+  }));
+}
+
+// Chacun reçoit le message dans sa langue.
+async function envoyerATous(abonnements, message) {
   if (!abonnements.length) return { envoyees: 0 };
   const membres = await base(
     `membres?select=id,langue&id=in.(${[...new Set(abonnements.map((a) => a.membre))].join(',')})`);
   const langues = new Map(membres.map((m) => [m.id, langueDe(m)]));
   const resultats = await Promise.allSettled(abonnements.map((a) => {
     const langue = langues.get(a.membre) || 'fr';
-    const mots = TEXTES[langue];
-    return envoyer(a, {
-      titre: watchlist ? mots.watchlist(auteur.pseudo) : mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
-      texte: watchlist ? p.titre || mots.general : p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
-      adresse: '#/publication/' + p.id
-    });
+    return envoyer(a, message(TEXTES[langue], langue, a.membre));
   }));
   return { envoyees: resultats.filter((r) => r.status === 'fulfilled' && r.value).length };
 }
 
-// Seulement ce qu'elle vient d'écrire elle-même, pour ne pas prévenir deux fois plus tard.
+// Seulement ce que la personne vient d'écrire elle-même, pour ne pas prévenir deux fois plus tard.
 function verifierRecent(element, moi, date) {
   if (!element || element.auteur !== moi) throw new Refus('introuvable', 404);
   if (Date.now() - new Date(date).getTime() > 10 * 60 * 1000) throw new Refus('trop_ancien', 400);

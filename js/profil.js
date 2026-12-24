@@ -2,7 +2,7 @@
 // L'administratrice y trouve en plus ses invités.
 
 import {
-  favorisDe, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification,
+  favorisDe, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification, reglerNotifications,
   lesMembres, inviter, corrigerPseudo, retirerMembre
 } from './donnees.js';
 import { t, langueActuelle } from './textes.js';
@@ -58,6 +58,13 @@ export async function ecranProfil(page) {
 
 // --- Les réglages ---
 
+// Ce dont l'administratrice peut être prévenue.
+const CHOIX_NOTIF = [
+  ['publications', 'notif_publications', 'notifPublications'],
+  ['miens', 'notif_commentaires_miens', 'notifCommentairesMiens'],
+  ['autres', 'notif_commentaires_autres', 'notifCommentairesAutres']
+];
+
 export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
   if (!page.montrer(`
     <h1 class="titre-page">${t('reglages')}</h1>
@@ -67,6 +74,12 @@ export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
     <p class="explication adresse-mail">${sur(page.moi.email)}</p>
     <h2 class="sous-titre">${t('notifications')}</h2>
     <div id="notifications"></div>
+    ${page.admin ? `<div id="choix-notif">
+      <p class="explication">${t('mePrevenirPour')}</p>
+      ${CHOIX_NOTIF.map(([nom, colonne, texte]) => `<label class="reglage"><input type="checkbox" role="switch"
+        data-choix="${nom}" ${page.moi[colonne] ? 'checked' : ''}> <span>${t(texte)}</span></label>`).join('')}
+      <p class="message" role="status"></p>
+    </div>` : ''}
     <h2 class="sous-titre">${t('quiVoitMesFavoris')}</h2>
     <label class="reglage"><input type="checkbox" role="switch" id="visibles" ${page.moi.favoris_visibles ? 'checked' : ''}>
       <span>${t('favorisVisibles')}</span></label>
@@ -91,6 +104,24 @@ export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
     if (place.isConnected) ecranReglages(page, { changerDeLangue, deconnecter });
   }, page.admin ? '' : t('pseudoAvant'));
   else place.innerHTML = `<p class="explication">${sur(page.moi.pseudo)}</p>`;
+
+  const choix = document.getElementById('choix-notif');
+  choix?.addEventListener('change', async (e) => {
+    const boutons = [...choix.querySelectorAll('input')];
+    const message = choix.querySelector('.message');
+    boutons.forEach((b) => { b.disabled = true; });
+    message.textContent = '';
+    try {
+      await reglerNotifications(Object.fromEntries(boutons.map((b) => [b.dataset.choix, b.checked])));
+      CHOIX_NOTIF.forEach(([, colonne], i) => { page.moi[colonne] = boutons[i].checked; });
+      chargerNouveautes();
+    } catch (erreur) {
+      console.warn('choix des notifications', erreur && erreur.message);
+      e.target.checked = !e.target.checked;
+      message.textContent = t('petitProbleme');
+    }
+    boutons.forEach((b) => { b.disabled = false; });
+  });
 
   const visibles = document.getElementById('visibles');
   visibles.addEventListener('change', async () => {

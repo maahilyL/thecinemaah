@@ -6,7 +6,7 @@ import {
   publicationsDe, publicationsDuFil, unePublication, publier, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
-  uneFiche, unEpisode, prevenirLesFavoris,
+  uneFiche, unEpisode, prevenir,
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
@@ -334,7 +334,7 @@ export async function ecranPublier(page, adresse, saison, numero) {
         });
         finirBrouillon(niveau);
         imagesEnCours.delete(niveau);
-        if (page.admin && oeuvre.categorie === 'series') prevenirLesFavoris('publication', nouvelle);
+        prevenir('publication', nouvelle);
         if (form.isConnected) remplacer('#/' + niveau);
       } catch (erreur) {
         console.warn('publier', erreur && erreur.message);
@@ -427,7 +427,7 @@ export async function ecranPublication(page, id) {
       frappe: (v) => noterBrouillon(cleBrouillon, v),
       action: async (texte) => {
         const nouveau = await commenter(id, texte);
-        if (page.admin) prevenirLesFavoris('commentaire', nouveau);
+        prevenir('commentaire', nouveau);
         finirBrouillon(cleBrouillon);
         brouillon = '';
         formulaireCommenter();
