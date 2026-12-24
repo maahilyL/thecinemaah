@@ -1,26 +1,23 @@
-// Publier, commenter, lire : tout ce qui concerne les publications.
+// Lire, commenter : tout ce qui concerne les publications.
 // Deux niveaux : sur une œuvre, ou sur un épisode précis.
-// Celles de la Watchlist, faites de blocs, s'écrivent dans watchlist.js.
+// Celles de la Watchlist, faites de blocs, s'écrivent dans watchlist.js, les autres dans publier.js.
 
 import {
-  publicationsDe, publicationsDuFil, unePublication, publier, modifierPublication,
+  publicationsDe, publicationsDuFil, unePublication, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
-  uneFiche, unEpisode, prevenir,
+  prevenir,
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller } from './commun.js';
-import { reduireImage } from './images.js';
 import { publicationOuverte } from './nouveautes.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './une.js';
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
-import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
-
-const IMAGES_MAX = 4;
+import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
 
@@ -70,7 +67,7 @@ async function basculerGarde(bouton) {
 
 // --- Afficher des publications ---
 
-const adresseNiveau = (oeuvre, episode) => `oeuvre/${oeuvre.adresse}`
+export const adresseNiveau = (oeuvre, episode) => `oeuvre/${oeuvre.adresse}`
   + (episode ? `/saison-${episode.saison}/episode-${episode.numero}` : '');
 
 function etiquette(p) {
@@ -197,7 +194,7 @@ export async function ecranFil(page) {
     <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
     ${une}
     <div id="publications"></div>`)) {
-    remplir(document.getElementById('publications'), publicationsDuFil, true, t('filVide'), rafraichirLaUne);
+    await remplir(document.getElementById('publications'), publicationsDuFil, true, t('filVide'), rafraichirLaUne);
   }
 }
 
@@ -235,130 +232,6 @@ export function formulairePseudo(zone, page, apres) {
       bouton.disabled = false;
     }
   });
-}
-
-// --- Publier ---
-
-// Le texte en cours est gardé par brouillons.js ; les images, seulement
-// tant que l'appli reste ouverte.
-const imagesEnCours = new Map();
-
-export function oublierBrouillons() {
-  imagesEnCours.clear();
-  oublierCopies();
-}
-
-// « recommander » : sur une œuvre entière, et il faut dire pourquoi.
-export async function ecranPublier(page, adresse, saison, numero, recommander) {
-  const oeuvre = await uneFiche(adresse);
-  if (!oeuvre) return introuvable(page);
-  const episode = numero ? await unEpisode(oeuvre.id, saison, numero) : null;
-  if (numero && !episode) return introuvable(page);
-
-  const niveau = adresseNiveau(oeuvre, episode);
-  const cle = recommander ? 'recommander/' + oeuvre.adresse : niveau;
-  const brouillon = await ouvrirBrouillon(cle);
-  const titre = selonLangue(oeuvre, 'titre');
-  const precision = episode
-    ? `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero} : ${selonLangue(episode, 'titre')}` : '';
-  if (!page.montrer(`
-    <h1 class="titre-page">${t(recommander ? 'recommander' : 'publier')}</h1>
-    <p class="discret">${sur(precision ? `${titre} · ${precision}` : titre)}</p>
-    <div id="zone-publier"></div>`)) return;
-
-  const zone = document.getElementById('zone-publier');
-  if (page.moi.pseudo) formulairePublier();
-  else formulairePseudo(zone, page, formulairePublier);
-
-  function formulairePublier() {
-    if (!imagesEnCours.has(cle)) imagesEnCours.set(cle, []);
-    const images = imagesEnCours.get(cle);
-    zone.innerHTML = `
-      <form class="formulaire" id="form-publier" novalidate>
-        <label for="texte">${t(recommander ? 'pourquoi' : 'tonTexte')}</label>
-        <textarea id="texte" rows="7" maxlength="5000"></textarea>
-        <div class="apercus" id="apercus"></div>
-        <label class="bouton-image">${t('ajouterImages')}
-          <input type="file" id="choix-images" accept="image/*" multiple>
-        </label>
-        <button type="submit">${t(recommander ? 'recommander' : 'publier')}</button>
-        <p class="message" role="status"></p>
-      </form>`;
-    const form = zone.querySelector('form');
-    const texte = form.querySelector('textarea');
-    const choix = document.getElementById('choix-images');
-    const apercus = document.getElementById('apercus');
-    const message = form.querySelector('.message');
-    const envoyer = form.querySelector('button[type=submit]');
-    let reductions = 0;
-
-    texte.value = brouillon;
-    texte.addEventListener('input', () => { noterBrouillon(cle, texte.value); regler(); });
-
-    // Pour recommander, le bouton ne s'allume que quand on a dit pourquoi.
-    function regler() { envoyer.disabled = reductions > 0 || Boolean(recommander && !texte.value.trim()); }
-    regler();
-
-    function dessinerApercus() {
-      apercus.innerHTML = '';
-      images.forEach((image, i) => {
-        const cadre = document.createElement('div');
-        const vue = document.createElement('img');
-        vue.src = URL.createObjectURL(image);
-        vue.alt = '';
-        vue.onload = () => URL.revokeObjectURL(vue.src);
-        const retirer = document.createElement('button');
-        retirer.type = 'button';
-        retirer.textContent = '×';
-        retirer.setAttribute('aria-label', `${t('retirerImage')} ${i + 1}`);
-        retirer.addEventListener('click', () => { images.splice(images.indexOf(image), 1); dessinerApercus(); });
-        cadre.append(vue, retirer);
-        apercus.append(cadre);
-      });
-    }
-    dessinerApercus();
-
-    choix.addEventListener('change', async () => {
-      const fichiers = [...choix.files];
-      choix.value = '';
-      message.textContent = t('preparationImages');
-      reductions += 1;
-      regler();
-      let souci = '';
-      for (const fichier of fichiers) {
-        if (images.length >= IMAGES_MAX) { souci = t('quatreImages'); break; }
-        try { images.push(await reduireImage(fichier)); } catch (erreur) {
-          console.warn('image', erreur && erreur.message);
-          souci = t('imageIllisible');
-        }
-      }
-      reductions -= 1;
-      regler();
-      message.textContent = souci;
-      dessinerApercus();
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!texte.value.trim() && !images.length) { message.textContent = t('ecrisQuelqueChose'); return; }
-      envoyer.disabled = true;
-      message.textContent = t('publicationEnCours');
-      try {
-        const nouvelle = await publier({
-          oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
-          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: Boolean(recommander)
-        });
-        finirBrouillon(cle);
-        imagesEnCours.delete(cle);
-        prevenir('publication', nouvelle);
-        if (form.isConnected) remplacer('#/' + niveau);
-      } catch (erreur) {
-        console.warn('publier', erreur && erreur.message);
-        message.textContent = t('petitProbleme');
-        envoyer.disabled = false;
-      }
-    });
-  }
 }
 
 // --- Une publication et ses commentaires ---

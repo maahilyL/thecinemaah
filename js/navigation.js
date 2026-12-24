@@ -3,12 +3,20 @@
 // Le téléphone garde la suite des écrans visités, mais ne dit pas où on en est :
 // chaque écran reçoit donc un rang (0, 1, 2…), retenu avec lui.
 
+history.scrollRestoration = 'manual'; // c'est l'appli qui s'en occupe
+
 let rang = -1;
 let remplacement = false;
+let refaire = false;
+const hauteurs = []; // où on en était dans la page, à chaque rang
 const visites = []; // l'adresse de chaque rang, tant que l'appli reste ouverte
 
-// À appeler à chaque affichage.
+// À appeler à chaque affichage. Répond :
+//   arriere  vrai si on revient à un écran déjà visité, et « hauteur », où on en était dans la page
+//   refaire  vrai si l'écran d'avant a changé quelque chose (envoi, retrait) : il faut redessiner
 export function noterPassage() {
+  const avant = rang;
+  if (avant >= 0) hauteurs[avant] = window.scrollY;
   const connu = history.state && history.state.rang;
   if (Number.isInteger(connu)) rang = connu;
   else {
@@ -17,6 +25,9 @@ export function noterPassage() {
   }
   remplacement = false;
   visites[rang] = location.hash;
+  const reponse = { arriere: rang < avant, hauteur: hauteurs[rang] || 0, refaire };
+  refaire = false;
+  return reponse;
 }
 
 // L'écran d'où on vient ou, s'il n'y en a pas (ouverture par une notification), l'écran « parent ».
@@ -28,6 +39,7 @@ export function revenir(parent) {
 // Quand un écran a fini de servir (formulaire envoyé, fiche retirée) :
 // revenir en arrière ne doit pas y ramener.
 export function remplacer(adresse) {
+  refaire = true;
   if (rang > 0 && visites[rang - 1] === adresse) { history.back(); return; }
   remplacement = true;
   location.replace(adresse);
@@ -35,10 +47,8 @@ export function remplacer(adresse) {
 
 // L'écran « parent » de chaque écran, ou null pour ceux de la barre du bas.
 export function parentDe(ecran) {
-  if (/^(fil|affiche|series|films|autre|publier|watchlist|profil)$/.test(ecran)) return null;
+  if (/^(fil|affiche|series|films|autre|watchlist|profil)$/.test(ecran)) return null;
   if (ecran === 'autre/ajouter') return '#/autre';
-  if (ecran.startsWith('publier/') || ecran === 'recommander' || ecran === 'nouvelle/publier') return '#/publier';
-  if (ecran.startsWith('recommander/') || ecran === 'nouvelle/recommander') return '#/recommander';
   if (ecran === 'watchlist/publier') return '#/watchlist';
   if (/^(publication|oeuvre)\/.+\/(modifier|publier)$/.test(ecran)) return '#/' + ecran.replace(/\/\w+$/, '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
@@ -48,3 +58,6 @@ export function parentDe(ecran) {
   if (ecran === 'a-propos') return '#/reglages';
   return '#/fil';
 }
+
+// Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
+export const dansLaFenetre = (ecran) => /(^|\/)(publier|modifier|ajouter)$/.test(ecran);

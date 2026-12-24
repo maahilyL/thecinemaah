@@ -8,9 +8,7 @@
 //   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
 //   #/autre/ajouter                une nouvelle entrée libre (pour M)
-//   #/publier, #/publier/the-bear  choisir sur quoi publier
-//   #/recommander, #/recommander/the-bear   choisir ce qu'on recommande, dire pourquoi
-//   #/nouvelle/publier, #/nouvelle/recommander   un titre que TMDB ne connaît pas
+//   #/publier                      la fenêtre Publier
 //   #/a-valider                    les titres sans fiche qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/invites                      les invités et leurs pseudos (pour M)
@@ -27,6 +25,9 @@
 //   #/a-propos
 //   #/rechercher, #/notifications  la loupe et la cloche, en haut à droite
 //
+// Les adresses qui finissent par publier, modifier ou ajouter s'ouvrent dans une fenêtre,
+// par-dessus l'écran où l'on était.
+//
 // Aucun texte n'est écrit ici : ils sont tous dans textes.js, en deux langues.
 
 import {
@@ -35,12 +36,12 @@ import {
 } from './donnees.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
-  ecranCategorie, ecranChoisir, ecranNouveauTitre, ecranChoisirNiveau, ecranEntreeLibre,
+  ecranCategorie, ecranEntreeLibre,
   ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
-import {
-  ecranFil, ecranPublier, ecranPublication, oublierBrouillons, oublierPseudos
-} from './publications.js';
+import { ecranFil, ecranPublication, oublierPseudos } from './publications.js';
+import { ecranPublier, oublierBrouillons } from './publier.js';
+import { ouvrirFenetre, remplirFenetre, fermerFenetre } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
@@ -48,7 +49,7 @@ import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin } from './commun.js';
-import { noterPassage, revenir, parentDe } from './navigation.js';
+import { noterPassage, revenir, parentDe, dansLaFenetre } from './navigation.js';
 import { reglerUne } from './une.js';
 import { ecranAValider, chargerAValider, dessinerCompteur, oublierAValider } from './valider.js';
 
@@ -227,8 +228,6 @@ const ONGLETS = [
 
 // L'onglet allumé pour chaque écran.
 function ongletDe(ecran) {
-  if (/^(recommander|nouvelle)(\/|$)/.test(ecran)) return 'publier';
-  if (/(^|\/)publier(\/|$)/.test(ecran)) return ecran.startsWith('watchlist') ? 'watchlist' : 'publier';
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
   if (/^(rechercher|notifications)$/.test(ecran)) return '';
@@ -257,6 +256,11 @@ barre.addEventListener('click', (e) => {
   const lien = e.target.closest('a');
   if (!lien) return;
   oublierRecherches();
+  // L'onglet s'allume tout de suite, sans attendre l'écran.
+  if (lien.dataset.onglet !== 'publier') {
+    barre.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    lien.setAttribute('aria-current', 'page');
+  }
   if (location.hash === lien.getAttribute('href')) {
     e.preventDefault();
     window.scrollTo(0, 0);
@@ -301,7 +305,7 @@ zone.addEventListener('click', (e) => {
   if (e.target.closest('#retour')) revenir(parentDe(location.hash.replace('#/', '')));
   if (e.target.closest('#loupe')) {
     oublierRecherches();
-    if (location.hash === '#/rechercher') document.getElementById('recherche')?.focus();
+    if (location.hash === '#/rechercher') document.querySelector('.form-recherche input')?.focus();
   }
 });
 
@@ -311,9 +315,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'notifications') return ecranNotifications(page);
   if (ecran === 'affiche') return ecranCategorie(page);
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
-  if (ecran === 'publier') return ecranChoisir(page);
-  if (ecran === 'recommander') return ecranChoisir(page, true);
-  if (/^nouvelle\/(publier|recommander)$/.test(ecran)) return ecranNouveauTitre(page, ecran.split('/')[1]);
+  if (ecran === 'publier') return ecranPublier(page);
   if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
@@ -326,10 +328,6 @@ function ecranConnecte(page, ecran) {
   const publication = ecran.match(/^publication\/(\d+)(\/modifier)?$/);
   if (publication) return (publication[2] ? ecranComposer : ecranPublication)(page, Number(publication[1]));
   if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
-  const choisie = ecran.match(/^publier\/([a-z0-9-]+)$/);
-  if (choisie) return ecranChoisirNiveau(page, choisie[1]);
-  const recommandee = ecran.match(/^recommander\/([a-z0-9-]+)$/);
-  if (recommandee) return ecranPublier(page, recommandee[1], 0, 0, true);
   const libre = ecran.match(/^oeuvre\/([a-z0-9-]+)\/modifier$/);
   if (libre) return ecranEntreeLibre(page, libre[1]);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);
@@ -337,7 +335,7 @@ function ecranConnecte(page, ecran) {
   const [, adresse, saison, episode, publier] = morceaux;
   if (publier) {
     if (saison && !episode) return introuvable(page); // on ne publie pas sur une saison entière
-    return ecranPublier(page, adresse, Number(saison), Number(episode));
+    return ecranPublier(page, { adresse, saison: Number(saison), numero: Number(episode) });
   }
   if (episode) return ecranEpisode(page, adresse, Number(saison), Number(episode));
   return ecranFiche(page, adresse, saison && Number(saison));
@@ -359,14 +357,24 @@ async function preparer() {
 // chargement, l'ancien écran n'a plus le droit de s'afficher.
 let passage = 0;
 
+// L'écran dessiné dans la page, sous la fenêtre s'il y en a une.
+let derriere = null;
+
+function titreFenetre(ecran) {
+  if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
+  return t(ecran.endsWith('/modifier') ? 'modifier' : 'publier');
+}
+
 async function afficher() {
   const monPassage = ++passage;
-  noterPassage();
+  const { arriere, hauteur, refaire } = noterPassage();
   const session = await connexionActuelle();
   if (monPassage !== passage) return;
   const ecran = location.hash.replace('#/', '');
   if (!session) {
     moi = null;
+    derriere = null;
+    fermerFenetre();
     cacherBarre();
     if (ecran === 'code') return ecranCode();
     if (ecran !== 'connexion') return aller('connexion');
@@ -374,18 +382,31 @@ async function afficher() {
   }
   if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
 
-  const page = {
+  const enFenetre = dansLaFenetre(ecran);
+  if (enFenetre) ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)));
+  // La fenêtre se referme sur l'écran resté dessous : rien à redessiner, sauf si elle a changé quelque chose.
+  else if (fermerFenetre() && ecran === derriere && !refaire) return;
+
+  const pagePour = (celui, fenetre) => ({
     get moi() { return moi; },
     get admin() { return moi.role === 'administratrice'; },
     get categories() { return categories; },
     montrer(contenu) {
       if (monPassage !== passage) return false;
-      zone.innerHTML = cadre(contenu, ecran);
-      dessinerBarre(ecran);
+      if (fenetre) { remplirFenetre(contenu); return true; }
+      const nouveau = celui !== derriere;
+      derriere = celui;
+      zone.innerHTML = cadre(contenu, celui);
+      if (nouveau) {
+        window.scrollTo(0, 0);
+        zone.firstElementChild.classList.add(arriere ? 'vient-de-gauche' : parentDe(celui) ? 'vient-de-droite' : 'apparait');
+      }
+      dessinerBarre(celui);
       dessinerPoint();
       return true;
     }
-  };
+  });
+  const page = pagePour(ecran, enFenetre);
   if (!moi) zone.innerHTML = `<section class="ecran"><p class="explication">${t('chargement')}</p></section>`;
   try {
     if (!moi || ecran === 'fil') {
@@ -393,7 +414,9 @@ async function afficher() {
         // Connecté, mais plus dans la liste des membres : l'accès a été retiré.
         await seDeconnecter();
         moi = null;
+        derriere = null;
         if (monPassage !== passage) return;
+        fermerFenetre();
         cacherBarre();
         zone.innerHTML = `
           <section class="ecran ecran-entree">
@@ -404,10 +427,20 @@ async function afficher() {
       }
       if (monPassage !== passage) return;
     }
+    if (enFenetre && !derriere) {
+      // L'appli s'ouvre directement sur la fenêtre : on met quand même un écran dessous.
+      const dessous = parentDe(ecran).replace('#/', '');
+      Promise.resolve(ecranConnecte(pagePour(dessous), dessous))
+        .catch((erreur) => console.warn('écran', dessous, erreur && erreur.message));
+    }
     await ecranConnecte(page, ecran);
+    // En revenant en arrière, on se retrouve où on en était dans la page.
+    if (monPassage === passage && arriere && !enFenetre && window.scrollY === 0) window.scrollTo(0, hauteur);
   } catch (erreur) {
     console.warn('écran', ecran, erreur && erreur.message);
     if (monPassage !== passage) return;
+    if (enFenetre) { remplirFenetre(`<p class="explication">${t('petitProbleme')}</p>`); return; }
+    derriere = null; // pour réessayer la prochaine fois
     zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`, ecran);
     dessinerBarre(ecran);
     dessinerPoint();
@@ -428,7 +461,9 @@ document.addEventListener('visibilitychange', regarderNouveautes);
 document.addEventListener('visibilitychange', () => { if (moi) envoyerBrouillons(); });
 
 preparerNotifications(aller);
-window.addEventListener('hashchange', () => { window.scrollTo(0, 0); afficher(); });
+window.addEventListener('hashchange', afficher);
+// Sans ça, l'iPhone ne montre pas qu'un bouton est touché.
+document.addEventListener('touchstart', () => {}, { passive: true });
 dessinerLienLangue();
 afficher().then(() => {
   regarderNouveautes();

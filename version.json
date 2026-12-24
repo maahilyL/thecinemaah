@@ -1,5 +1,5 @@
 {
-  "version": "0cad09347cba",
+  "version": "89e5bb179ca0",
   "fichiers": [
     "./",
     "index.html",
@@ -12,6 +12,7 @@
     "js/commun.js",
     "js/donnees.js",
     "js/favoris.js",
+    "js/fenetre.js",
     "js/fiches.js",
     "js/images.js",
     "js/mise-a-jour.js",
@@ -20,6 +21,7 @@
     "js/nouveautes.js",
     "js/profil.js",
     "js/publications.js",
+    "js/publier.js",
     "js/textes.js",
     "js/une.js",
     "js/valider.js",

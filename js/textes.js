@@ -95,6 +95,9 @@ const TEXTES = {
     // publier et commenter
     publier: 'Publier',
     tonTexte: 'Ton texte',
+    post: 'Post',
+    choisirTitre: 'Choisir un titre',
+    fermer: 'Fermer',
     recommander: 'Recommander',
     queRecommander: "Qu'est-ce que tu recommandes ?",
     pourquoi: 'Pourquoi ?',
@@ -321,6 +324,9 @@ const TEXTES = {
     // posts and comments
     publier: 'Post',
     tonTexte: 'Your text',
+    post: 'Post',
+    choisirTitre: 'Choose a title',
+    fermer: 'Close',
     recommander: 'Recommend',
     queRecommander: 'What do you recommend?',
     pourquoi: 'Why?',

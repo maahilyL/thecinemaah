@@ -34,6 +34,10 @@ const TRAITS = {
   profil: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-5 8-5s7 1 8 5"/>',
   loupe: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>',
   cloche: '<path d="M6 17v-6a6 6 0 0112 0v6l1.500 2h-15zM12 3v2M10 21.500h4"/>',
+  crayon: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',
+  etoile: '<path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>',
+  image: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4 4.500 4"/>',
+  bas: '<path d="M7 10l5 5 5-5"/>',
   retour: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
 };
 export const dessin = (nom) => `<svg class="dessin" viewBox="0 0 24 24" aria-hidden="true">${TRAITS[nom]}</svg>`;
