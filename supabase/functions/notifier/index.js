@@ -81,6 +81,7 @@ const TEXTES = {
     recommandation: (nom) => `${nom} recommande`,
     a_valider: (nom) => `${nom} attend ta validation`,
     prive: (nom) => `${nom} t'a écrit en privé`,
+    reponse: (nom) => `${nom} t'a répondu en privé`,
     commentaire_mien: (nom) => `${nom} a commenté ta publication`,
     commentaire: (nom) => `${nom} a commenté une publication`
   },
@@ -94,6 +95,7 @@ const TEXTES = {
     recommandation: (nom) => `${nom} recommends`,
     a_valider: (nom) => `${nom} is waiting for your approval`,
     prive: (nom) => `${nom} wrote to you privately`,
+    reponse: (nom) => `${nom} replied to you privately`,
     commentaire_mien: (nom) => `${nom} commented on your post`,
     commentaire: (nom) => `${nom} commented on a post`
   }
@@ -147,11 +149,26 @@ async function prevenir(moi, quoi, id) {
   const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,`
     + `oeuvres(categorie,titre_fr,titre_en),episodes(saison,numero)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
+  if (p && p.prive && quoi === 'commentaire' && auteur.role === 'administratrice') return prevenirDeLaReponse(auteur, p);
   // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
   if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
   return auteur.role === 'administratrice'
     ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi);
 }
+
+// L'administratrice a répondu à une publication privée : son auteur est toujours prévenu.
+async function prevenirDeLaReponse(auteur, p) {
+  if (!p.auteur) return { envoyees: 0 }; // un ancien membre
+  const abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=eq.${p.auteur}`);
+  return envoyerATous(abonnements, (mots, langue) => ({
+    titre: mots.reponse(auteur.pseudo), texte: ouEstCe(p, mots, langue), adresse: '#/publication/' + p.id
+  }));
+}
+
+// « The Bear · Saison 1, épisode 3 »
+const ouEstCe = (p, mots, langue) =>
+  (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
+    : ['Waatchlist', p.titre]).filter(Boolean).join(' · ');
 
 async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;
@@ -161,7 +178,7 @@ async function prevenirLesMembres(moi, auteur, p, quoi) {
   if (watchlist) {
     abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`);
   } else {
-    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=${p.prive ? 'eq.' + p.auteur : 'neq.' + moi}`);
+    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
     if (!favoris.length) return { envoyees: 0 };
     abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
       + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
@@ -188,8 +205,7 @@ async function prevenirLAdministratrice(auteur, p, quoi) {
     + `&membre=in.(${[...gestes.keys()].join(',')})`);
   return envoyerATous(abonnements, (mots, langue, membre) => ({
     titre: mots[gestes.get(membre)](auteur.pseudo),
-    texte: (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
-      : ['Waatchlist', p.titre]).filter(Boolean).join(' · '),
+    texte: ouEstCe(p, mots, langue),
     adresse: p.en_attente ? '#/a-valider' : '#/publication/' + p.id
   }));
 }
