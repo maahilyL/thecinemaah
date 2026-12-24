@@ -6,12 +6,13 @@ import {
   publicationsDe, publicationsDuFil, unePublication, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
-  prevenir, envoyerMessage,
+  prevenir, envoyerMessage, lireCommentaires, lusPar,
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './donnees.js';
 import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller, dessin } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
+import { champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './une.js';
 import {
@@ -80,9 +81,9 @@ function etiquette(p) {
 }
 
 // « element » : une publication ou un commentaire.
-export function signature(element, date, modifie) {
+export function signature(element, date, modifie, lu) {
   return `<p class="signature"><strong>${nomDe(element.auteur)}</strong>${element.recommandation ? ` ${t('recommande')}` : ''}
-    <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}</span></p>`;
+    <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}${lu ? ` · ${t('lu')}` : ''}</span></p>`;
 }
 
 // Qui peut lire, si ce n'est pas tout le monde.
@@ -250,8 +251,18 @@ export async function ecranPublication(page, id) {
   // ne peut pas se retrouver, plus tard, dans un commentaire pour tout le monde.
   const clePrivee = cleBrouillon + '/prive';
   const choixAudience = !page.admin && !p.prive && !p.en_attente;
+  // Sous une publication privée, l'administratrice voit si ses réponses ont été lues.
+  async function chargerCommentaires() {
+    const [liste, lus] = await Promise.all([commentairesDe(id), page.admin && p.prive && p.auteur ? lusPar(p.auteur) : []]);
+    return liste.map((c) => ({ ...c, lu: lus.some((l) => l.sorte === 'commentaire' && l.id === c.id) }));
+  }
+  // Ce qui est à l'écran est lu.
+  function marquerLus() {
+    if (!p.prive || !commentaires.length || document.hidden) return;
+    lireCommentaires(id, commentaires.at(-1).id).catch((erreur) => console.warn('lus', erreur && erreur.message));
+  }
   let [commentaires, brouillon, brouillonPrive] = await Promise.all([
-    commentairesDe(id), ouvrirBrouillon(cleBrouillon), choixAudience ? ouvrirBrouillon(clePrivee) : ''
+    chargerCommentaires(), ouvrirBrouillon(cleBrouillon), choixAudience ? ouvrirBrouillon(clePrivee) : ''
   ]);
   let enPrive = Boolean(brouillonPrive);
   if (enPrive) brouillon = brouillonPrive;
@@ -295,26 +306,29 @@ export async function ecranPublication(page, id) {
   function dessinerCommentaires() {
     liste.innerHTML = commentaires.length ? commentaires.map((c) => `
       <article class="commentaire" data-bloc>
-        ${signature(c, c.cree_le, c.modifie_le)}
+        ${signature(c, c.cree_le, c.modifie_le, c.lu)}
         <p class="texte">${sur(c.texte)}</p>
         ${actions('commentaire', c)}
       </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`;
   }
   dessinerCommentaires();
+  marquerLus();
 
   async function rechargerCommentaires() {
-    const nouveaux = await commentairesDe(id);
+    const nouveaux = await chargerCommentaires();
     await chargerPseudos(nouveaux.map((c) => c.auteur));
     commentaires = nouveaux;
     dessinerCommentaires();
+    marquerLus();
   }
   surveiller(liste, async () => {
     if (liste.querySelector('form')) return; // un commentaire est en train d'être modifié
-    const nouveaux = await commentairesDe(id);
+    const nouveaux = await chargerCommentaires();
     if (JSON.stringify(nouveaux) === JSON.stringify(commentaires) || liste.querySelector('form')) return;
     await chargerPseudos(nouveaux.map((c) => c.auteur));
     commentaires = nouveaux;
     dessinerCommentaires();
+    marquerLus();
   });
 
   if (page.moi.pseudo) formulaireCommenter();
@@ -338,7 +352,7 @@ export async function ecranPublication(page, id) {
       frappe: (v) => { brouillon = v; noterBrouillon(cle, v); },
       action: async (texte) => {
         if (enPrive) {
-          prevenir('message', await envoyerMessage(page.moi.id, texte, id));
+          prevenir('message', await envoyerMessage(page.moi.id, texte, { publicationId: id }));
           vider();
           zone.querySelector('.message').innerHTML = `${t('messageEnvoye')} <a href="#/messages">${t('voirConversation')}</a>`;
           return;
@@ -426,6 +440,7 @@ export function formulaireTexte(place, options) {
     ${options.avant || ''}
     <label for="${numero}">${options.etiquetteChamp}</label>
     <textarea id="${numero}" rows="${options.lignes}" maxlength="${options.max}"></textarea>
+    ${options.images ? champImages() : ''}
     <button type="submit">${options.bouton}</button>
     ${options.annuler ? `<button type="button" class="lien">${t('annuler')}</button>` : ''}
     <p class="message" role="status"></p>`;
@@ -434,12 +449,15 @@ export function formulaireTexte(place, options) {
   const champ = form.querySelector('textarea');
   const message = form.querySelector('.message');
   champ.value = options.valeur;
+  // « images » : la liste où ranger celles que la personne choisit.
+  const preparation = options.images && brancherImages(form, options.images);
   if (options.frappe) champ.addEventListener('input', () => options.frappe(champ.value));
   form.querySelector('button.lien')?.addEventListener('click', options.annuler);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const texte = champ.value.trim();
-    if (!texte && !options.videPermis) { message.textContent = t('ecrisQuelqueChose'); return; }
+    if (preparation?.enPreparation) return;
+    if (!texte && !options.videPermis && !options.images?.length) { message.textContent = t('ecrisQuelqueChose'); return; }
     const bouton = form.querySelector('button[type=submit]');
     bouton.disabled = true;
     try {

@@ -5,22 +5,18 @@ import {
   uneFiche, unEpisode, lesEpisodes, dernieresFiches, publier, prevenir, creerFicheLibre, proposerFicheLibre
 } from './donnees.js';
 import { t } from './textes.js';
-import { sur, selonLangue, introuvable, dessin } from './commun.js';
-import { reduireImage } from './images.js';
+import { sur, selonLangue, introuvable } from './commun.js';
+import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
 import { ouvrirVolet, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
 
-const IMAGES_MAX = 4;
-
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
-// tant que l'appli reste ouverte.
-const imagesEnCours = new Map();
-
+// tant que l'appli reste ouverte (images.js).
 export function oublierBrouillons() {
-  imagesEnCours.clear();
+  oublierImages();
   oublierCopies();
 }
 
@@ -77,16 +73,12 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
   else formulairePseudo(zone, page, formulairePublier);
 
   function formulairePublier() {
-    if (!imagesEnCours.has(cle)) imagesEnCours.set(cle, []);
-    const images = imagesEnCours.get(cle);
+    const images = imagesEnCours(cle);
     page.montrer(`
       <form class="publier" id="form-publier" novalidate>
         <div class="pilules"></div>
         <textarea id="texte" rows="6" maxlength="5000"></textarea>
-        <div class="apercus" id="apercus"></div>
-        <label class="ajout-image">${dessin('image')}<span>${t('ajouterImages')}</span>
-          <input type="file" id="choix-images" accept="image/*" multiple>
-        </label>
+        ${champImages()}
         <p class="message" role="status"></p>
         <button type="submit" form="form-publier" data-action-fenetre>${t('envoyer')}</button>
       </form>`);
@@ -94,12 +86,10 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     if (!form) return; // déjà partie ailleurs
     const pilules = form.querySelector('.pilules');
     const texte = form.querySelector('textarea');
-    const choix = document.getElementById('choix-images');
-    const apercus = document.getElementById('apercus');
     const message = form.querySelector('.message');
     const envoyer = document.querySelector('[data-action-fenetre]');
-    let reductions = 0;
     let envoiEnCours = false;
+    let preparation = null;
 
     function noter() {
       const vide = !texte.value.trim();
@@ -112,7 +102,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     // Pour recommander, il faut avoir écrit pourquoi. Sans titre choisi, le bouton ouvre le choix du titre.
     function regler() {
       const rien = !texte.value.trim() && (recommande || !images.length);
-      envoyer.disabled = envoiEnCours || reductions > 0 || rien;
+      envoyer.disabled = envoiEnCours || Boolean(preparation?.enPreparation) || rien;
     }
 
     function dessinerChoix() {
@@ -163,44 +153,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
       });
     });
 
-    function dessinerApercus() {
-      apercus.innerHTML = '';
-      images.forEach((image, i) => {
-        const cadre = document.createElement('div');
-        const vue = document.createElement('img');
-        vue.src = URL.createObjectURL(image);
-        vue.alt = '';
-        vue.onload = () => URL.revokeObjectURL(vue.src);
-        const retirer = document.createElement('button');
-        retirer.type = 'button';
-        retirer.textContent = '×';
-        retirer.setAttribute('aria-label', `${t('retirerImage')} ${i + 1}`);
-        retirer.addEventListener('click', () => { images.splice(images.indexOf(image), 1); dessinerApercus(); });
-        cadre.append(vue, retirer);
-        apercus.append(cadre);
-      });
-      regler();
-    }
-    dessinerApercus();
-
-    choix.addEventListener('change', async () => {
-      const fichiers = [...choix.files];
-      choix.value = '';
-      message.textContent = t('preparationImages');
-      reductions += 1;
-      regler();
-      let souci = '';
-      for (const fichier of fichiers) {
-        if (images.length >= IMAGES_MAX) { souci = t('quatreImages'); break; }
-        try { images.push(await reduireImage(fichier)); } catch (erreur) {
-          console.warn('image', erreur && erreur.message);
-          souci = t('imageIllisible');
-        }
-      }
-      reductions -= 1;
-      message.textContent = souci;
-      dessinerApercus();
-    });
+    preparation = brancherImages(form, images, regler);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -215,7 +168,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
           texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive
         });
         finirBrouillon(cle);
-        imagesEnCours.delete(cle);
+        oublierImages(cle);
         prevenir('publication', nouvelle);
         if (form.isConnected) remplacer('#/' + adresseNiveau(oeuvre, episode));
       } catch (erreur) {

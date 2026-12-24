@@ -1250,6 +1250,18 @@ dialog [autofocus] {
   margin: 0;
 }
 
+.bulle-large {
+  width: 85%;
+}
+
+.bulle .formulaire {
+  margin-top: 0.5rem;
+}
+
+.bulle .images {
+  margin-top: 0.5rem;
+}
+
 .bulle-bas {
   position: relative;
   display: flex;

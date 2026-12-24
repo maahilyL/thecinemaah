@@ -298,8 +298,12 @@ export async function corrigerPseudo(id, pseudo) {
 
 // Enlève l'adresse de la liste et supprime le compte. Ce que la personne a écrit reste.
 export async function retirerMembre(id) {
+  // Sa conversation est effacée avec lui : ses images aussi.
+  const messages = await supabase.from('messages').select('images').eq('membre', id);
+  if (messages.error) throw messages.error;
   const { error } = await supabase.rpc('retirer_membre', { qui: id });
   if (error) throw error;
+  await effacerImages(messages.data.flatMap((x) => x.images));
 }
 
 // --- Les publications ---
@@ -696,21 +700,47 @@ export async function messagesNonLus() {
   return data;
 }
 
-export async function lireMessages(avec, jusqua) {
-  const { error } = await supabase.rpc('lire_messages', { avec, jusqua });
+// Tout ce qui est à l'écran : jusqu'à ce message, et jusqu'à ce commentaire d'une publication privée.
+export async function lireMessages(avec, jusqua, commentaire) {
+  const { error } = await supabase.rpc('lire_messages', { avec, jusqua, commentaire });
   if (error) throw error;
+}
+
+export async function lireCommentaires(publication, jusqua) {
+  const { error } = await supabase.rpc('lire_commentaires', { publication, jusqua });
+  if (error) throw error;
+}
+
+// Pour l'administratrice : ce que ce membre a lu d'elle, [{ sorte, id }].
+export async function lusPar(avec) {
+  const { data, error } = await supabase.rpc('lus_par', { avec });
+  if (error) throw error;
+  return data;
 }
 
 // « membre » : la conversation. « publicationId » : la publication à laquelle on répond en privé.
-// Donne le numéro du nouveau message.
-export async function envoyerMessage(membre, texte, publicationId = null) {
-  const { data, error } = await supabase.from('messages')
-    .insert({ membre, texte, publication_id: publicationId }).select('id').single();
-  if (error) throw error;
-  return data.id;
+// Envoie d'abord les images, dans le rangement privé. Donne le numéro du nouveau message.
+export async function envoyerMessage(membre, texte, { publicationId = null, images = [] } = {}) {
+  const chemins = [];
+  try {
+    for (const image of images) chemins.push(await envoyerImage(image, monId + '/prive'));
+    const { data, error } = await supabase.from('messages')
+      .insert({ membre, texte, publication_id: publicationId, images: chemins }).select('id').single();
+    if (error) throw error;
+    return data.id;
+  } catch (erreur) {
+    await effacerImages(chemins);
+    throw erreur;
+  }
 }
 
-export async function supprimerMessage(id) {
+export async function modifierMessage(id, texte) {
+  const { error } = await supabase.from('messages').update({ texte }).eq('id', id);
+  if (error) throw error;
+}
+
+export async function supprimerMessage(id, images) {
   const { error } = await supabase.from('messages').delete().eq('id', id);
   if (error) throw error;
+  await effacerImages(images);
 }

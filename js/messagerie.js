@@ -5,13 +5,15 @@
 // publications « Seulement Maah » avec leurs commentaires.
 
 import {
-  conversation, mesConversations, messagesNonLus, lireMessages, envoyerMessage, supprimerMessage,
+  conversation, mesConversations, messagesNonLus, lireMessages, envoyerMessage,
+  modifierMessage, supprimerMessage,
   adressesImages, prevenir
 } from './donnees.js';
 import { t, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller } from './commun.js';
 import { compter } from './compteur.js';
 import { lesImages } from './blocs.js';
+import { imagesEnCours, oublierImages } from './images.js';
 import { choisirDans } from './fenetre.js';
 import { chargerPseudos, nomDe, connu, formulairePseudo, formulaireTexte } from './publications.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
@@ -55,15 +57,17 @@ async function ecranConversation(page, avec) {
   const cleBrouillon = 'messages/' + avec;
   let nombre = LOT;
   let adresses = new Map();
-  const charger = async () => {
-    const liste = await conversation(avec, nombre);
+  // Les adresses des images et les pseudos, seulement quand il y a du nouveau.
+  const preparer = async (liste) => {
     [adresses] = await Promise.all([
       adressesImages(liste.flatMap((m) => m.images)),
       chargerPseudos([avec, ...liste.flatMap((m) => [m.auteur, m.publication_auteur])])
     ]);
     return liste;
   };
-  let [messages, brouillon] = await Promise.all([charger(), ouvrirBrouillon(cleBrouillon)]);
+  let [messages, brouillon] = await Promise.all([
+    conversation(avec, nombre).then(preparer), ouvrirBrouillon(cleBrouillon)
+  ]);
   if (page.admin && !connu(avec)) return introuvable(page);
   if (!page.montrer(`
     <h1 class="titre-page">${page.admin ? nomDe(avec) : 'Maah'}</h1>
@@ -92,8 +96,8 @@ async function ecranConversation(page, avec) {
       ${m.texte ? `<p class="texte">${sur(m.texte)}</p>` : ''}
       ${lesImages(m.images, adresses)}
       <p class="bulle-bas"><span class="invisible">${mien ? t('toi') : nomDe(m.auteur)}</span>
-        <span class="discret">${momentLisible(m.quand)}</span>
-        ${mien && m.sorte === 'message' ? `<button type="button" class="bulle-plus" data-message="${m.id}" aria-label="${t('supprimer')}">⋯</button>` : ''}</p>
+        <span class="discret">${momentLisible(m.quand)}${m.modifie ? ` (${t('modifie')})` : ''}${m.lu ? ` · ${t('lu')}` : ''}</span>
+        ${mien && m.sorte === 'message' ? `<button type="button" class="bulle-plus" data-message="${m.id}" aria-label="${t('modifierOuSupprimer')}">⋯</button>` : ''}</p>
     </article>`;
   };
 
@@ -104,17 +108,22 @@ async function ecranConversation(page, avec) {
 
   // Ce qui est à l'écran est lu.
   async function marquerLus() {
-    const recus = messages.filter((m) => m.sorte === 'message' && m.auteur !== page.moi.id);
-    if (!recus.length || document.hidden) return;
-    try { await lireMessages(avec, Math.max(...recus.map((m) => m.id))); } catch (erreur) {
+    const dernier = (sorte) => Math.max(0, ...messages
+      .filter((m) => m.sorte === sorte && m.auteur !== page.moi.id).map((m) => m.id));
+    const [message, commentaire] = [dernier('message'), dernier('commentaire')];
+    if (!(message || commentaire) || document.hidden) return;
+    try { await lireMessages(avec, message, commentaire); } catch (erreur) {
       console.warn('lus', erreur && erreur.message); // on réessaiera à la prochaine ouverture
     }
     chargerMessages();
   }
 
   async function recharger(descendre) {
-    const nouveaux = await charger();
-    if (!liste.isConnected || JSON.stringify(nouveaux) === JSON.stringify(messages)) return;
+    if (liste.querySelector('form')) return; // un message est en train d'être modifié
+    const nouveaux = await conversation(avec, nombre);
+    if (JSON.stringify(nouveaux) === JSON.stringify(messages)) return;
+    await preparer(nouveaux);
+    if (!liste.isConnected || liste.querySelector('form')) return;
     // Ne pas faire bouger la page de quelqu'un qui relit plus haut.
     const suivait = window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 150;
     messages = nouveaux;
@@ -136,14 +145,38 @@ async function ecranConversation(page, avec) {
   function formulaire() {
     formulaireTexte(zone, {
       etiquetteChamp: t('tonMessage'), bouton: t('envoyer'), max: 5000, lignes: 2, valeur: brouillon,
+      images: imagesEnCours(cleBrouillon),
       frappe: (v) => noterBrouillon(cleBrouillon, v),
       action: async (texte) => {
-        prevenir('message', await envoyerMessage(avec, texte));
+        prevenir('message', await envoyerMessage(avec, texte, { images: imagesEnCours(cleBrouillon) }));
         finirBrouillon(cleBrouillon);
+        oublierImages(cleBrouillon);
         brouillon = '';
         formulaire();
         // Le message est parti : si la liste ne se recharge pas, elle le fera au tour suivant.
         try { await recharger(true); } catch (erreur) { console.warn('conversation', erreur && erreur.message); }
+      }
+    });
+  }
+
+  // Le champ prend la place du texte dans la bulle. Pendant ce temps, on n'écrit pas ailleurs.
+  function modifier(bulleTouchee, m) {
+    if (!bulleTouchee.isConnected || liste.querySelector('form')) return;
+    const texte = bulleTouchee.querySelector('.texte') || bulleTouchee.insertBefore(document.createElement('p'), bulleTouchee.firstChild);
+    bulleTouchee.classList.add('bulle-large');
+    bulleTouchee.querySelector('.bulle-bas').remove();
+    zone.hidden = true;
+    const finir = () => { zone.hidden = false; dessiner(); };
+    formulaireTexte(texte, {
+      etiquetteChamp: t('tonMessage'), bouton: t('enregistrer'), max: 5000, lignes: 3, valeur: m.texte,
+      videPermis: m.images.length > 0,
+      annuler: finir,
+      action: async (nouveau) => {
+        if (nouveau !== m.texte) {
+          await modifierMessage(m.id, nouveau);
+          Object.assign(m, { texte: nouveau, modifie: true });
+        }
+        finir();
       }
     });
   }
@@ -155,7 +188,7 @@ async function ecranConversation(page, avec) {
       const avant = document.documentElement.scrollHeight - window.scrollY;
       nombre += LOT;
       try {
-        messages = await charger();
+        messages = await preparer(await conversation(avec, nombre));
         dessiner();
         window.scrollTo(0, document.documentElement.scrollHeight - avant); // on reste au même message
       } catch (erreur) {
@@ -167,9 +200,14 @@ async function ecranConversation(page, avec) {
     }
     const bouton = e.target.closest('[data-message]');
     if (!bouton) return;
-    choisirDans(t('supprimer'), [{ cle: 'supprimer', nom: t('supprimer'), icone: 'corbeille' }], '', async () => {
+    const m = messages.find((x) => x.sorte === 'message' && x.id === Number(bouton.dataset.message));
+    choisirDans(t('modifierOuSupprimer'), [
+      { cle: 'modifier', nom: t('modifier'), icone: 'crayon' },
+      { cle: 'supprimer', nom: t('supprimer'), icone: 'corbeille' }
+    ], '', async (choix) => {
+      if (choix === 'modifier') { modifier(bouton.closest('.bulle'), m); return; }
       try {
-        await supprimerMessage(Number(bouton.dataset.message));
+        await supprimerMessage(m.id, m.images);
         await recharger(false);
       } catch (erreur) {
         console.warn('supprimer', erreur && erreur.message);
