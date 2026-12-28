@@ -149,6 +149,8 @@ export const estFavori = retenir('estFavori');
 export const lesquellesFavorites = retenir('lesquellesFavorites');
 export const lesquellesEnregistrees = retenir('lesquellesEnregistrees');
 export const favorisDe = retenir('favorisDe');
+export const mesRangements = retenir('mesRangements');
+export const mesVus = retenir('mesVus');
 export const membresAvecFavoris = retenir('membresAvecFavoris');
 export const membresAvecEnregistrements = retenir('membresAvecEnregistrements');
 export const mesNouveautes = retenir('mesNouveautes');
@@ -164,8 +166,30 @@ export const chercherSurTmdb = retenir('chercherSurTmdb');
 
 // --- Les actions qui changent ce qu'on sait déjà ---
 
+// L'ancien rangement des favoris est faux : le nouveau est demandé tout de suite, pour le profil.
+const ranger = () => { oublier('mesRangements'); preparer(mesRangements); };
+
+async function marquer(nom, quoi, ids, vu, ...args) {
+  await donnees[nom](...args);
+  retoucher('mesVus', (miens) => {
+    const garde = miens[quoi].filter((id) => !ids.includes(id));
+    return { ...miens, [quoi]: (vu ? [...garde, ...ids] : garde).sort((a, b) => a - b) };
+  });
+  ranger();
+}
+export const marquerEpisodes = (ids, vu) => marquer('marquerEpisodes', 'episodes', ids, vu, ids, vu);
+export const marquerOeuvre = (id, vu) => marquer('marquerOeuvre', 'oeuvres', [id], vu, id, vu);
+
+export async function publier(contenu) {
+  const nouvelle = await donnees.publier(contenu);
+  // Écrire sur un épisode le marque comme vu : la base s'en charge.
+  if (contenu.episodeId) { oublier('mesVus'); ranger(); }
+  return nouvelle;
+}
+
 export async function ajouterFavori(id) {
   await donnees.ajouterFavori(id);
+  ranger();
   retoucher('estFavori', (oui, fiche) => (fiche === id ? true : oui));
   retoucher('lesquellesFavorites', (miennes, ids) => (ids.includes(id) ? miennes.add(id) : miennes));
 }
@@ -269,7 +293,7 @@ export async function retirerMembre(id) {
 
 export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
-  compterPublications, rafraichirFiche, inviter, envoyerImage, publier, publierBlocs, modifierBlocs, retrouverLien,
+  compterPublications, rafraichirFiche, inviter, envoyerImage, publierBlocs, modifierBlocs, retrouverLien,
   adressesImages, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
   reglerFavorisVisibles, reglerNotifications, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage

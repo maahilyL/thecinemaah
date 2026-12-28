@@ -170,7 +170,7 @@ export function ouvrirPres(bouton, titre, contenu) {
 // Une liste de choix : [{ cle, nom, icone }].
 const listeChoix = (choix, actuel) => `<ul class="volet-choix">${choix.map((c) => `
     <li><button type="button" data-cle="${sur(c.cle)}" ${c.cle === actuel ? 'aria-current="true"' : ''}>
-      ${dessin(c.icone)}<span>${sur(c.nom)}</span></button></li>`).join('')}</ul>`;
+      ${c.icone ? dessin(c.icone) : ''}<span>${sur(c.nom)}</span></button></li>`).join('')}</ul>`;
 
 function auChoix(volet, choisi) {
   volet.zone.addEventListener('click', (e) => {
@@ -187,9 +187,10 @@ export function choisirDans(bouton, titre, choix, actuel, choisi) {
   auChoix(ouvrirPres(bouton, titre, listeChoix(choix, actuel)), choisi);
 }
 
-// En grand, en bas de l'écran, avec de l'espace de chaque côté.
-export function choisirEnBas(titre, choix, choisi) {
+// En grand, en bas de l'écran, avec de l'espace de chaque côté. « question » : le titre se voit.
+export function choisirEnBas(titre, choix, choisi, question = false) {
   const dialogue = petitVolet('volet-bas', titre, listeChoix(choix, ''));
+  if (question) dialogue.querySelector('h2').className = 'volet-question';
   const volet = ajouterVolet(dialogue);
   fermerACote(dialogue, volet);
   auChoix(volet, choisi);

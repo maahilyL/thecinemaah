@@ -315,7 +315,7 @@ export async function retirerMembre(id) {
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
 const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive,
-  oeuvres(adresse, titre_fr, titre_en), episodes(saison, numero, titre_fr, titre_en), commentaires(count)`;
+  oeuvres(adresse, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
 async function lirePublications(requete, combien, avant) {
@@ -592,6 +592,41 @@ export const membresAvecEnregistrements = () => autresMembresDans('enregistremen
 
 export async function reglerFavorisVisibles(visibles) {
   const { error } = await supabase.rpc('regler_favoris_visibles', { visibles });
+  if (error) throw error;
+}
+
+// Où ranger chacun de mes favoris : Map(numéro de la fiche → 'a_voir', 'en_cours' ou 'vu').
+export async function mesRangements() {
+  const { data, error } = await supabase.rpc('mes_rangements');
+  if (error) throw error;
+  return new Map(data.map((l) => [l.oeuvre_id, l.rangement]));
+}
+
+// --- Ce que j'ai vu ---
+
+// { episodes: [numéros], oeuvres: [numéros] }
+export async function mesVus() {
+  const { data, error } = await supabase.rpc('mes_vus');
+  if (error) throw error;
+  return data;
+}
+
+export async function marquerEpisodes(ids, vu) {
+  // Par paquets : une très longue série donnerait une adresse trop longue à la base.
+  for (let i = 0; i < ids.length; i += 200) {
+    const lot = ids.slice(i, i + 200);
+    const { error } = await (vu
+      ? supabase.from('episodes_vus').upsert(lot.map((id) => ({ episode_id: id })), { onConflict: 'membre,episode_id', ignoreDuplicates: true })
+      : supabase.from('episodes_vus').delete().eq('membre', monId).in('episode_id', lot));
+    if (error) throw error;
+  }
+}
+
+// Un film ou une entrée libre.
+export async function marquerOeuvre(id, vu) {
+  const { error } = await (vu
+    ? supabase.from('oeuvres_vues').upsert({ oeuvre_id: id }, { onConflict: 'membre,oeuvre_id', ignoreDuplicates: true })
+    : supabase.from('oeuvres_vues').delete().eq('membre', monId).eq('oeuvre_id', id));
   if (error) throw error;
 }
 

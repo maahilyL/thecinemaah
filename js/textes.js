@@ -92,6 +92,25 @@ const TEXTES = {
     confirmerRetrait: 'Retirer cette fiche de The Cinemaah ?',
     confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
 
+    // ce qu'on a vu
+    asTuVu: 'Tu as vu cet épisode ?',
+    oui: 'Oui',
+    pasEncore: 'Pas encore',
+    jeLaiVu: "Je l'ai vu",
+    dejaVu: '✓ Vu',
+    validerPrecedents: 'Valider aussi les épisodes précédents ?',
+    ouiEpisode: "Oui, l'épisode {a}",
+    ouiEpisodes: 'Oui, les épisodes {a} à {b}',
+    ouiToutAvant: 'Oui, tout depuis le début',
+    nonSeulement: 'Non, seulement celui-ci',
+    photosEtDiscussions: 'Photos, titres et discussions',
+    aEcritSur: '{nom} a écrit sur {ou}',
+    aVoir: 'À voir',
+    enCours: 'En cours',
+    vu: 'Vu',
+    rienIci: "Rien ici pour l'instant.",
+    etatDesFavoris: 'À voir, en cours ou vu',
+
     // publier et commenter
     publier: 'Publier',
     tonTexte: 'Ton texte',
@@ -339,6 +358,25 @@ const TEXTES = {
     retirerFiche: 'Remove this title',
     confirmerRetrait: 'Remove this title from The Cinemaah?',
     confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
+
+    // what you have seen
+    asTuVu: 'Have you seen this episode?',
+    oui: 'Yes',
+    pasEncore: 'Not yet',
+    jeLaiVu: "I've seen it",
+    dejaVu: '✓ Seen',
+    validerPrecedents: 'Mark the previous episodes too?',
+    ouiEpisode: 'Yes, episode {a}',
+    ouiEpisodes: 'Yes, episodes {a} to {b}',
+    ouiToutAvant: 'Yes, everything from the start',
+    nonSeulement: 'No, just this one',
+    photosEtDiscussions: 'Photos, titles and discussions',
+    aEcritSur: '{nom} wrote about {ou}',
+    aVoir: 'To watch',
+    enCours: 'Watching',
+    vu: 'Seen',
+    rienIci: 'Nothing here yet.',
+    etatDesFavoris: 'To watch, watching or seen',
 
     // posts and comments
     publier: 'Post',

@@ -34,7 +34,7 @@
 import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
   enregistrerLangue, lesCategories, laUne, publicationsDuFil, supposerRole,
-  fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, lireBrouillon, dernieresFiches,
+  fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, mesVus, mesRangements, lireBrouillon, dernieresFiches,
   ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout
 } from './memoire.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
@@ -56,6 +56,7 @@ import { changerEcran, poser, apparaitre, adoucirImages } from './passage.js';
 import { squelette, retenirApercu } from './squelette.js';
 import { noterPassage, revenir, parentDe, dansLaFenetre, gesteNatif } from './navigation.js';
 import { reglerUne } from './une.js';
+import { reglerVus, oublierVus } from './vus.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
 import { compter, dessinerCompteur } from './compteur.js';
@@ -303,6 +304,7 @@ async function deconnecter() {
   oublierBrouillons();
   oublierPseudos();
   oublierNouveautes();
+  oublierVus();
   compter('aValider', 0);
   compter('messages', 0);
   oublierRecherches();
@@ -388,7 +390,7 @@ async function commencer(ecran) {
   supposerRole(role);
   // Tout part en même temps, au lieu de se suivre.
   preparer(lesCategories);
-  if (role && ecran === 'fil') preparer(laUne, () => publicationsDuFil(20));
+  if (role && ecran === 'fil') preparer(laUne, () => publicationsDuFil(20), mesVus);
   const fiche = await maFiche();
   if (!fiche) return false;
   if (fiche.role !== role) {
@@ -397,6 +399,7 @@ async function commencer(ecran) {
   }
   moi = fiche;
   reglerUne(moi.role === 'administratrice');
+  reglerVus(moi.id);
   await accorderLangue();
   if (!categories.length) {
     ouvrirCarnet(); // pour attendre la question déjà partie
@@ -442,7 +445,7 @@ function preparerOnglets() {
       const adresse = afficheAdresse(f);
       if (adresse) new Image().src = adresse;
     }))),
-    () => publicationsWatchlist(20), () => favorisDe(moi.id), membresAvecFavoris,
+    () => publicationsWatchlist(20), () => favorisDe(moi.id), membresAvecFavoris, mesRangements,
     () => lireBrouillon('publier'), () => lireBrouillon('recommander'), () => dernieresFiches(30)
   );
 }

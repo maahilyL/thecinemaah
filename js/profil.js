@@ -2,7 +2,7 @@
 // L'administratrice y trouve en plus ses invités.
 
 import {
-  favorisDe, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification, reglerNotifications,
+  favorisDe, mesRangements, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification, reglerNotifications,
   lesMembres, inviter, corrigerPseudo, retirerMembre
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
@@ -13,6 +13,7 @@ import { combienDe } from './compteur.js';
 import { grille, nomCategorie } from './fiches.js';
 import { oublierPseudos } from './publications.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
+import { vusEnregistres } from './vus.js';
 import { etatNotifications, activerNotifications, desactiverNotifications } from './notifications.js';
 
 const ligne = (ecran, texte) => `<li><a class="ligne-lien" href="#/${ecran}">${sur(texte)}</a></li>`;
@@ -23,10 +24,13 @@ const avecNombre = (nom, quoi = nom) => t(nom) + (combienDe(quoi) ? ` (${combien
 // --- La page du profil ---
 
 let categorieChoisie = 'series';
+// À voir, en cours, vu : la base range chaque favori (voir mes_rangements).
+const ETATS = [['a_voir', 'aVoir'], ['en_cours', 'enCours'], ['vu', 'vu']];
+let etatChoisi = null; // tant que la personne n'a rien touché, on montre ce qui est en cours, sinon à voir
 
 export async function ecranProfil(page) {
-  const [fiches, autres] = await Promise.all([
-    favorisDe(page.moi.id), membresAvecFavoris(), chargerNouveautes(), chargerMessages(),
+  const [fiches, rangements, autres] = await Promise.all([
+    favorisDe(page.moi.id), vusEnregistres().then(() => mesRangements()), membresAvecFavoris(), chargerNouveautes(), chargerMessages(),
     page.admin ? chargerAValider() : null
   ]);
   if (!page.montrer(`
@@ -43,23 +47,41 @@ export async function ecranProfil(page) {
       ${ligne('reglages', t('reglages'))}
     </ul>
     <h2 class="sous-titre">${t('mesFavoris')}</h2>
-    <div class="filtre" role="group" aria-label="${t('rubriques')}">${page.categories.map((c) =>
+    <div class="filtre" id="filtre-rubrique" role="group" aria-label="${t('rubriques')}">${page.categories.map((c) =>
       `<button type="button" data-categorie="${sur(c.cle)}">${sur(nomCategorie(c))}</button>`).join('')}</div>
+    <div class="filtre filtre-etat" id="filtre-etat" role="group" aria-label="${t('etatDesFavoris')}">${ETATS.map(([cle, nom]) =>
+      `<button type="button" data-etat="${cle}">${t(nom)}</button>`).join('')}</div>
     <div id="suivis"></div>`)) return;
 
-  const filtre = document.querySelector('.filtre');
+  const rubriques = document.getElementById('filtre-rubrique');
+  const etats = document.getElementById('filtre-etat');
   const suivis = document.getElementById('suivis');
+  const allumer = (filtre, nom, choisi) => filtre.querySelectorAll('button').forEach((b) =>
+    b.setAttribute('aria-pressed', b.dataset[nom] === choisi));
   function dessiner() {
-    filtre.querySelectorAll('button').forEach((b) =>
-      b.setAttribute('aria-pressed', b.dataset.categorie === categorieChoisie));
-    const choisies = fiches.filter((f) => f.categorie === categorieChoisie);
+    const deLaRubrique = fiches.filter((f) => f.categorie === categorieChoisie);
+    const parEtat = (etat) => deLaRubrique.filter((f) => (rangements.get(f.id) || 'a_voir') === etat);
+    // Un film n'est jamais « en cours ».
+    const enSerie = categorieChoisie === 'series';
+    etats.querySelector('[data-etat=en_cours]').hidden = !enSerie;
+    const etat = etatChoisi && (enSerie || etatChoisi !== 'en_cours') ? etatChoisi
+      : ['en_cours', 'a_voir', 'vu'].find((e) => parEtat(e).length) || 'a_voir';
+    allumer(rubriques, 'categorie', categorieChoisie);
+    allumer(etats, 'etat', etat);
+    const choisies = parEtat(etat);
     suivis.innerHTML = choisies.length ? grille(choisies, seriesAvecNouveau())
-      : `<p class="explication">${t('aucunFavori')}</p>`;
+      : `<p class="explication">${t(deLaRubrique.length ? 'rienIci' : 'aucunFavori')}</p>`;
   }
-  filtre.addEventListener('click', (e) => {
+  rubriques.addEventListener('click', (e) => {
     const bouton = e.target.closest('button');
     if (!bouton) return;
     categorieChoisie = bouton.dataset.categorie;
+    dessiner();
+  });
+  etats.addEventListener('click', (e) => {
+    const bouton = e.target.closest('button');
+    if (!bouton) return;
+    etatChoisi = bouton.dataset.etat;
     dessiner();
   });
   dessiner();

@@ -569,6 +569,10 @@ a.bouton {
 }
 
 /* publier d'abord, puis les autres boutons, l'un sous l'autre */
+.fiche-haut .bouton-favori {
+  display: block;
+}
+
 .fiche-haut a.bouton {
   display: table;
   margin-top: 0.75rem;
@@ -597,6 +601,88 @@ a.bouton {
   padding: 0.6rem 0;
   color: inherit;
   text-decoration: none;
+}
+
+/* une case par épisode, qui passent à la ligne ; allumée quand il est vu */
+.saison > summary .discret {
+  float: right;
+  font-weight: 400;
+}
+
+.cases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr));
+  gap: 0.5rem;
+  padding: 1rem 0 0.5rem;
+}
+
+.case {
+  height: 3.2rem;
+  padding: 0;
+  background: var(--couleur-champ);
+  color: var(--couleur-discrete);
+  font-size: 1.05rem;
+  font-weight: 400;
+  transition: transform 0.18s var(--souple), background-color 0.2s, color 0.2s;
+}
+
+.case[aria-pressed="true"] {
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+  font-weight: 600;
+}
+
+/* pas encore diffusé */
+.case:disabled {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--couleur-bord);
+}
+
+.saison .photos summary {
+  border-bottom: none;
+  color: var(--couleur-discrete);
+  font-weight: 400;
+}
+
+/* « Tu as vu cet épisode ? » */
+.question {
+  margin-top: 1.5rem;
+}
+
+.question p {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.reponses,
+.actions-episode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reponses {
+  margin-top: 1rem;
+}
+
+.reponses button {
+  flex: 1;
+}
+
+.actions-episode .bouton,
+.actions-episode .bouton-favori {
+  margin-top: 0;
+  padding: 0.7rem 1rem;
+  font-size: 1rem;
+}
+
+/* « Marc a écrit sur The Bear… », la date dessous */
+.a-decouvrir {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.5;
 }
 
 .logo-tmdb {
@@ -1480,6 +1566,19 @@ dialog [autofocus] {
 .volet-bas .volet-choix button {
   padding: 1.1rem 0;
   font-size: 1.2rem;
+}
+
+/* une question en haut du menu */
+.volet-question {
+  padding: 0.6rem 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+}
+
+.volet-question + .volet-zone button {
+  font-size: 1.05rem;
 }
 
 /* une liste qui se déroule sous le bouton touché */
