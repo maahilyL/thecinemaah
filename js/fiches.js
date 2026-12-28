@@ -621,13 +621,13 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     else marquerEtDemander(episodes.filter(diffuse), [episode], 'nonSeulement');
   });
 
-  // Le doigt vers la droite : l'épisode suivant. Vers la gauche : celui d'avant.
+  // Le doigt vers la gauche : l'épisode suivant. Vers la droite : celui d'avant.
   autour = {
     voisine(sens) {
-      const e = episodes[rang + sens];
+      const e = episodes[rang - sens];
       return e ? poserVoisine(pageEpisode(fiche, connus.get(e.id) || e, nombres.get(e.id) || 0)) : null;
     },
-    aller: (sens) => changerSurPlace(niveau(episodes[rang + sens]))
+    aller: (sens) => changerSurPlace(niveau(episodes[rang - sens]))
   };
   if (!feuille.dataset.feuillete) {
     feuille.dataset.feuillete = 'oui';
