@@ -41,7 +41,7 @@ import {
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
   ecranCategorie, ecranEntreeLibre,
-  ecranFiche, ecranEpisode, ecranDiscussion, ecranAPropos, ecranRecherche, oublierRecherches
+  ecranFiche, ecranEpisode, oublierAuteurs, ecranDiscussion, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
 import { ecranFil, ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
@@ -306,6 +306,7 @@ async function deconnecter() {
   oublierPseudos();
   oublierNouveautes();
   oublierVus();
+  oublierAuteurs();
   compter('aValider', 0);
   compter('messages', 0);
   oublierRecherches();

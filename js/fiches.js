@@ -18,8 +18,9 @@ import { reduireImage } from './images.js';
 import { poser } from './passage.js';
 import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
-import { choisirEnBas } from './fenetre.js';
-import { glisser } from './glisser.js';
+import { choisirEnBas, poserVoisine } from './fenetre.js';
+import { glisser, feuilleter } from './glisser.js';
+import { siConnu } from './memoire.js';
 import {
   chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, avertirSpoiler, poserQuestion, peutLire, diffuse, aujourdhui
 } from './vus.js';
@@ -569,6 +570,24 @@ function brancherVu(fiche) {
   });
 }
 
+let autour = null; // les épisodes d'à côté de celui qu'on regarde
+const motVu = (episode) => t(episodeVu(episode.id) ? 'vu' : 'jeLaiVu');
+
+// Ce que montre la page d'un épisode.
+function pageEpisode(fiche, episode, nombre) {
+  const apercu = episode.photo ? `style="background-image: url(https://image.tmdb.org/t/p/w300${sur(episode.photo)})"` : '';
+  return `
+    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}">${sur(selonLangue(fiche, 'titre'))}</a></p>
+    <h2 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h2>
+    <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
+    ${episode.photo ? `<div class="photo" ${apercu}>${photo(episode.photo, 'w780')}</div>` : ''}
+    ${diffuse(episode) ? `<button type="button" class="marquer" aria-pressed="${episodeVu(episode.id)}">${ROND}<span class="marquer-mot">${motVu(episode)}</span></button>` : ''}
+    <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
+    <button type="button" class="vers-discussion">${nombre ? `<span class="initiales">${quiAEcrit(episode).initiales}</span>` : ''}
+      <span class="ligne-texte"><strong>${nombre ? quiAEcrit(episode).noms : t('publications')}</strong>
+        ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}</button>`;
+}
+
 // Un épisode : la feuille qui monte du bas (voir navigation.js). On le marque comme vu, puis on
 // ouvre ses publications, après la question si on ne l'a pas vu.
 export async function ecranEpisode(page, adresse, saison, numero) {
@@ -582,26 +601,17 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   const niveau = (e) => `#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}`;
   const voisin = (e, classe, nom) => `<button type="button" class="voisin ${classe}" aria-label="${t(nom)}"
     ${e ? `data-voisin="${niveau(e)}"` : 'disabled'}>${dessin('bas')}</button>`;
-  const apercu = episode.photo ? `style="background-image: url(https://image.tmdb.org/t/p/w300${sur(episode.photo)})"` : '';
   const nombre = nombres.get(episode.id) || 0;
   if (!page.montrer(`
     <span class="voisins" data-action-fenetre>${voisin(episodes[rang - 1], 'voisin-avant', 'episodePrecedent')}${
       voisin(episodes[rang + 1], 'voisin-apres', 'episodeSuivant')}</span>
-    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}">${sur(selonLangue(fiche, 'titre'))}</a></p>
-    <h2 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h2>
-    <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
-    ${episode.photo ? `<div class="photo" ${apercu}>${photo(episode.photo, 'w780')}</div>` : ''}
-    ${diffuse(episode) ? `<button type="button" class="marquer">${ROND}<span class="marquer-mot"></span></button>` : ''}
-    <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
-    <button type="button" class="vers-discussion">${nombre ? '<span class="initiales"><span></span></span>' : ''}
-      <span class="ligne-texte"><strong>${t('publications')}</strong>
-        ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}</button>`)) return;
+    ${pageEpisode(fiche, episode, nombre)}`)) return;
 
   const feuille = document.querySelector('.feuille:not(.part)');
   const bouton = feuille.querySelector('.marquer');
   const dessiner = () => {
     if (!bouton) return;
-    bouton.querySelector('.marquer-mot').textContent = t(episodeVu(episode.id) ? 'vu' : 'jeLaiVu');
+    bouton.querySelector('.marquer-mot').textContent = motVu(episode);
     bouton.setAttribute('aria-pressed', episodeVu(episode.id));
   };
   dessiner();
@@ -610,19 +620,58 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     if (episodeVu(episode.id)) changerEpisodes([episode.id], false);
     else marquerEtDemander(episodes.filter(diffuse), [episode], 'nonSeulement');
   });
+
+  // Le doigt vers la droite : l'épisode suivant. Vers la gauche : celui d'avant.
+  autour = {
+    voisine(sens) {
+      const e = episodes[rang + sens];
+      return e ? poserVoisine(pageEpisode(fiche, connus.get(e.id) || e, nombres.get(e.id) || 0)) : null;
+    },
+    aller: (sens) => changerSurPlace(niveau(episodes[rang + sens]))
+  };
+  if (!feuille.dataset.feuillete) {
+    feuille.dataset.feuillete = 'oui';
+    feuilleter(feuille, {
+      page: () => feuille.querySelector('.fenetre-corps:not(.voisine)'),
+      voisine: (sens) => autour.voisine(sens),
+      aller: (sens) => autour.aller(sens)
+    });
+  }
+  // Ses voisins sont demandés à l'avance, pour qu'ils arrivent complets.
+  const connus = new Map();
+  for (const e of [episodes[rang - 1], episodes[rang + 1]].filter(Boolean)) {
+    Promise.all([
+      siConnu(() => unEpisode(fiche.id, e.saison, e.numero)).then((entier) => { if (entier) connus.set(e.id, entier); }),
+      nombres.get(e.id) && siConnu(() => trouverAuteurs(fiche, e))
+    ]).catch((erreur) => console.warn('voisin', erreur && erreur.message));
+  }
+
   feuille.querySelectorAll('[data-voisin]').forEach((b) => b.addEventListener('click', () => changerSurPlace(b.dataset.voisin)));
   feuille.querySelector('.vers-discussion').addEventListener('click', () =>
     avertirSpoiler(episode, () => { location.hash = niveau(episode) + '/discussion'; }));
 
   // Qui a écrit : leurs noms seulement, jamais leurs mots.
   if (!nombre) return;
+  await trouverAuteurs(fiche, episode);
+  const vers = feuille.querySelector('.fenetre-corps:not(.voisine) .vers-discussion');
+  if (!vers || !location.hash.endsWith(niveau(episode))) return;
+  vers.querySelector('strong').innerHTML = quiAEcrit(episode).noms;
+  vers.querySelector('.initiales').innerHTML = quiAEcrit(episode).initiales;
+}
+
+const auteursDe = new Map(); // ceux qui ont écrit sur chaque épisode regardé, ou juste à côté
+export const oublierAuteurs = () => auteursDe.clear();
+async function trouverAuteurs(fiche, episode) {
   const auteurs = [...new Set((await publicationsDe(fiche.id, episode.id, 20)).map((p) => p.auteur))];
   await chargerPseudos(auteurs);
-  const vers = feuille.querySelector('.vers-discussion');
-  if (!vers || !auteurs.length || !location.hash.endsWith(niveau(episode))) return;
-  vers.querySelector('strong').innerHTML = auteurs.map(nomDe).join(', ');
-  vers.querySelector('.initiales').innerHTML = auteurs.slice(0, 3)
-    .map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('');
+  auteursDe.set(episode.id, auteurs);
+}
+function quiAEcrit(episode) {
+  const auteurs = auteursDe.get(episode.id) || [];
+  return {
+    noms: auteurs.map(nomDe).join(', ') || t('publications'),
+    initiales: auteurs.slice(0, 3).map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('') || '<span></span>'
+  };
 }
 
 // Les publications d'un épisode, sur leur propre page.

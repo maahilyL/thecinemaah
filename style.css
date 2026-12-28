@@ -1504,6 +1504,17 @@ dialog [autofocus] {
   background-position: center;
 }
 
+/* on feuillette : l'épisode d'à côté est posé dans la même case, et arrive avec le doigt */
+.feuille[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.feuille .fenetre-corps {
+  grid-area: 2 / 1;
+  touch-action: pan-y;
+}
+
 /* « Je l'ai vu », avec le rond de la liste */
 .marquer {
   display: flex;

@@ -49,10 +49,10 @@ export function changerEcran(zone, ancienne, nouvelle, sens) {
 }
 
 // Change le contenu d'une zone. Les images déjà affichées sont reprises telles quelles, sans
-// clignoter, et les saisons ouvertes le restent.
-export function poser(zone, html) {
+// clignoter, et les saisons ouvertes le restent. « source » : où prendre ces images.
+export function poser(zone, html, source = zone) {
   const images = new Map();
-  for (const i of zone.querySelectorAll('img')) if (i.complete && i.naturalWidth) images.set(i.src, i);
+  for (const i of source.querySelectorAll('img')) if (i.complete && i.naturalWidth) images.set(i.src, i);
   const saisons = new Map([...zone.querySelectorAll('details[id]')].map((d) => [d.id, d.open]));
   zone.innerHTML = html;
   for (const i of zone.querySelectorAll('img')) {

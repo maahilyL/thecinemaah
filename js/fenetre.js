@@ -4,7 +4,7 @@
 
 import { t } from './textes.js';
 import { sur, dessin } from './commun.js';
-import { immobile, installer } from './passage.js';
+import { immobile, installer, poser } from './passage.js';
 
 let fenetre = null;
 let vientDOuvrir = false; // son contenu n'est pas encore arrivé
@@ -72,8 +72,13 @@ export function remplirFenetre(contenu) {
   if (!fenetre) return;
   fenetre.querySelector('h1').textContent = titreSuivant;
   const corps = fenetre.querySelector('.fenetre-corps');
-  corps.innerHTML = contenu;
+  if (fenetre.classList.contains('feuille')) poser(corps, contenu, fenetre);
+  else corps.innerHTML = contenu;
   corps.scrollTop = 0;
+  // On vient de feuilleter : l'épisode d'à côté a pris la place.
+  fenetre.querySelector('.voisine')?.remove();
+  corps.style.transition = '';
+  corps.style.transform = '';
   const action = corps.querySelector('[data-action-fenetre]');
   fenetre.querySelector('.fenetre-action').replaceChildren(...(action ? [action] : []));
   if (vientDOuvrir && corps.childElementCount) {
@@ -81,6 +86,16 @@ export function remplirFenetre(contenu) {
     const seul = corps.children.length === 1 ? corps.firstElementChild : null;
     installer(seul && seul.childElementCount > 1 ? seul.children : corps.children);
   }
+}
+
+// L'épisode d'à côté, pendant qu'on feuillette (voir js/glisser.js). Il se regarde seulement.
+export function poserVoisine(contenu) {
+  const page = document.createElement('div');
+  page.className = 'fenetre-corps voisine';
+  page.inert = true;
+  page.innerHTML = contenu;
+  fenetre.append(page);
+  return page;
 }
 
 // Répond true si elle était ouverte.
