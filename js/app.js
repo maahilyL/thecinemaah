@@ -279,7 +279,7 @@ barre.addEventListener('click', (e) => {
   // Publier demande d'abord quoi, par-dessus l'écran où l'on est.
   if (lien.dataset.onglet === 'publier') {
     e.preventDefault();
-    if (moi) choisirSorte(moi.role === 'administratrice');
+    if (moi) choisirSorte(lien, moi.role === 'administratrice');
     return;
   }
   oublierRecherches();
@@ -553,7 +553,7 @@ async function afficher() {
       return;
     }
 
-    if (refermee) sens = ''; // la fenêtre qui descend suffit
+    if (refermee) sens = ''; // la fenêtre qui s'efface suffit
     carnet = ouvrirCarnet();
     const page = pagePour(ecran, monPassage, { fenetre: enFenetre, sens: ouverture ? 'fondu' : sens, retour: arriere });
     const travail = Promise.resolve().then(() => ecranConnecte(page, ecran));

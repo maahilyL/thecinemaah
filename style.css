@@ -1167,10 +1167,10 @@ img.en-chemin {
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes apparait { from { opacity: 0; } }
 @keyframes disparait { to { opacity: 0; } }
-@keyframes monte { from { transform: translateY(100%); } }
-@keyframes descend { to { transform: translateY(100%); } }
+@keyframes deroule { from { opacity: 0; clip-path: inset(0 0 100% 0 round 1rem); } to { clip-path: inset(0 0 0 0 round 1rem); } }
+@keyframes sort-du-bouton { from { opacity: 0; transform: scale(0.6); } }
 
-/* --- La fenêtre et les volets, qui montent du bas --- */
+/* --- La fenêtre et les volets --- */
 
 /* ce qui est dessous ne défile plus */
 html.fige {
@@ -1185,11 +1185,11 @@ dialog {
   padding: 0;
   border: none;
   color: var(--couleur-texte);
-  animation: monte 0.45s var(--souple);
+  animation: apparait 0.25s ease-out;
 }
 
 dialog.part {
-  animation: descend 0.3s ease-in forwards;
+  animation: disparait 0.2s ease-in forwards;
 }
 
 dialog [autofocus] {
@@ -1219,6 +1219,17 @@ dialog [autofocus] {
 
 .fenetre-haut h1 {
   font-size: 1.05rem;
+}
+
+/* choisir un titre, sur tout l'écran */
+.plein-haut {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.plein-haut h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .fenetre-fermer {
@@ -1366,6 +1377,12 @@ dialog [autofocus] {
   height: 1.1rem;
 }
 
+/* dans la fenêtre : le titre, puis l'épisode, puis qui peut lire */
+.publier .pilules {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 /* pas encore choisi */
 .pilule-vide {
   background: none;
@@ -1413,42 +1430,44 @@ dialog [autofocus] {
   outline: 2px solid var(--couleur-texte);
 }
 
-.volet {
-  inset: auto 0 0;
-  max-width: 28rem;
-  max-height: 88dvh;
-  margin: 0 auto;
-  border-radius: 1.2rem 1.2rem 0 0;
+/* une liste qui se déroule sous le bouton touché */
+.volet-pres {
+  inset: auto;
+  width: max-content;
+  min-width: 13rem;
+  max-width: min(24rem, calc(100vw - 24px));
+  margin: 0;
+  border: 1px solid var(--couleur-bord);
+  border-radius: 1rem;
   background: var(--couleur-champ);
   overflow-y: auto;
   overscroll-behavior: contain;
-  animation-duration: 0.38s;
+  animation: deroule 0.24s var(--souple);
 }
 
-.volet-grand {
-  height: 88dvh;
+/* au-dessus du bouton : elle en sort */
+.volet-pres.volet-dessus {
+  transform-origin: var(--sort-de, 50%) 100%;
+  animation: sort-du-bouton 0.24s var(--souple);
 }
 
-.volet::backdrop {
-  background: rgb(0 0 0 / 0.6);
-  animation: apparait 0.3s ease-out;
+.volet-pres.part {
+  animation: disparait 0.15s ease-in forwards;
 }
 
-.volet.part::backdrop {
-  animation: disparait 0.3s ease-in forwards;
+.volet-pres::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  animation: apparait 0.2s ease-out;
+}
+
+.volet-pres.part::backdrop {
+  animation: disparait 0.15s ease-in forwards;
 }
 
 .volet-corps {
-  min-height: 100%;
-  padding: 1.25rem var(--marge) calc(env(safe-area-inset-bottom) + 1.25rem);
+  padding: 0.35rem 1.1rem;
 }
 
-.volet-corps h2 {
-  font-size: 1.2rem;
-  overflow-wrap: anywhere;
-}
-
-/* lu par les lecteurs d'écran seulement */
 /* lu par VoiceOver, pas affiché */
 .invisible {
   position: absolute;
@@ -1489,15 +1508,6 @@ dialog [autofocus] {
   width: 100%;
   background: none;
   text-align: left;
-}
-
-.volet .affiche-vide,
-.volet .affiche {
-  background: var(--couleur-fond);
-}
-
-.volet .formulaire input {
-  background: var(--couleur-fond);
 }
 
 .volet .explication,

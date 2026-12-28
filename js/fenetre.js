@@ -1,5 +1,6 @@
-// La fenêtre qui monte du bas par-dessus l'écran (publier, modifier, ajouter),
-// et les petits volets où l'on touche un choix.
+// La fenêtre qui apparaît par-dessus l'écran (publier, modifier, ajouter),
+// et les volets où l'on touche un choix : une liste qui sort du bouton touché,
+// ou tout l'écran pour chercher un titre.
 
 import { t } from './textes.js';
 import { sur, dessin } from './commun.js';
@@ -15,8 +16,8 @@ export const fenetreTouchee = () => touchee;
 // Ce qui est dessous ne défile plus tant qu'une fenêtre ou un volet est ouvert.
 const figer = () => document.documentElement.classList.toggle('fige', Boolean(fenetre) || volets.size > 0);
 
-// Laisse redescendre, puis retire de la page.
-function descendre(dialogue) {
+// Laisse s'effacer, puis retire de la page.
+function effacer(dialogue) {
   dialogue.classList.add('part');
   const finir = () => { if (dialogue.open) dialogue.close(); dialogue.remove(); };
   if (immobile()) { finir(); return; }
@@ -69,29 +70,23 @@ export function fermerFenetre() {
   fenetre = null;
   fermerVolets();
   figer();
-  descendre(celle);
+  effacer(celle);
   return true;
 }
 
 export function fermerVolets() { [...volets].forEach((v) => v.fermer()); }
 
-// Un volet qui monte du bas. Toucher à côté le referme.
-// Donne { zone, fermer } ; « grand » : presque toute la hauteur, pour chercher un titre.
-export function ouvrirVolet(titre, contenu, { grand = false, titreVisible = true } = {}) {
-  const dialogue = document.createElement('dialog');
-  dialogue.className = grand ? 'volet volet-grand' : 'volet';
-  dialogue.innerHTML = `<div class="volet-corps">
-    <h2 tabindex="-1" autofocus class="${titreVisible ? '' : 'invisible'}">${sur(titre)}</h2>
-    <div class="volet-zone">${contenu}</div></div>`;
+// Ajoute un volet à la page. Donne { zone, fermer, quitter }.
+function ajouterVolet(dialogue) {
   const volet = {
     zone: dialogue.querySelector('.volet-zone'),
     fermer() {
       if (!volets.delete(volet)) return;
+      volet.quitter?.();
       figer();
-      descendre(dialogue);
+      effacer(dialogue);
     }
   };
-  dialogue.addEventListener('click', (e) => { if (e.target === dialogue) volet.fermer(); });
   dialogue.addEventListener('cancel', (e) => { if (e.target === dialogue) { e.preventDefault(); volet.fermer(); } });
   dialogue.addEventListener('close', () => volet.fermer());
   volets.add(volet);
@@ -101,16 +96,74 @@ export function ouvrirVolet(titre, contenu, { grand = false, titreVisible = true
   return volet;
 }
 
-// Un volet avec une liste de choix : [{ cle, nom, icone }].
-export function choisirDans(titre, choix, actuel, choisi) {
-  const volet = ouvrirVolet(titre, `<ul class="volet-choix">${choix.map((c) => `
+// Un volet qui prend tout l'écran, avec une flèche pour revenir.
+export function ouvrirPlein(titre, contenu) {
+  const dialogue = document.createElement('dialog');
+  dialogue.className = 'fenetre volet';
+  dialogue.innerHTML = `
+    <header class="fenetre-haut plein-haut">
+      <button type="button" class="bouton-retour" aria-label="${t('retour')}">${dessin('retour')}</button>
+      <h1 tabindex="-1" autofocus>${sur(titre)}</h1>
+    </header>
+    <div class="fenetre-corps volet-zone">${contenu}</div>`;
+  const volet = ajouterVolet(dialogue);
+  dialogue.querySelector('.bouton-retour').addEventListener('click', () => volet.fermer());
+  return volet;
+}
+
+const MARGE = 12; // entre la liste et le bord de l'écran
+const ECART = 6; // entre la liste et le bouton
+
+// Un petit volet qui se déroule sous le bouton touché, ou au-dessus (« dessus », ou
+// quand il n'y a pas la place dessous). Toucher à côté le referme.
+export function ouvrirPres(bouton, titre, contenu, { dessus = false } = {}) {
+  const dialogue = document.createElement('dialog');
+  dialogue.className = 'volet volet-pres';
+  dialogue.innerHTML = `<div class="volet-corps">
+    <h2 tabindex="-1" autofocus class="invisible">${sur(titre)}</h2>
+    <div class="volet-zone">${contenu}</div></div>`;
+  const volet = ajouterVolet(dialogue);
+  dialogue.addEventListener('click', (e) => { if (e.target === dialogue) volet.fermer(); });
+
+  let place = bouton.getBoundingClientRect();
+  const hauteur = dialogue.offsetHeight;
+  const auDessus = dessus || (hauteur > innerHeight - place.bottom - MARGE && place.top > innerHeight - place.bottom);
+  dialogue.classList.toggle('volet-dessus', auDessus);
+
+  function placer() {
+    // Le bouton a pu être redessiné entre-temps : la liste reste où elle est.
+    if (bouton.isConnected) place = bouton.getBoundingClientRect();
+    const large = document.documentElement.clientWidth;
+    const milieu = place.left + place.width / 2;
+    const largeur = dialogue.offsetWidth;
+    const voulu = dessus ? milieu - largeur / 2 : place.left;
+    const gauche = Math.max(MARGE, Math.min(voulu, large - largeur - MARGE));
+    Object.assign(dialogue.style, {
+      left: `${gauche}px`,
+      top: auDessus ? 'auto' : `${place.bottom + ECART}px`,
+      bottom: auDessus ? `${innerHeight - place.top + ECART}px` : 'auto',
+      maxHeight: `${(auDessus ? place.top : innerHeight - place.bottom) - ECART - MARGE}px`
+    });
+    dialogue.style.setProperty('--sort-de', `${Math.round(milieu - gauche)}px`);
+  }
+  placer();
+  // Le clavier qui se ferme, ou le téléphone qu'on tourne, déplacent le bouton.
+  addEventListener('resize', placer);
+  addEventListener('scroll', placer);
+  volet.quitter = () => { removeEventListener('resize', placer); removeEventListener('scroll', placer); };
+  return volet;
+}
+
+// Une liste de choix près du bouton touché : [{ cle, nom, icone }].
+export function choisirDans(bouton, titre, choix, actuel, choisi, options) {
+  const volet = ouvrirPres(bouton, titre, `<ul class="volet-choix">${choix.map((c) => `
     <li><button type="button" data-cle="${sur(c.cle)}" ${c.cle === actuel ? 'aria-current="true"' : ''}>
-      ${dessin(c.icone)}<span>${sur(c.nom)}</span></button></li>`).join('')}</ul>`, { titreVisible: false });
+      ${dessin(c.icone)}<span>${sur(c.nom)}</span></button></li>`).join('')}</ul>`, options);
   volet.zone.addEventListener('click', (e) => {
-    const bouton = e.target.closest('[data-cle]');
-    if (!bouton) return;
+    const touche = e.target.closest('[data-cle]');
+    if (!touche) return;
     volet.fermer();
-    choisi(bouton.dataset.cle);
+    choisi(touche.dataset.cle);
   });
 }
 
@@ -121,8 +174,8 @@ export const pilule = (nom, texte, choisi = true) =>
 // Qui peut lire : tout le monde, ou seulement l'administratrice.
 export const piluleAudience = (prive) => pilule('audience', t(prive ? 'seulementMaah' : 'toutLeMonde'));
 
-export function choisirAudience(prive, choisi) {
-  choisirDans(t('quiPeutLire'), [
+export function choisirAudience(bouton, prive, choisi) {
+  choisirDans(bouton, t('quiPeutLire'), [
     { cle: 'tous', nom: t('toutLeMonde'), icone: 'monde' },
     { cle: 'prive', nom: t('seulementMaah'), icone: 'cadenas' }
   ], prive ? 'prive' : 'tous', (cle) => choisi(cle === 'prive'));

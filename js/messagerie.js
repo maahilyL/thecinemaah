@@ -202,7 +202,7 @@ async function ecranConversation(page, avec) {
     const bouton = e.target.closest('[data-message]');
     if (!bouton) return;
     const m = messages.find((x) => x.sorte === 'message' && x.id === Number(bouton.dataset.message));
-    choisirDans(t('modifierOuSupprimer'), [
+    choisirDans(bouton, t('modifierOuSupprimer'), [
       { cle: 'modifier', nom: t('modifier'), icone: 'crayon' },
       { cle: 'supprimer', nom: t('supprimer'), icone: 'corbeille' }
     ], '', async (choix) => {

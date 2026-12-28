@@ -1,5 +1,6 @@
-// Publier : un petit menu demande quoi, puis une fenêtre s'ouvre. On y écrit, et on touche
-// les choix (qui peut lire, sur quel titre, quel épisode) dans l'ordre qu'on veut. Chaque choix s'ouvre dans un volet.
+// Publier : un petit menu demande quoi, puis une fenêtre s'ouvre. On y écrit, et on touche les choix
+// (sur quel titre, quel épisode, qui peut lire) dans l'ordre qu'on veut. Le titre se choisit sur tout l'écran,
+// les autres dans une liste qui se déroule sous le bouton.
 
 import {
   uneFiche, unEpisode, lesEpisodes, dernieresFiches, siConnu, publier, prevenir, creerFicheLibre, proposerFicheLibre
@@ -13,7 +14,7 @@ import { formulairePseudo, adresseNiveau } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
-import { ouvrirVolet, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
+import { ouvrirPlein, ouvrirPres, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
 
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
 // tant que l'appli reste ouverte (images.js).
@@ -22,7 +23,7 @@ export function oublierBrouillons() {
   oublierCopies();
 }
 
-// --- Le petit menu de « Publier » : ce qu'on veut publier ---
+// --- Le petit menu de « Publier », juste au-dessus de son bouton : ce qu'on veut publier ---
 
 const SORTES = [
   { cle: 'publier', nom: 'post', icone: 'crayon' },
@@ -30,9 +31,9 @@ const SORTES = [
   { cle: 'recommander', nom: 'recommander', icone: 'etoile' }
 ];
 
-export function choisirSorte(admin) {
-  choisirDans(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
-    '', (ecran) => { location.hash = '#/' + ecran; });
+export function choisirSorte(bouton, admin) {
+  choisirDans(bouton, t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
+    '', (ecran) => { location.hash = '#/' + ecran; }, { dessus: true });
 }
 
 // --- Le brouillon : le texte et les choix déjà faits ---
@@ -108,10 +109,10 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     }
 
     function dessinerChoix() {
-      pilules.innerHTML = (page.admin ? '' : piluleAudience(prive))
-        + pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre))
+      pilules.innerHTML = pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre))
         + (oeuvre && oeuvre.categorie === 'series' && !recommande
-          ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '');
+          ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '')
+        + (page.admin ? '' : piluleAudience(prive));
       const invite = t(recommande ? 'pourquoi' : 'tonTexte');
       texte.placeholder = invite;
       texte.setAttribute('aria-label', invite);
@@ -141,14 +142,15 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     }
 
     pilules.addEventListener('click', (e) => {
-      const nom = e.target.closest('[data-pilule]')?.dataset.pilule;
-      if (nom === 'audience') choisirAudience(prive, (choix) => {
+      const bouton = e.target.closest('[data-pilule]');
+      const nom = bouton?.dataset.pilule;
+      if (nom === 'audience') choisirAudience(bouton, prive, (choix) => {
         prive = choix;
         dessinerChoix();
         noter();
       });
       if (nom === 'titre') changerTitre();
-      if (nom === 'episode') choisirEpisode(oeuvre, episode, (choisi) => {
+      if (nom === 'episode') choisirEpisode(bouton, oeuvre, episode, (choisi) => {
         episode = choisi;
         dessinerChoix();
         noter();
@@ -188,9 +190,9 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
 // Les affiches des fiches, et une recherche. Un titre sans fiche se prend dans TMDB,
 // ou s'écrit à la main (livre, expo, podcast…).
 function choisirTitre(page, recommander, choisi) {
-  const volet = ouvrirVolet(t(recommander ? 'queRecommander' : 'surQuoi'), `
+  const volet = ouvrirPlein(t(recommander ? 'queRecommander' : 'surQuoi'), `
     ${champRecherche()}
-    <div class="sans-recherche">${grilleVide()}</div>`, { grand: true });
+    <div class="sans-recherche">${grilleVide()}</div>`);
   const { zone } = volet;
 
   // Donne la fiche au formulaire. En cas de panne, le volet reste ouvert.
@@ -271,16 +273,16 @@ function choisirTitre(page, recommander, choisi) {
 }
 
 // Toute la série, ou un épisode précis.
-async function choisirEpisode(oeuvre, actuel, choisi) {
-  const volet = ouvrirVolet(selonLangue(oeuvre, 'titre'), `
+async function choisirEpisode(bouton, oeuvre, actuel, choisi) {
+  const volet = ouvrirPres(bouton, selonLangue(oeuvre, 'titre'), `
     <button type="button" class="choix" data-episode="">${t('touteLaSerie')}</button>
     <div class="saisons"><p class="explication">${t('chargement')}</p></div>`);
   let episodes = [];
   volet.zone.addEventListener('click', (e) => {
-    const bouton = e.target.closest('[data-episode]');
-    if (!bouton) return;
+    const touche = e.target.closest('[data-episode]');
+    if (!touche) return;
     volet.fermer();
-    choisi(episodes.find((x) => x.id === Number(bouton.dataset.episode)) || null);
+    choisi(episodes.find((x) => x.id === Number(touche.dataset.episode)) || null);
   });
   const saisons = volet.zone.querySelector('.saisons');
   try {

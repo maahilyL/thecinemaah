@@ -396,7 +396,7 @@ export async function ecranPublication(page, id) {
         await rechargerCommentaires();
       }
     });
-    zone.querySelector('[data-pilule]')?.addEventListener('click', () => choisirAudience(enPrive, (choix) => {
+    zone.querySelector('[data-pilule]')?.addEventListener('click', (e) => choisirAudience(e.currentTarget, enPrive, (choix) => {
       if (choix === enPrive) return;
       // Le texte déjà tapé suit le choix.
       finirBrouillon(cle);
