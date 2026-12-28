@@ -26,12 +26,18 @@ function effacer(dialogue) {
   setTimeout(finir, 500); // si le téléphone n'a pas joué l'animation
 }
 
-// Ouvre la fenêtre, ou change ce qu'elle montre si elle est déjà ouverte.
-export function ouvrirFenetre(titre, revenir) {
-  if (!fenetre) {
+// Ouvre la fenêtre, ou change ce qu'elle montre si elle est déjà ouverte. Répond true si elle vient de s'ouvrir.
+// « feuille » : celle d'un épisode, qui monte du bas ; elle garde son contenu en attendant le suivant.
+export function ouvrirFenetre(titre, revenir, feuille = false) {
+  if (fenetre && fenetre.classList.contains('feuille') !== feuille) fermerFenetre();
+  const nouvelle = !fenetre;
+  if (nouvelle) {
     fenetre = document.createElement('dialog');
-    fenetre.className = 'fenetre';
-    fenetre.innerHTML = `
+    fenetre.className = feuille ? 'fenetre feuille' : 'fenetre';
+    fenetre.innerHTML = feuille ? `
+      <button type="button" class="fenetre-fermer" aria-label="${t('fermer')}">${dessin('bas')}</button>
+      <h1 tabindex="-1" autofocus class="invisible"></h1>
+      <div class="fenetre-corps"></div>` : `
       <header class="fenetre-haut">
         <button type="button" class="fenetre-fermer">${t('fermer')}</button>
         <h1 tabindex="-1" autofocus></h1>
@@ -40,21 +46,26 @@ export function ouvrirFenetre(titre, revenir) {
       <div class="fenetre-corps"></div>`;
     const celle = fenetre;
     touchee = false;
-    vientDOuvrir = true;
+    vientDOuvrir = !feuille; // le mouvement de la feuille suffit
+    if (feuille) fenetre.addEventListener('click', (e) => { if (e.target === celle) revenirDici(); });
     for (const quoi of ['input', 'click']) fenetre.addEventListener(quoi, () => { touchee = true; });
-    fenetre.querySelector('.fenetre-fermer').addEventListener('click', () => revenir());
+    fenetre.querySelector('.fenetre-fermer').addEventListener('click', () => revenirDici());
     // La touche Échap, ou le bouton retour d'Android.
-    fenetre.addEventListener('cancel', (e) => { if (e.target === celle) { e.preventDefault(); revenir(); } });
-    fenetre.addEventListener('close', (e) => { if (e.target === celle && celle === fenetre) revenir(); });
+    fenetre.addEventListener('cancel', (e) => { if (e.target === celle) { e.preventDefault(); revenirDici(); } });
+    fenetre.addEventListener('close', (e) => { if (e.target === celle && celle === fenetre) revenirDici(); });
     document.body.append(fenetre);
     fenetre.showModal();
     figer();
   }
+  revenirDici = revenir;
   fermerVolets();
   fenetre.querySelector('h1').textContent = titre;
+  if (feuille) return nouvelle;
   fenetre.querySelector('.fenetre-corps').innerHTML = `<p class="invisible" role="status">${t('chargement')}</p>`;
   fenetre.querySelector('.fenetre-action').replaceChildren();
+  return nouvelle;
 }
+let revenirDici = () => {};
 
 // Ce qui porte « data-action » (le bouton d'envoi) se place en haut à droite.
 export function remplirFenetre(contenu) {
@@ -63,7 +74,7 @@ export function remplirFenetre(contenu) {
   corps.innerHTML = contenu;
   corps.scrollTop = 0;
   const action = corps.querySelector('[data-action-fenetre]');
-  fenetre.querySelector('.fenetre-action').replaceChildren(...(action ? [action] : []));
+  fenetre.querySelector('.fenetre-action')?.replaceChildren(...(action ? [action] : []));
   if (vientDOuvrir && corps.childElementCount) {
     vientDOuvrir = false;
     const seul = corps.children.length === 1 ? corps.firstElementChild : null;

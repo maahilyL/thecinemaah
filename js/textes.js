@@ -93,9 +93,14 @@ const TEXTES = {
     confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
 
     // ce qu'on a vu
-    asTuVu: 'Tu as vu cet épisode ?',
-    oui: 'Oui',
-    pasEncore: 'Pas encore',
+    peutSpoiler: 'Les publications peuvent spoiler cet épisode.',
+    ouvrirQuandMeme: 'Ouvrir quand même',
+    marquerEtOuvrir: 'Marquer comme vu et ouvrir',
+    marquerVu: 'Marquer comme vu',
+    infosEpisode: "Infos sur l'épisode",
+    publications: 'Publications',
+    episodePrecedent: 'Épisode précédent',
+    episodeSuivant: 'Épisode suivant',
     jeLaiVu: "Je l'ai vu",
     dejaVu: '✓ Vu',
     validerPrecedents: 'Valider aussi les épisodes précédents ?',
@@ -103,7 +108,7 @@ const TEXTES = {
     ouiEpisodes: 'Oui, les épisodes {a} à {b}',
     ouiToutAvant: 'Oui, tout depuis le début',
     nonSeulement: 'Non, seulement celui-ci',
-    photosEtDiscussions: 'Photos, titres et discussions',
+    nonSeulementSaison: 'Non, seulement cette saison',
     aEcritSur: '{nom} a écrit sur {ou}',
     aVoir: 'À voir',
     enCours: 'En cours',
@@ -360,9 +365,14 @@ const TEXTES = {
     confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
 
     // what you have seen
-    asTuVu: 'Have you seen this episode?',
-    oui: 'Yes',
-    pasEncore: 'Not yet',
+    peutSpoiler: 'Posts may contain spoilers for this episode.',
+    ouvrirQuandMeme: 'Open anyway',
+    marquerEtOuvrir: 'Mark as seen and open',
+    marquerVu: 'Mark as seen',
+    infosEpisode: 'About this episode',
+    publications: 'Posts',
+    episodePrecedent: 'Previous episode',
+    episodeSuivant: 'Next episode',
     jeLaiVu: "I've seen it",
     dejaVu: '✓ Seen',
     validerPrecedents: 'Mark the previous episodes too?',
@@ -370,7 +380,7 @@ const TEXTES = {
     ouiEpisodes: 'Yes, episodes {a} to {b}',
     ouiToutAvant: 'Yes, everything from the start',
     nonSeulement: 'No, just this one',
-    photosEtDiscussions: 'Photos, titles and discussions',
+    nonSeulementSaison: 'No, just this season',
     aEcritSur: '{nom} wrote about {ou}',
     aVoir: 'To watch',
     enCours: 'Watching',
@@ -566,6 +576,10 @@ export function dateLisible(date) {
     langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
   return langue === 'fr' ? lisible.replace(/^1 /, '1er ') : lisible;
 }
+
+// « 14 oct. 2026 » ou « Oct 14, 2026 ».
+export const dateCourte = (date) => new Date(date + 'T12:00:00').toLocaleDateString(
+  langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Un jour et une heure : « 23 décembre 2026 à 14:05 ».
 export function momentLisible(moment) {

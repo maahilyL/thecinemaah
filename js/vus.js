@@ -3,6 +3,7 @@
 
 import { mesVus, marquerEpisodes, marquerOeuvre } from './memoire.js';
 import { t } from './textes.js';
+import { choisirEnBas } from './fenetre.js';
 
 let moi = null; // son numéro
 let episodes = new Set();
@@ -12,7 +13,7 @@ let version = 0;
 let file = Promise.resolve();
 
 export function reglerVus(membre) { moi = membre; }
-export function oublierVus() { moi = null; episodes = new Set(); oeuvres = new Set(); version++; }
+export function oublierVus() { moi = null; quandMeme.clear(); episodes = new Set(); oeuvres = new Set(); version++; }
 
 export const aujourdhui = () => new Date().toLocaleDateString('sv'); // 2026-12-23
 export const diffuse = (episode) => !episode.date_diffusion || episode.date_diffusion <= aujourdhui();
@@ -36,6 +37,7 @@ async function changer(ensemble, ids, oui, envoyer) {
   if (!touches.length) return true;
   const mettre = (vu) => touches.forEach((id) => ensemble()[vu ? 'add' : 'delete'](id));
   mettre(oui);
+  document.dispatchEvent(new Event('vus')); // la liste des épisodes, sous la feuille, se met à jour
   version++;
   enRoute++;
   const monTour = file.then(() => envoyer(touches, oui));
@@ -43,6 +45,7 @@ async function changer(ensemble, ids, oui, envoyer) {
   try { await monTour; return true; } catch (erreur) {
     console.warn('vu', erreur && erreur.message);
     mettre(!oui);
+    document.dispatchEvent(new Event('vus'));
     alert(t('petitProbleme'));
     return false;
   } finally { enRoute--; }
@@ -57,22 +60,35 @@ export const changerOeuvre = (id, oui) => changer(() => oeuvres, [id], oui, ([ce
 // Cette publication parle-t-elle d'un épisode que la personne n'a pas vu ?
 export const aCacher = (p) => Boolean(p.episodes) && p.auteur !== moi && diffuse(p.episodes) && !episodes.has(p.episodes.id);
 
-// « Tu as vu cet épisode ? » Après « Pas encore », il reste un bouton pour le jour où ce sera fait.
+// Les épisodes dont on a choisi de lire la discussion sans les avoir vus, tant que l'appli reste ouverte.
+const quandMeme = new Set();
+export const peutLire = (episode) => !diffuse(episode) || episodes.has(episode.id) || quandMeme.has(episode.id);
+
+const CHOIX = [['vu', 'marquerEtOuvrir'], ['ouvrir', 'ouvrirQuandMeme']];
+
+function repondre(cle, episodeId, ouvrir) {
+  if (cle === 'vu') changerEpisodes([episodeId], true);
+  else quandMeme.add(episodeId);
+  ouvrir();
+}
+
+// Avant d'ouvrir la discussion d'un épisode pas encore vu : une fenêtre, trois choix.
+export function prevenirSpoiler(episode, ouvrir) {
+  if (peutLire(episode)) { ouvrir(); return; }
+  choisirEnBas(t('peutSpoiler'), [...CHOIX].reverse().concat([['annuler', 'annuler']]).map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
+    if (cle !== 'annuler') repondre(cle, episode.id, ouvrir);
+  }, true);
+}
+
+// La même question dans la page, quand on y arrive directement (depuis Home, une notification…).
 export function poserQuestion(zone, episodeId, montrer) {
   zone.innerHTML = `<section class="question">
-    <p>${t('asTuVu')}</p>
-    <div class="reponses"><button type="button" data-reponse="oui">${t('oui')}</button>
-      <button type="button" class="secondaire" data-reponse="non">${t('pasEncore')}</button></div>
+    <p>${t('peutSpoiler')}</p>
+    <div class="reponses">${CHOIX.map(([cle, nom], i) =>
+      `<button type="button" ${i ? 'class="secondaire"' : ''} data-reponse="${cle}">${t(nom)}</button>`).join('')}</div>
   </section>`;
-  zone.querySelector('.question').addEventListener('click', async (e) => {
+  zone.querySelector('.question').addEventListener('click', (e) => {
     const bouton = e.target.closest('[data-reponse]');
-    if (!bouton) return;
-    if (bouton.dataset.reponse === 'non') {
-      e.currentTarget.innerHTML = `<button type="button" class="secondaire" data-reponse="oui">${t('jeLaiVu')}</button>`;
-      return;
-    }
-    const enregistre = changerEpisodes([episodeId], true);
-    montrer();
-    if (!(await enregistre) && zone.isConnected) montrer();
+    if (bouton) repondre(bouton.dataset.reponse, episodeId, montrer);
   });
 }

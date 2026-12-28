@@ -35,6 +35,9 @@ export function retenirApercu(lien) {
         ${image?.classList.contains('affiche') ? `<img class="affiche" src="${sur(image.src)}" alt="">` : '<span class="affiche os-affiche"></span>'}
         <div><h1 class="titre-page">${sur(nom)}</h1>${barre(35)}</div></div>${barre(95)}${barre(90)}${barre(60)}`;
     }
+  } else if (/\/episode-\d+$/.test(adresse)) {
+    const image = lien.querySelector('img.photo');
+    if (image) html = `<div class="photo" style="background-image: url(${sur(image.src)})"></div><div class="feuille-contenu">${barre(40)}${barre(30)}${barre(95)}${barre(80)}</div>`;
   } else if (/^publication\/\d+$/.test(adresse)) {
     const carte = lien.closest('article.publication')?.cloneNode(true);
     if (carte) {
@@ -54,8 +57,9 @@ export function squelette(ecran) {
   if (/^(affiche|series|films|autre)$/.test(ecran)) return titre(t('aLAffiche')) + `<div class="os-champ"></div>${grilleVide()}`;
   if (debut === 'rechercher') return titre(t('rechercher'));
   if (debut === 'publication') return cartesVides(1);
+  if (ecran.endsWith('/discussion')) return `<p>${barre(45)}</p>${titre('')}${cartesVides()}`;
   if (debut === 'oeuvre') {
-    return /episode/.test(ecran) ? `${attente()}<p>${barre(30)}</p><div class="photo"></div>${barre(40)}${titre('')}${barre(95)}${barre(80)}`
+    return /episode/.test(ecran) ? `${attente()}<div class="photo"></div><div class="feuille-contenu">${barre(40)}${barre(30)}${barre(95)}${barre(80)}</div>`
       : `${attente()}<div class="photo"></div><div class="fiche-haut"><span class="affiche os-affiche"></span><div>${barre(80)}${barre(35)}</div></div>${barre(95)}${barre(90)}`;
   }
   if (debut === 'profil') return titre('') + lignesVides(4) + grilleVide(3);

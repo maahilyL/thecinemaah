@@ -65,12 +65,22 @@ export function remplacer(adresse) {
   location.replace(adresse);
 }
 
+// Passer à l'épisode d'à côté : le retour ramène à l'écran d'avant, pas à chaque épisode vu en chemin.
+export function changerSurPlace(adresse) {
+  remplacement = true;
+  location.replace(adresse);
+}
+
+// L'écran visité juste avant celui-ci, ou null si on ne le connaît pas.
+export const visiteAvant = () => (visites[rang - 1] || '').replace('#/', '') || null;
+
 // L'écran « parent » de chaque écran, ou null pour ceux de la barre du bas.
 export function parentDe(ecran) {
   if (/^(fil|affiche|series|films|autre|watchlist|profil)$/.test(ecran)) return null;
   if (ecran === 'autre/ajouter') return '#/autre';
   if (ecran === 'watchlist/publier') return '#/watchlist';
   if (/^(publication|oeuvre)\/.+\/(modifier|publier)$/.test(ecran)) return '#/' + ecran.replace(/\/\w+$/, '');
+  if (ecran.endsWith('/discussion')) return '#/' + ecran.replace('/discussion', '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
   if (/^(favoris|enregistres|messages)\//.test(ecran)) return '#/' + ecran.split('/')[0];
@@ -80,4 +90,6 @@ export function parentDe(ecran) {
 }
 
 // Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
-export const dansLaFenetre = (ecran) => /(^|\/)(publier|recommander|modifier|ajouter)$/.test(ecran);
+export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|recommander|modifier|ajouter)$/.test(ecran);
+// Un épisode est une feuille : elle monte du bas et laisse voir l'écran de dessous.
+export const estFeuille = (ecran) => /\/episode-\d+$/.test(ecran);

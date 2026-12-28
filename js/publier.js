@@ -10,7 +10,7 @@ import { sur, selonLangue, introuvable } from './commun.js';
 import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
-import { formulairePseudo, adresseNiveau } from './publications.js';
+import { formulairePseudo, adresseNiveau, adresseDiscussion } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
@@ -174,7 +174,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
         finirBrouillon(cle);
         oublierImages(cle);
         prevenir('publication', nouvelle);
-        if (form.isConnected) remplacer('#/' + adresseNiveau(oeuvre, episode));
+        if (form.isConnected) remplacer('#/' + adresseDiscussion(oeuvre, episode));
       } catch (erreur) {
         console.warn('publier', erreur && erreur.message);
         message.textContent = t('petitProbleme');

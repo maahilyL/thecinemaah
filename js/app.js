@@ -20,7 +20,8 @@
 //   #/oeuvre/the-bear              une fiche
 //   #/oeuvre/l-etranger/modifier   modifier une entrée libre (pour M)
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
-//   #/oeuvre/the-bear/saison-1/episode-3
+//   #/oeuvre/the-bear/saison-1/episode-3             un épisode, dans une feuille qui monte du bas
+//   #/oeuvre/the-bear/saison-1/episode-3/discussion  ses publications
 //   #/favoris, #/favoris/…         les membres dont on voit les favoris, ceux de l'un d'eux
 //   #/enregistres, #/enregistres/… mes publications enregistrées, celles d'un membre (pour M)
 //   #/a-propos
@@ -40,7 +41,7 @@ import {
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
   ecranCategorie, ecranEntreeLibre,
-  ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
+  ecranFiche, ecranEpisode, ecranDiscussion, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
 import { ecranFil, ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
@@ -54,7 +55,7 @@ import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin, afficheAdresse, regarderMaintenant } from './commun.js';
 import { changerEcran, poser, apparaitre, adoucirImages } from './passage.js';
 import { squelette, retenirApercu } from './squelette.js';
-import { noterPassage, revenir, parentDe, dansLaFenetre, gesteNatif } from './navigation.js';
+import { noterPassage, revenir, parentDe, dansLaFenetre, estFeuille, visiteAvant, gesteNatif } from './navigation.js';
 import { reglerUne } from './une.js';
 import { reglerVus, oublierVus } from './vus.js';
 import { ecranAValider, chargerAValider } from './valider.js';
@@ -370,13 +371,15 @@ function ecranConnecte(page, ecran) {
   if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
   const libre = ecran.match(/^oeuvre\/([a-z0-9-]+)\/modifier$/);
   if (libre) return ecranEntreeLibre(page, libre[1]);
-  const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+))?)?(\/publier)?$/);
+  const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+)(\/discussion)?)?)?(\/publier)?$/);
   if (!morceaux) return introuvable(page);
-  const [, adresse, saison, episode, publier] = morceaux;
+  const [, adresse, saison, episode, discussion, publier] = morceaux;
+  if (discussion && publier) return introuvable(page);
   if (publier) {
     if (saison && !episode) return introuvable(page); // on ne publie pas sur une saison entière
     return ecranPublier(page, { depart: { adresse, saison: Number(saison), numero: Number(episode) } });
   }
+  if (discussion) return ecranDiscussion(page, adresse, Number(saison), Number(episode));
   if (episode) return ecranEpisode(page, adresse, Number(saison), Number(episode));
   return ecranFiche(page, adresse, saison && Number(saison));
 }
@@ -461,6 +464,7 @@ let carnetDerriere = null;
 let enForme = false;
 
 function titreFenetre(ecran) {
+  if (estFeuille(ecran)) return ecran.replace(/.*saison-(\d+)\/episode-(\d+)$/, 'S$1 E$2');
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');
   if (ecran === 'recommander') return t('recommander');
@@ -548,7 +552,15 @@ async function afficher() {
       ouverture = true;
     } else if (ecran === 'fil') verifierAcces();
 
-    if (enFenetre) ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)));
+    if (enFenetre) {
+      const feuille = estFeuille(ecran);
+      const nouvelle = ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)), feuille);
+      if (feuille && nouvelle) {
+        remplirFenetre(squelette(ecran));
+        // On revient d'une page à la feuille : l'écran d'où elle était montée reprend sa place dessous.
+        if (derriere && (arriere || derriere.startsWith(ecran + '/'))) remettreDessous(ecran, hauteur, monPassage);
+      }
+    }
     const refermee = !enFenetre && fermerFenetre();
     // La fenêtre se referme sur l'écran resté dessous : on ne le refait que si elle a changé quelque chose.
     if (refermee && ecran === derriere) {
@@ -597,6 +609,22 @@ async function afficher() {
     }
     derriere = null; // pour réessayer la prochaine fois
   }
+}
+
+// Une fois que la feuille cache la page.
+async function remettreDessous(ecran, hauteur, monPassage) {
+  await new Promise((f) => setTimeout(f, 420));
+  if (monPassage !== passage) return;
+  const avant = visiteAvant();
+  const dessous = avant && !dansLaFenetre(avant) && !avant.startsWith(ecran + '/') ? avant : parentDe(ecran).replace('#/', '');
+  if (dessous === derriere) return;
+  const carnet = ouvrirCarnet();
+  try {
+    await ecranConnecte(pagePour(dessous, monPassage, { retour: true }), dessous);
+    if (monPassage !== passage) return;
+    carnetDerriere = carnet;
+    window.scrollTo(0, hauteur);
+  } catch (erreur) { console.warn('dessous', erreur && erreur.message); } finally { fermerCarnet(carnet); }
 }
 
 // --- Mettre à jour l'écran affiché ---

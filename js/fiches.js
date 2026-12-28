@@ -10,9 +10,9 @@ import {
   estFavori, ajouterFavori, retirerFavori,
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
-import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
+import { t, combien, langueActuelle, dateLisible, dateCourte, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './commun.js';
-import { remplacer } from './navigation.js';
+import { remplacer, changerSurPlace } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
 import { poser } from './passage.js';
@@ -20,7 +20,7 @@ import { blocPublications, boutonPublier, remplirPublications } from './publicat
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas } from './fenetre.js';
 import {
-  chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, poserQuestion, diffuse, aujourdhui
+  chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, prevenirSpoiler, poserQuestion, peutLire, diffuse, aujourdhui
 } from './vus.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
@@ -347,74 +347,93 @@ function blocNouvelles(nouvelles) {
 
 // --- Les épisodes ---
 
-// Les saisons et les listes laissées ouvertes sur chaque fiche, pour les retrouver en y revenant.
+// Les saisons laissées ouvertes sur chaque fiche, pour les retrouver en y revenant.
 const depliees = new Map();
 
 const nomEpisode = (e) => `${t('episode')} ${e.numero}, ${selonLangue(e, 'titre')}`;
 
-// Une case par épisode : allumée s'il est vu. Et, repliée dessous, la liste qui mène à chaque épisode.
+// « E01 · 14 oct. 2026 »
+const numeroEtDate = (e) => [`E${String(e.numero).padStart(2, '0')}`, e.date_diffusion && dateCourte(e.date_diffusion)].filter(Boolean).join(' · ');
+
+const coche = (attribut, nom) => `<button type="button" class="coche" ${attribut} aria-label="${sur(nom)}, ${t('vu').toLowerCase()}">${dessin('coche')}</button>`;
+
+// Une ligne par épisode, comme sur l'image donnée par M : la ligne mène à l'épisode, le ✓ à droite
+// le marque comme vu. Celui de la saison les marque tous.
 function dessinerSaison(fiche, numero, liste, nombres, estOuverte) {
-  const n = liste.reduce((somme, e) => somme + (nombres.get(e.id) || 0), 0);
+  const nom = `${t('saison')} ${numero}`;
   return `
-    <details class="saison" id="saison-${numero}" ${estOuverte('saison-' + numero) ? 'open' : ''}>
-      <summary>${t('saison')} ${numero} <span class="discret" data-compte="${numero}"></span></summary>
-      <div class="cases" role="group" aria-label="${t('saison')} ${numero}">${liste.map((e) => (diffuse(e)
-        ? `<button type="button" class="case" data-case="${e.id}" aria-label="${sur(nomEpisode(e))}">${e.numero}</button>`
-        : `<button type="button" class="case" disabled aria-label="${sur(nomEpisode(e))}, ${t('prevuLe')} ${dateLisible(e.date_diffusion)}">${e.numero}</button>`)).join('')}</div>
-      <details class="photos" id="photos-${numero}" ${estOuverte('photos-' + numero) ? 'open' : ''}>
-        <summary>${t('photosEtDiscussions')}${n ? ` · ${combien(n, 'publication')}` : ''}</summary>
-        <ul class="liste">${liste.map((e) => `
-          <li><a class="ligne-episode" href="#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}">
-            ${photo(e.photo, 'w300')}
-            <span class="ligne-texte">${e.numero}. ${sur(selonLangue(e, 'titre'))}
-              ${diffuse(e) ? '' : `<span class="discret">${t('prevuLe')} ${dateLisible(e.date_diffusion)}</span>`}
-              ${nombres.has(e.id) ? `<span class="discret">${combien(nombres.get(e.id), 'publication')}</span>` : ''}
-            </span>
-          </a></li>`).join('')}</ul>
-      </details>
+    <details class="saison saison-episodes" id="saison-${numero}" ${estOuverte('saison-' + numero) ? 'open' : ''}>
+      <summary><span class="saison-nom">${nom}${dessin('bas')}</span>
+        <span class="discret" data-compte="${numero}"></span>
+        ${liste.some(diffuse) ? coche(`data-saison="${numero}"`, nom) : ''}
+        <span class="avancee" data-avancee="${numero}"></span></summary>
+      <ul class="liste">${liste.map((e) => `
+        <li class="episode"><a class="ligne-episode" href="#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}">
+          ${photo(e.photo, 'w300') || '<span class="photo"></span>'}
+          <span class="ligne-texte">${sur(selonLangue(e, 'titre') || `${t('episode')} ${e.numero}`)}
+            <span class="discret">${numeroEtDate(e)}</span>
+            ${nombres.has(e.id) ? `<span class="discret">${combien(nombres.get(e.id), 'publication')}</span>` : ''}
+          </span></a>
+          ${diffuse(e) ? coche(`data-episode-vu="${e.id}"`, nomEpisode(e)) : ''}</li>`).join('')}</ul>
     </details>`;
 }
 
-function brancherCases(fiche, saisons) {
+// Redessine tant que cet élément est à l'écran, dès qu'un épisode est marqué ou retiré.
+function suivreVus(element, dessiner) {
+  const suivre = () => {
+    if (element?.isConnected) dessiner();
+    else document.removeEventListener('vus', suivre);
+  };
+  document.addEventListener('vus', suivre);
+}
+
+// Marque ces épisodes. Si celui d'avant n'est pas vu, demande s'il faut valider aussi les précédents.
+// « sortis » : tous les épisodes déjà diffusés de la série.
+function marquerEtDemander(sortis, liste, seulement) {
+  const marquer = (ceux) => changerEpisodes(ceux.map((e) => e.id), true);
+  marquer(liste);
+  const [e] = liste;
+  const avant = sortis.slice(0, sortis.findIndex((x) => x.id === e.id));
+  if (!avant.length || episodeVu(avant.at(-1).id)) return;
+  const ici = avant.filter((x) => x.saison === e.saison);
+  const [premier, dernier] = [ici[0]?.numero, ici.at(-1)?.numero];
+  const choix = [
+    ici.length && { cle: 'saison', nom: t(premier === dernier ? 'ouiEpisode' : 'ouiEpisodes').replace('{a}', premier).replace('{b}', dernier) },
+    avant.some((x) => x.saison !== e.saison && !episodeVu(x.id)) && { cle: 'tout', nom: t('ouiToutAvant') },
+    { cle: 'non', nom: t(seulement) }
+  ].filter(Boolean);
+  choisirEnBas(t('validerPrecedents'), choix, (cle) => {
+    if (cle !== 'non') marquer(cle === 'tout' ? avant : ici);
+  }, true);
+}
+
+function brancherEpisodes(fiche, saisons) {
   const app = document.getElementById('app');
   const sortis = [...saisons.values()].flat().filter(diffuse);
-  if (!sortis.length) return;
+  const tousVus = (liste) => liste.length > 0 && liste.every((e) => episodeVu(e.id));
 
-  // Les cases et le compte de chaque saison (« 4 / 10 »).
+  // Les ✓, le compte de chaque saison (« 4/10 ») et la barre qui avance avec lui.
   const allumer = () => {
-    app.querySelectorAll('[data-case]').forEach((c) => c.setAttribute('aria-pressed', episodeVu(Number(c.dataset.case))));
-    app.querySelectorAll('[data-compte]').forEach((zone) => {
-      const liste = saisons.get(Number(zone.dataset.compte));
+    app.querySelectorAll('[data-episode-vu]').forEach((c) => c.setAttribute('aria-pressed', episodeVu(Number(c.dataset.episodeVu))));
+    app.querySelectorAll('[data-saison]').forEach((c) => c.setAttribute('aria-pressed', tousVus(saisons.get(Number(c.dataset.saison)).filter(diffuse))));
+    for (const [numero, liste] of saisons) {
       const vus = liste.filter((e) => episodeVu(e.id)).length;
-      zone.textContent = vus ? `${vus} / ${liste.length}` : '';
-    });
-  };
-  const changer = async (liste, oui) => {
-    const enregistre = changerEpisodes(liste.map((e) => e.id), oui);
-    allumer();
-    if (!(await enregistre)) allumer();
+      app.querySelector(`[data-compte="${numero}"]`).textContent = `${vus}/${liste.length}`;
+      app.querySelector(`[data-avancee="${numero}"]`).style.setProperty('--part', vus / liste.length);
+    }
   };
   allumer();
+  suivreVus(app.querySelector('.saison-episodes'), allumer);
 
-  app.querySelectorAll('.cases').forEach((cases) => cases.addEventListener('click', (evenement) => {
-    const touchee = evenement.target.closest('[data-case]');
+  app.querySelectorAll('.saison-episodes').forEach((saison) => saison.addEventListener('click', (evenement) => {
+    const touchee = evenement.target.closest('.coche');
     if (!touchee) return;
-    const e = sortis.find((x) => x.id === Number(touchee.dataset.case));
-    if (episodeVu(e.id)) { changer([e], false); return; }
-    changer([e], true);
-    // L'épisode juste avant n'est pas vu : on demande s'il faut valider aussi les précédents.
-    const avant = sortis.slice(0, sortis.indexOf(e));
-    if (!avant.length || episodeVu(avant.at(-1).id)) return;
-    const ici = avant.filter((x) => x.saison === e.saison);
-    const [premier, dernier] = [ici[0]?.numero, ici.at(-1)?.numero];
-    const choix = [
-      ici.length && { cle: 'saison', nom: t(premier === dernier ? 'ouiEpisode' : 'ouiEpisodes').replace('{a}', premier).replace('{b}', dernier) },
-      avant.some((x) => x.saison !== e.saison && !episodeVu(x.id)) && { cle: 'tout', nom: t('ouiToutAvant') },
-      { cle: 'non', nom: t('nonSeulement') }
-    ].filter(Boolean);
-    choisirEnBas(t('validerPrecedents'), choix, (cle) => {
-      if (cle !== 'non') changer(cle === 'tout' ? avant : ici, true);
-    }, true);
+    evenement.preventDefault(); // le ✓ de la saison ne doit pas la replier
+    const { episodeVu: numero } = touchee.dataset;
+    const liste = numero ? sortis.filter((e) => e.id === Number(numero))
+      : saisons.get(Number(touchee.dataset.saison)).filter(diffuse);
+    if (tousVus(liste)) changerEpisodes(liste.map((e) => e.id), false);
+    else marquerEtDemander(sortis, liste, numero ? 'nonSeulement' : 'nonSeulementSaison');
   }));
 
   const retenir = () => depliees.set(fiche.adresse, new Set([...app.querySelectorAll('details[id][open]')].map((d) => d.id)));
@@ -469,7 +488,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const publications = remplirPublications(fiche);
   brancherFavori(fiche, autour);
   brancherVu(fiche);
-  brancherCases(fiche, saisons);
+  brancherEpisodes(fiche, saisons);
 
   if (saisonOuverte && !page.redessine && !page.retour) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
   document.getElementById('retirer')?.addEventListener('click', async () => {
@@ -527,36 +546,70 @@ function brancherVu(fiche) {
   });
 }
 
+const deuxChiffres = (n) => String(n).padStart(2, '0');
+
+// Un épisode : la feuille qui monte du bas (voir navigation.js). Déroulé demandé par M :
+// marquer comme vu, puis ouvrir la discussion, avec un avertissement si l'épisode n'est pas vu.
 export async function ecranEpisode(page, adresse, saison, numero) {
+  const fiche = await uneFiche(adresse);
+  if (!fiche) return introuvable(page);
+  const [episode, episodes, nombres] = await Promise.all([
+    unEpisode(fiche.id, saison, numero), lesEpisodes(fiche.id), publicationsParEpisode(fiche.id), chargerVus()
+  ]);
+  if (!episode) return introuvable(page);
+  const rang = episodes.findIndex((e) => e.id === episode.id);
+  const niveau = (e) => `#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}`;
+  const voisin = (e, nom, classe) => (e
+    ? `<button type="button" class="voisin ${classe}" data-voisin="${niveau(e)}" aria-label="${t(nom)}">${dessin('bas')}</button>` : '<span class="voisin"></span>');
+  const apercu = episode.photo ? `style="background-image: url(https://image.tmdb.org/t/p/w300${sur(episode.photo)})"` : '';
+  if (!page.montrer(`
+    <div class="photo" ${apercu}>${photo(episode.photo, 'w780')}</div>
+    <div class="feuille-contenu">
+      <a class="feuille-serie" href="#/oeuvre/${sur(fiche.adresse)}">${afficheDe(fiche)}<span>${sur(selonLangue(fiche, 'titre'))}</span></a>
+      <p class="feuille-numero">${voisin(episodes[rang - 1], 'episodePrecedent', 'voisin-avant')}
+        <strong>S${deuxChiffres(saison)} E${deuxChiffres(numero)}</strong>
+        ${voisin(episodes[rang + 1], 'episodeSuivant', 'voisin-apres')}</p>
+      <p class="discret feuille-titre">${sur(selonLangue(episode, 'titre'))}</p>
+      ${diffuse(episode) ? '<button type="button" class="marquer"></button>' : ''}
+      <h2 class="sous-titre">${t('infosEpisode')}</h2>
+      <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
+      <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
+      <button type="button" class="ligne-lien vers-discussion"><span>${t('publications')}</span>
+        <span class="discret">${nombres.get(episode.id) || 0}</span></button>
+    </div>`)) return;
+
+  const feuille = document.querySelector('.feuille:not(.part)');
+  const bouton = feuille.querySelector('.marquer');
+  const dessiner = () => {
+    if (!bouton) return;
+    bouton.textContent = t(episodeVu(episode.id) ? 'dejaVu' : 'marquerVu');
+    bouton.setAttribute('aria-pressed', episodeVu(episode.id));
+  };
+  dessiner();
+  suivreVus(feuille.querySelector('.feuille-contenu'), dessiner);
+  bouton?.addEventListener('click', () => {
+    if (episodeVu(episode.id)) changerEpisodes([episode.id], false);
+    else marquerEtDemander(episodes.filter(diffuse), [episode], 'nonSeulement');
+  });
+  feuille.querySelectorAll('[data-voisin]').forEach((b) => b.addEventListener('click', () => changerSurPlace(b.dataset.voisin)));
+  feuille.querySelector('.vers-discussion').addEventListener('click', () =>
+    prevenirSpoiler(episode, () => { location.hash = niveau(episode) + '/discussion'; }));
+}
+
+// Les publications d'un épisode, sur leur propre page.
+export async function ecranDiscussion(page, adresse, saison, numero) {
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
   const [episode] = await Promise.all([unEpisode(fiche.id, saison, numero), chargerVus()]);
   if (!episode) return introuvable(page);
   if (!page.montrer(`
-    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}/saison-${saison}">${sur(selonLangue(fiche, 'titre'))}</a></p>
-    ${photo(episode.photo, 'w780')}
-    <p class="discret">${t('saison')} ${saison} · ${t('episode')} ${numero}</p>
+    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}/saison-${saison}/episode-${numero}">${sur(selonLangue(fiche, 'titre'))} · S${deuxChiffres(saison)} E${deuxChiffres(numero)}</a></p>
     <h1 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h1>
-    <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
-    <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
     <div id="discussion"></div>`)) return;
-
-  // La discussion d'un épisode pas encore vu reste cachée derrière une question.
   const zone = document.getElementById('discussion');
   function montrerDiscussion() {
-    if (diffuse(episode) && !episodeVu(episode.id)) {
-      poserQuestion(zone, episode.id, montrerDiscussion);
-      return null;
-    }
-    zone.innerHTML = `
-      <p class="actions-episode">${boutonPublier(fiche, episode)}
-        ${diffuse(episode) ? `<button type="button" class="bouton-favori" id="vu" aria-pressed="true">${t('dejaVu')}</button>` : ''}</p>
-      ${blocPublications()}`;
-    document.getElementById('vu')?.addEventListener('click', async () => {
-      const enregistre = changerEpisodes([episode.id], false);
-      montrerDiscussion();
-      if (!(await enregistre) && zone.isConnected) montrerDiscussion();
-    });
+    if (!peutLire(episode)) { poserQuestion(zone, episode.id, montrerDiscussion); return null; }
+    zone.innerHTML = boutonPublier(fiche, episode) + blocPublications();
     return remplirPublications(fiche, episode);
   }
   await montrerDiscussion();

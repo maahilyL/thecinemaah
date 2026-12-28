@@ -21,7 +21,7 @@ import {
 import { piluleAudience, choisirAudience } from './fenetre.js';
 import { poser, apparaitre } from './passage.js';
 import { cartesVides } from './squelette.js';
-import { chargerVus, aCacher, poserQuestion } from './vus.js';
+import { chargerVus, aCacher, peutLire, poserQuestion } from './vus.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
@@ -82,6 +82,9 @@ const gardeesEnRoute = new Set();
 export const adresseNiveau = (oeuvre, episode) => `oeuvre/${oeuvre.adresse}`
   + (episode ? `/saison-${episode.saison}/episode-${episode.numero}` : '');
 
+// Là où se lisent les publications : au bas d'une fiche, ou dans la discussion d'un épisode.
+export const adresseDiscussion = (oeuvre, episode) => adresseNiveau(oeuvre, episode) + (episode ? '/discussion' : '');
+
 function etiquette(p) {
   if (p.blocs) return `<a class="etiquette" href="#/watchlist">${t('watchlist')}</a>`;
   const precision = p.episodes
@@ -124,7 +127,7 @@ function sansDevoiler(p) {
 function carte(p, adresses, avecEtiquette) {
   const n = p.commentaires[0]?.count || 0;
   return `<article class="publication">
-    ${aCacher(p) ? sansDevoiler(p) : `
+    ${avecEtiquette && aCacher(p) ? sansDevoiler(p) : `
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses) : ''}
@@ -320,7 +323,7 @@ export async function ecranPublication(page, id) {
   ]);
 
   // Un épisode pas encore vu : la question d'abord, la publication ensuite.
-  if (!aCacher(p)) return dessiner();
+  if (!aCacher(p) || peutLire(p.episodes)) return dessiner();
   if (page.montrer(`${sansDevoiler(p)}<div id="question"></div>`)) {
     poserQuestion(document.getElementById('question'), p.episodes.id, dessiner);
   }
@@ -434,7 +437,7 @@ export async function ecranPublication(page, id) {
           const reste = p.blocs && lireBrouillonDeBlocs(await ouvrirBrouillon('watchlist/' + id));
           await supprimerPublication(id, [...new Set([...imagesDe(p), ...(reste ? imagesDesBlocs(reste.blocs) : [])])]);
           if (reste) finirBrouillon('watchlist/' + id);
-          remplacer('#/' + (p.blocs ? 'watchlist' : adresseNiveau(p.oeuvres, p.episodes)));
+          remplacer('#/' + (p.blocs ? 'watchlist' : adresseDiscussion(p.oeuvres, p.episodes)));
         } else {
           await supprimerCommentaire(cible);
           await rechargerCommentaires();
