@@ -19,6 +19,9 @@ export function affiche(chemin, titre) {
   return `<img class="affiche" src="https://image.tmdb.org/t/p/w342${sur(chemin)}" alt="" loading="lazy">`;
 }
 
+export const afficheAdresse = (fiche) => fiche.image_url
+  || (selonLangue(fiche, 'affiche') && `https://image.tmdb.org/t/p/w342${selonLangue(fiche, 'affiche')}`);
+
 // L'affiche d'une fiche : celle de TMDB, ou l'image d'une entrée libre.
 export function afficheDe(fiche) {
   if (fiche.image_url) return `<img class="affiche" src="${sur(fiche.image_url)}" alt="" loading="lazy">`;
@@ -52,6 +55,8 @@ export function introuvable(page, phrase = 'ficheIntrouvable') {
 // Revient voir s'il y a du nouveau tant que l'écran est ouvert : toutes les
 // 20 secondes, et tout de suite quand la personne revient dans l'appli.
 let arreter = null;
+let passerMaintenant = null;
+export const regarderMaintenant = () => passerMaintenant?.();
 
 export function surveiller(element, verifier, attente = 20000) {
   arreter?.();
@@ -67,10 +72,11 @@ export function surveiller(element, verifier, attente = 20000) {
   };
   const minuterie = setInterval(passer, attente);
   document.addEventListener('visibilitychange', passer);
+  passerMaintenant = passer;
   const fin = () => {
     clearInterval(minuterie);
     document.removeEventListener('visibilitychange', passer);
-    if (arreter === fin) arreter = null;
+    if (arreter === fin) arreter = passerMaintenant = null;
   };
   arreter = fin;
 }

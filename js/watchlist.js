@@ -5,7 +5,7 @@ import {
   publicationsWatchlist, unePublication, publierBlocs, modifierBlocs, prevenir,
   envoyerImage, effacerImages, adressesImages,
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
-} from './donnees.js';
+} from './memoire.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, selonLangue, introuvable, affiche } from './commun.js';
 import { reduireImage } from './images.js';
@@ -19,7 +19,7 @@ export function ecranWatchlist(page) {
     <h1 class="titre-page">${t('watchlist')}</h1>
     ${page.admin ? `<a class="bouton" href="#/watchlist/publier">${t('publier')}</a>` : ''}
     <div id="publications"></div>`)) {
-    remplir(document.getElementById('publications'), publicationsWatchlist, false, t('watchlistVide'));
+    return remplir(document.getElementById('publications'), publicationsWatchlist, false, t('watchlistVide'));
   }
 }
 

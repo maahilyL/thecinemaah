@@ -37,6 +37,7 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  overflow-x: clip; /* un écran qui arrive par le côté n'élargit pas la page */
 }
 
 .pied {
@@ -170,11 +171,12 @@ button.lien {
   overflow-wrap: anywhere;
 }
 
-/* l'en-tête reste en haut quand on fait défiler : retour, loupe et cloche toujours à portée */
 .ecran-fil {
-  padding-top: 0;
+  flex: 1 0 auto;
+  background: var(--couleur-fond);
 }
 
+/* l'en-tête reste en haut quand on fait défiler : retour, loupe et cloche toujours à portée */
 .entete {
   position: sticky;
   z-index: 5;
@@ -182,7 +184,9 @@ button.lien {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  margin: 0 calc(-1 * var(--marge)) 1.5rem;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0 auto;
   padding: 0.5rem var(--marge);
   border-bottom: 1px solid var(--couleur-bord);
   background: var(--couleur-fond);
@@ -265,8 +269,8 @@ button.lien {
 }
 
 /* la place de la barre, pour que rien ne reste caché dessous */
-body:has(#barre:not([hidden])) #app {
-  padding-bottom: 4.5rem;
+body.avec-barre .ecran-fil {
+  padding-bottom: calc(4.5rem + var(--marge));
 }
 
 #barre a {
@@ -734,6 +738,8 @@ a.bouton {
 .images img {
   display: block;
   width: 100%;
+  aspect-ratio: var(--format, auto);
+  background: var(--couleur-champ);
   border-radius: 0.4rem;
 }
 
@@ -1095,14 +1101,70 @@ button.secondaire {
   min-width: 0;
 }
 
-/* --- Le passage d'un écran à l'autre : l'en-tête et la barre ne bougent pas --- */
+/* --- Le passage d'un écran à l'autre (js/passage.js) : l'en-tête et la barre ne bougent pas --- */
 
-.vient-de-droite > :not(.entete) { animation: glisse-de-droite 0.35s var(--souple) backwards; }
-.vient-de-gauche > :not(.entete) { animation: glisse-de-gauche 0.35s var(--souple) backwards; }
-.apparait > :not(.entete) { animation: apparait 0.25s ease-out backwards; }
+/* l'écran qui arrive, par-dessus celui qui part */
+.entrant {
+  position: relative;
+  z-index: 2;
+  will-change: transform, opacity;
+}
 
-@keyframes glisse-de-droite { from { opacity: 0; transform: translateX(2.5rem); } }
-@keyframes glisse-de-gauche { from { opacity: 0; transform: translateX(-2.5rem); } }
+/* l'écran qui part, le temps du mouvement */
+.sortant {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sortant .ecran {
+  min-height: 100%;
+  will-change: transform, opacity;
+}
+
+/* au retour, c'est l'écran qui part qui est au-dessus */
+.sortant-dessus {
+  z-index: 3;
+}
+
+/* --- La forme de l'écran, en attendant son contenu (js/squelette.js) --- */
+
+.os,
+.os-champ {
+  display: block;
+  height: 0.9em;
+  margin: 0.55em 0;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+}
+
+.os-champ {
+  height: 3.2rem;
+  margin: 1rem 0;
+}
+
+.os-ligne {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+/* une image qui n'est pas encore arrivée */
+img {
+  transition: opacity 0.3s ease-out;
+}
+
+img.en-chemin {
+  opacity: 0;
+}
+
+/* le bouton ↻ tourne le temps de la réponse */
+.tourne span {
+  animation: tourne 0.8s linear infinite;
+}
+
+@keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes apparait { from { opacity: 0; } }
 @keyframes disparait { to { opacity: 0; } }
 @keyframes monte { from { transform: translateY(100%); } }
@@ -1111,7 +1173,7 @@ button.secondaire {
 /* --- La fenêtre et les volets, qui montent du bas --- */
 
 /* ce qui est dessous ne défile plus */
-html:has(dialog[open]:not(.part)) {
+html.fige {
   overflow: hidden;
 }
 

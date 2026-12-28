@@ -8,7 +8,7 @@ import {
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
   prevenir, envoyerMessage, lireCommentaires, lusPar,
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
-} from './donnees.js';
+} from './memoire.js';
 import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller, dessin } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
@@ -19,6 +19,8 @@ import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
 import { piluleAudience, choisirAudience } from './fenetre.js';
+import { poser, apparaitre } from './passage.js';
+import { cartesVides } from './squelette.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
@@ -54,19 +56,25 @@ async function chargerGardees(ids) {
 const boutonGarder = (id) => `<button type="button" class="lien" data-garder="${id}"
   aria-pressed="${gardees.has(id)}">${t(gardees.has(id) ? 'dejaEnregistre' : 'garder')}</button>`;
 
+// Le bouton change sous le doigt ; en cas de panne, il revient comme avant.
 async function basculerGarde(bouton) {
   const id = Number(bouton.dataset.garder);
-  bouton.disabled = true;
-  try {
-    if (gardees.has(id)) { await retirerEnregistrement(id); gardees.delete(id); }
-    else { await enregistrerPublication(id); gardees.add(id); }
-    bouton.outerHTML = boutonGarder(id);
-  } catch (erreur) {
+  if (gardeesEnRoute.has(id)) return;
+  gardeesEnRoute.add(id);
+  const avant = gardees.has(id);
+  const mettre = (oui) => {
+    gardees[oui ? 'add' : 'delete'](id);
+    document.querySelectorAll(`[data-garder="${id}"]`).forEach((b) => { b.outerHTML = boutonGarder(id); });
+  };
+  mettre(!avant);
+  try { await (avant ? retirerEnregistrement : enregistrerPublication)(id); } catch (erreur) {
     console.warn('enregistrer', erreur && erreur.message);
-    bouton.disabled = false;
+    mettre(avant);
     alert(t('petitProbleme'));
   }
+  gardeesEnRoute.delete(id);
 }
+const gardeesEnRoute = new Set();
 
 // --- Afficher des publications ---
 
@@ -121,12 +129,19 @@ function carte(p, adresses, avecEtiquette) {
   </article>`;
 }
 
+const LOT = 20;
+
+// Combien de fois on a demandé « plus anciennes » dans l'écran affiché : en y revenant, on les retrouve.
+const suites = {};
+export function oublierSuite() { delete suites[location.hash]; }
+
 // Remplit une zone avec des publications, un bouton pour voir les plus anciennes,
 // et la garde à jour tant qu'elle est à l'écran. « aussi » : à rafraîchir en même temps.
 export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
-  const LOT = 20;
   let affiche = ''; // ce qui est montré, pour savoir si quelque chose a changé
   let ancienneOuverte = false;
+  let suite = null; // montre les plus anciennes
+  const ici = location.hash;
 
   async function dessiner(liste, avant) {
     const [adresses] = await Promise.all([
@@ -139,17 +154,31 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
     else {
       affiche = JSON.stringify(liste);
-      zone.innerHTML = liste.length ? '' : `<p class="explication">${phraseVide}</p>`;
     }
-    zone.insertAdjacentHTML('beforeend',
-      liste.map((p) => carte(p, adresses, avecEtiquette)).join('')
-      + (liste.length === LOT ? `<button type="button" class="lien plus-anciennes">${t('plusAnciennes')}</button>` : ''));
+    const html = liste.map((p) => carte(p, adresses, avecEtiquette)).join('')
+      + (liste.length === LOT ? `<button type="button" class="lien plus-anciennes">${t('plusAnciennes')}</button>` : '');
+    const attendait = zone.querySelector('.os');
+    if (avant) {
+      const dejaLa = zone.children.length;
+      zone.insertAdjacentHTML('beforeend', html);
+      apparaitre([...zone.children].slice(dejaLa));
+    } else {
+      poser(zone, html || `<p class="explication">${phraseVide}</p>`);
+      if (attendait) apparaitre(zone.children);
+    }
     const bouton = zone.querySelector('.plus-anciennes');
-    bouton?.addEventListener('click', async () => {
-      bouton.disabled = true;
+    if (bouton) suite = async () => {
       ancienneOuverte = true;
       const derniere = liste.at(-1);
-      try { await dessiner(await charger(LOT, derniere), derniere); } catch (erreur) {
+      await dessiner(await charger(LOT, derniere), derniere);
+    };
+    else suite = null;
+    bouton?.addEventListener('click', async () => {
+      bouton.disabled = true;
+      try {
+        await suite();
+        suites[ici] = (suites[ici] || 0) + 1;
+      } catch (erreur) {
         console.warn('suite', erreur && erreur.message);
         bouton.disabled = false;
       }
@@ -160,9 +189,10 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
     const bouton = e.target.closest('[data-garder]');
     if (bouton) basculerGarde(bouton);
   });
-  zone.innerHTML = `<p class="explication">${t('chargement')}</p>`;
+  if (!zone.children.length) zone.innerHTML = cartesVides();
   try {
     await dessiner(await charger(LOT));
+    for (let n = suites[ici] || 0; n > 0 && suite; n--) await suite();
   } catch (erreur) {
     console.warn('publications', erreur && erreur.message);
     zone.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
@@ -184,18 +214,18 @@ export const blocPublications = () => '<section class="publications"><div id="pu
 
 export function remplirPublications(oeuvre, episode) {
   const zone = document.getElementById('publications');
-  if (zone) {
-    remplir(zone, (n, avant) => publicationsDe(oeuvre.id, episode ? episode.id : null, n, avant),
-      false, t('discussionVide'));
-  }
+  return zone && remplir(zone, (n, avant) => publicationsDe(oeuvre.id, episode ? episode.id : null, n, avant),
+    false, t('discussionVide'));
 }
 
 export function remplirEnregistrees(membre, phraseVide) {
-  remplir(document.getElementById('publications'),
+  return remplir(document.getElementById('publications'),
     (n, avant) => publicationsEnregistrees(membre, n, avant), true, phraseVide);
 }
 
 export async function ecranFil(page) {
+  // La une et le fil sont demandés ensemble. Une panne du fil est traitée par « remplir ».
+  publicationsDuFil(LOT).catch(() => {});
   const une = await preparerLaUne({ chargerPseudos, nomDe });
   if (page.montrer(`
     <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
@@ -244,6 +274,8 @@ export function formulairePseudo(zone, page, apres) {
 // --- Une publication et ses commentaires ---
 
 export async function ecranPublication(page, id) {
+  // Demandés tout de suite, sans attendre la publication : ils serviront juste après.
+  for (const avance of [commentairesDe(id), ouvrirBrouillon('publication/' + id)]) avance.catch(() => {});
   const p = await unePublication(id);
   if (!p) return introuvable(page, 'publicationIntrouvable');
   const cleBrouillon = 'publication/' + id;
@@ -305,12 +337,12 @@ export async function ecranPublication(page, id) {
   const zone = document.getElementById('zone-commenter');
 
   function dessinerCommentaires() {
-    liste.innerHTML = commentaires.length ? commentaires.map((c) => `
+    poser(liste, commentaires.length ? commentaires.map((c) => `
       <article class="commentaire" data-bloc>
         ${signature(c, c.cree_le, c.modifie_le, c.lu)}
         <p class="texte">${sur(c.texte)}</p>
         ${actions('commentaire', c)}
-      </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`;
+      </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`);
   }
   dessinerCommentaires();
   marquerLus();

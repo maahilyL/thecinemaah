@@ -47,6 +47,10 @@ export async function connexionActuelle() {
 let monId = null;
 let suisAdministratrice = false;
 
+// Le rôle de la dernière visite, en attendant que maFiche() le confirme. Il ne sert qu'à
+// demander le fil plus tôt : ce sont les règles de la base qui décident de ce qu'on a le droit de lire.
+export function supposerRole(role) { suisAdministratrice = role === 'administratrice'; }
+
 // La fiche de la personne connectée dans la table des membres
 // (numéro, adresse mail, rôle, pseudo, langue, réglages), ou null si elle n'y est plus.
 export async function maFiche() {
@@ -70,6 +74,7 @@ export async function enregistrerLangue(langue) {
 }
 
 export async function seDeconnecter() {
+  adressesDonnees.clear();
   await supabase.auth.signOut();
 }
 
@@ -359,9 +364,10 @@ export async function unePublication(id) {
   return data;
 }
 
-// Range une image et donne son chemin.
+// Range une image et donne son chemin. Le nom du fichier finit par sa taille (« -1600x1200.jpg ») :
+// l'appli lui garde sa place à l'écran avant de l'avoir reçue, et la page ne saute pas.
 export async function envoyerImage(image, dossier) {
-  const chemin = `${dossier}/${crypto.randomUUID()}.jpg`;
+  const chemin = `${dossier}/${crypto.randomUUID()}${image.format ? '-' + image.format : ''}.jpg`;
   const { error } = await supabase.storage.from('images')
     .upload(chemin, image, { contentType: 'image/jpeg', cacheControl: '31536000' });
   if (error) throw error;
@@ -460,14 +466,22 @@ export async function retrouverLien(lien) {
 
 // --- Les images : rangement privé, on demande des adresses valables une heure ---
 
+// Les adresses déjà données resservent pendant 50 minutes : la même adresse, c'est une
+// image que le téléphone n'a pas à télécharger une deuxième fois.
+const adressesDonnees = new Map(); // chemin → { adresse, jusqua }
+
 export async function adressesImages(chemins) {
-  if (!chemins.length) return new Map();
-  const { data, error } = await supabase.storage.from('images').createSignedUrls(chemins, 3600);
-  if (error) {
-    console.warn('images', error.message); // le texte reste lisible sans les images
-    return new Map();
+  const maintenant = Date.now();
+  const manquantes = [...new Set(chemins)].filter((c) => !(adressesDonnees.get(c)?.jusqua > maintenant));
+  if (manquantes.length) {
+    const { data, error } = await supabase.storage.from('images').createSignedUrls(manquantes, 3600);
+    if (error) console.warn('images', error.message); // le texte reste lisible sans les images
+    else for (const i of data) {
+      if (i.signedUrl) adressesDonnees.set(i.path, { adresse: i.signedUrl, jusqua: maintenant + 50 * 60 * 1000 });
+    }
   }
-  return new Map(data.filter((i) => i.signedUrl).map((i) => [i.path, i.signedUrl]));
+  return new Map(chemins.filter((c) => adressesDonnees.get(c)?.jusqua > maintenant)
+    .map((c) => [c, adressesDonnees.get(c).adresse]));
 }
 
 export async function effacerImages(chemins) {

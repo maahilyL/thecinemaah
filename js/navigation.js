@@ -13,6 +13,7 @@ const visites = []; // l'adresse de chaque rang, tant que l'appli reste ouverte
 
 // À appeler à chaque affichage. Répond :
 //   arriere  vrai si on revient à un écran déjà visité, et « hauteur », où on en était dans la page
+//   depuis   l'écran d'où l'on vient
 //   refaire  vrai si l'écran d'avant a changé quelque chose (envoi, retrait) : il faut redessiner
 export function noterPassage() {
   const avant = rang;
@@ -25,8 +26,27 @@ export function noterPassage() {
   }
   remplacement = false;
   visites[rang] = location.hash;
-  const reponse = { arriere: rang < avant, hauteur: hauteurs[rang] || 0, refaire };
+  const reponse = {
+    arriere: rang < avant, hauteur: hauteurs[rang] || 0, refaire, depuis: (visites[avant] || '').replace('#/', '')
+  };
   refaire = false;
+  return reponse;
+}
+
+// En glissant le doigt depuis le bord, l'iPhone fait lui-même le mouvement de retour :
+// l'appli ne doit pas en ajouter un deuxième.
+let natif = false;
+let bord = 0;
+document.addEventListener('touchstart', (e) => {
+  const x = e.touches[0].clientX;
+  bord = x < 30 || x > window.innerWidth - 30 ? Date.now() : 0;
+}, { passive: true });
+window.addEventListener('popstate', (e) => {
+  natif = e.hasUAVisualTransition ?? Date.now() - bord < 1500;
+});
+export function gesteNatif() {
+  const reponse = natif;
+  natif = false;
   return reponse;
 }
 

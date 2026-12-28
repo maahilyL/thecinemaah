@@ -3,11 +3,17 @@
 
 import { t } from './textes.js';
 import { sur, dessin } from './commun.js';
+import { immobile } from './passage.js';
 
 let fenetre = null;
 const volets = new Set();
 
-const immobile = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Quelqu'un a déjà écrit ou choisi quelque chose dans la fenêtre.
+let touchee = false;
+export const fenetreTouchee = () => touchee;
+
+// Ce qui est dessous ne défile plus tant qu'une fenêtre ou un volet est ouvert.
+const figer = () => document.documentElement.classList.toggle('fige', Boolean(fenetre) || volets.size > 0);
 
 // Laisse redescendre, puis retire de la page.
 function descendre(dialogue) {
@@ -31,16 +37,19 @@ export function ouvrirFenetre(titre, revenir) {
       </header>
       <div class="fenetre-corps"></div>`;
     const celle = fenetre;
+    touchee = false;
+    for (const quoi of ['input', 'click']) fenetre.addEventListener(quoi, () => { touchee = true; });
     fenetre.querySelector('.fenetre-fermer').addEventListener('click', () => revenir());
     // La touche Échap, ou le bouton retour d'Android.
     fenetre.addEventListener('cancel', (e) => { if (e.target === celle) { e.preventDefault(); revenir(); } });
     fenetre.addEventListener('close', (e) => { if (e.target === celle && celle === fenetre) revenir(); });
     document.body.append(fenetre);
     fenetre.showModal();
+    figer();
   }
   fermerVolets();
   fenetre.querySelector('h1').textContent = titre;
-  remplirFenetre(`<p class="explication">${t('chargement')}</p>`);
+  remplirFenetre(`<p class="invisible" role="status">${t('chargement')}</p>`);
 }
 
 // Ce qui porte « data-action » (le bouton d'envoi) se place en haut à droite.
@@ -59,6 +68,7 @@ export function fermerFenetre() {
   const celle = fenetre;
   fenetre = null;
   fermerVolets();
+  figer();
   descendre(celle);
   return true;
 }
@@ -76,7 +86,9 @@ export function ouvrirVolet(titre, contenu, { grand = false, titreVisible = true
   const volet = {
     zone: dialogue.querySelector('.volet-zone'),
     fermer() {
-      if (volets.delete(volet)) descendre(dialogue);
+      if (!volets.delete(volet)) return;
+      figer();
+      descendre(dialogue);
     }
   };
   dialogue.addEventListener('click', (e) => { if (e.target === dialogue) volet.fermer(); });
@@ -85,6 +97,7 @@ export function ouvrirVolet(titre, contenu, { grand = false, titreVisible = true
   volets.add(volet);
   document.body.append(dialogue);
   dialogue.showModal();
+  figer();
   return volet;
 }
 

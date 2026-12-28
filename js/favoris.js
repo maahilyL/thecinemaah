@@ -1,7 +1,7 @@
 // Les favoris des autres membres, et les publications enregistrées.
 // Mes propres favoris sont dans le profil (profil.js).
 
-import { favorisDe, membresAvecFavoris, membresAvecEnregistrements, lesPseudos } from './donnees.js';
+import { favorisDe, membresAvecFavoris, membresAvecEnregistrements, lesPseudos } from './memoire.js';
 import { t } from './textes.js';
 import { sur } from './commun.js';
 import { grille } from './fiches.js';
@@ -39,7 +39,7 @@ export async function ecranEnregistres(page, qui) {
     const nom = await nomDuMembre(qui);
     if (page.montrer(`
       <h1 class="titre-page">${sur(t('enregistresDe').replace('{nom}', () => nom))}</h1>
-      <div id="publications"></div>`)) remplirEnregistrees(qui, t('rienDEnregistreIci'));
+      <div id="publications"></div>`)) await remplirEnregistrees(qui, t('rienDEnregistreIci'));
     return;
   }
   // La base ne répond ici qu'à l'administratrice ; les autres ne voient que les leurs.
@@ -49,5 +49,5 @@ export async function ecranEnregistres(page, qui) {
   if (page.montrer(`
     <h1 class="titre-page">${t('enregistres')}</h1>
     <div id="publications"></div>
-    ${autres}`)) remplirEnregistrees(page.moi.id, t('rienDEnregistre'));
+    ${autres}`)) await remplirEnregistrees(page.moi.id, t('rienDEnregistre'));
 }

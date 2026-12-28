@@ -5,16 +5,17 @@
 //   page.categories     les rubriques
 
 import {
-  fichesDeCategorie, dernieresFiches, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
-  chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
+  fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
+  publicationsDe, chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
   estFavori, ajouterFavori, retirerFavori,
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
-} from './donnees.js';
+} from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, affiche, afficheDe, dessin } from './commun.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
+import { poser } from './passage.js';
 import { blocPublications, boutonPublier, remplirPublications } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 
@@ -30,8 +31,12 @@ const annee = (date) => (date || '').slice(0, 4);
 const aujourdhui = () => new Date().toLocaleDateString('sv'); // 2026-12-23
 const PAS_SORTI = ['Rumored', 'Planned', 'In Production', 'Post Production', 'Pilot'];
 
+// Les fiches déjà vues dans une liste : leur page peut tout demander d'un coup.
+const connues = new Map();
+
 // « signalees » : les numéros des séries où il y a du nouveau (un point est affiché).
 export function grille(fiches, signalees = new Set()) {
+  fiches.forEach((f) => connues.set(f.adresse, f));
   return `<ul class="grille">${fiches.map((f) => {
     const titre = selonLangue(f, 'titre');
     return `<li><a href="#/oeuvre/${sur(f.adresse)}" data-adresse="${sur(f.adresse)}">
@@ -65,7 +70,7 @@ export async function ecranCategorie(page, cle) {
       ${page.admin && categorie.cle === 'autre' ? lienEntreeLibre() : ''}
       ${fiches.length ? grille(fiches) : `<p class="explication">${t('rubriqueVide')}</p>`}
     </div>`)) return;
-  brancherRecherche(document.getElementById('app'), page, { ecran: 'affiche' });
+  await brancherRecherche(document.getElementById('app'), page, { ecran: 'affiche' }).pret;
 }
 
 const lienEntreeLibre = () => `<p><a class="bouton" href="#/autre/ajouter">${t('ajouterEntreeLibre')}</a></p>`;
@@ -81,12 +86,13 @@ export function parSaison(episodes) {
 
 // --- La recherche : la loupe en haut à droite, en haut d'« À l'affiche », et dans la fenêtre Publier ---
 
-export function ecranRecherche(page) {
+export async function ecranRecherche(page) {
   if (!page.montrer(`
     <h1 class="titre-page">${t('rechercher')}</h1>
     ${champRecherche(page.admin)}
     <div class="sans-recherche"></div>`)) return;
-  brancherRecherche(document.getElementById('app'), page, { ecran: 'rechercher' });
+  const { pret } = brancherRecherche(document.getElementById('app'), page, { ecran: 'rechercher' });
+  await pret;
   if (!recherches.get('rechercher')) document.querySelector('.form-recherche input').focus();
 }
 
@@ -141,11 +147,11 @@ export function brancherRecherche(zone, page, { ecran, choisir, autreTitre }) {
         }) : null
       ]);
       if (monTour !== tour) return;
-      resultats.innerHTML = `
+      poser(resultats, `
         ${avecTmdb ? `<h2 class="sous-titre">${t('dansLeSalon')}</h2>` : ''}
         ${fiches.length ? grille(fiches) : `<p class="explication">${t('rienDansLeSalon')}</p>`}
         ${trouves ? listeTmdb(trouves) : ''}
-        ${autreTitre ? `<p><button type="button" class="bouton-suite" data-autre>${t('autreTitre')}</button></p>` : page.admin ? lienEntreeLibre() : ''}`;
+        ${autreTitre ? `<p><button type="button" class="bouton-suite" data-autre>${t('autreTitre')}</button></p>` : page.admin ? lienEntreeLibre() : ''}`);
     } catch (erreur) {
       console.warn('recherche', erreur && erreur.message);
       if (monTour !== tour) return;
@@ -197,8 +203,9 @@ export function brancherRecherche(zone, page, { ecran, choisir, autreTitre }) {
     if (champ.value.trim()) minuterie = setTimeout(lancer, 350);
     else lancer(); // vidé : on revient aux affiches
   });
-  if (recherches.get(ecran)) { champ.value = recherches.get(ecran); lancer(); }
-  return { texte: () => champ.value.trim() };
+  let pret = null; // la recherche d'avant, quand on revient sur l'écran
+  if (recherches.get(ecran)) { champ.value = recherches.get(ecran); pret = lancer(); }
+  return { pret, texte: () => champ.value.trim() };
 }
 
 // --- Une entrée libre : un livre, une expo, un podcast… (pour l'administratrice) ---
@@ -292,8 +299,16 @@ function datePrevue(date, passe) {
 }
 
 export async function ecranFiche(page, adresse, saisonOuverte) {
+  const connue = connues.get(adresse);
+  if (connue) {
+    // On connaît déjà son numéro : tout part en même temps que la fiche.
+    const serie = connue.categorie === 'series';
+    for (const avance of [estFavori(connue.id), publicationsDe(connue.id, null, 20),
+      serie && lesEpisodes(connue.id), serie && publicationsParEpisode(connue.id)]) avance && avance.catch(() => {});
+  }
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
+  connues.set(adresse, fiche);
   const estSerie = fiche.categorie === 'series';
   const [favori, episodes, nombres, nouvelles] = await Promise.all([
     estFavori(fiche.id),
@@ -302,25 +317,15 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     estSerie ? nouveautesDeLaFiche(fiche.id) : [],
     chargerBoutonsUne()
   ]);
-  const autour = { favori, nombres, nouvelles, saisonOuverte };
-  if (!dessinerFiche(page, fiche, episodes, autour)) return;
-
-  if (fiche.origine === 'main') return; // une entrée libre : rien à demander à TMDB
-  // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates).
+  const publications = dessinerFiche(page, fiche, episodes, { favori, nombres, nouvelles, saisonOuverte });
+  if (!publications) return;
+  await publications;
+  // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates). Une entrée
+  // libre n'a rien à demander à TMDB.
+  if (page.redessine || fiche.origine === 'main') return;
   if (Date.now() - new Date(fiche.mise_a_jour_le) < 24 * 60 * 60 * 1000) return;
-  try {
-    if (!await rafraichirFiche(fiche.id)) return;
-    const neuve = await uneFiche(adresse);
-    if (!neuve) return;
-    const neufs = estSerie ? await lesEpisodes(neuve.id) : [];
-    // Redessiner seulement si quelque chose a changé, pour ne pas bousculer la lecture.
-    const avant = JSON.stringify([{ ...fiche, mise_a_jour_le: '' }, episodes]);
-    if (avant !== JSON.stringify([{ ...neuve, mise_a_jour_le: '' }, neufs])) {
-      dessinerFiche(page, neuve, neufs, autour);
-    }
-  } catch (erreur) {
-    console.warn('mise à jour de la fiche', erreur && erreur.message);
-  }
+  rafraichirFiche(fiche.id).then((change) => { if (change) page.actualiser(); })
+    .catch((erreur) => console.warn('mise à jour de la fiche', erreur && erreur.message));
 }
 
 // Où l'administratrice a écrit du nouveau, sans montrer quoi (contre les spoilers).
@@ -336,6 +341,7 @@ function blocNouvelles(nouvelles) {
   </section>`;
 }
 
+// Donne la suite (la discussion qui se charge), ou null si la personne est déjà partie ailleurs.
 function dessinerFiche(page, fiche, episodes, autour) {
   const { nombres, nouvelles, saisonOuverte } = autour;
   const titre = selonLangue(fiche, 'titre');
@@ -385,11 +391,11 @@ function dessinerFiche(page, fiche, episodes, autour) {
     ${page.admin && fiche.origine === 'main' ? `<p><a class="retour" href="#/oeuvre/${sur(fiche.adresse)}/modifier">${t('modifier')}</a></p>` : ''}
     ${page.admin ? `<p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
       <p class="message" id="message" role="status"></p>` : ''}`);
-  if (!affichee) return false;
-  remplirPublications(fiche);
+  if (!affichee) return null;
+  const publications = remplirPublications(fiche);
   brancherFavori(fiche, autour);
 
-  if (saisonOuverte) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
+  if (saisonOuverte && !page.redessine && !page.retour) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
   document.getElementById('retirer')?.addEventListener('click', async () => {
     try {
       const n = await compterPublications(fiche.id);
@@ -401,7 +407,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
       document.getElementById('message').textContent = t('petitProbleme');
     }
   });
-  return true;
+  return publications;
 }
 
 function brancherFavori(fiche, autour) {
@@ -411,17 +417,21 @@ function brancherFavori(fiche, autour) {
     bouton.setAttribute('aria-pressed', autour.favori);
   };
   dessiner();
+  // Le bouton change sous le doigt ; en cas de panne, il revient comme avant.
+  let enRoute = false;
   bouton.addEventListener('click', async () => {
-    bouton.disabled = true;
-    try {
-      await (autour.favori ? retirerFavori : ajouterFavori)(fiche.id);
-      autour.favori = !autour.favori;
-      dessiner();
-    } catch (erreur) {
+    if (enRoute) return;
+    enRoute = true;
+    const avant = autour.favori;
+    autour.favori = !avant;
+    dessiner();
+    try { await (avant ? retirerFavori : ajouterFavori)(fiche.id); } catch (erreur) {
       console.warn('favori', erreur && erreur.message);
+      autour.favori = avant;
+      dessiner();
       alert(t('petitProbleme'));
     }
-    bouton.disabled = false;
+    enRoute = false;
   });
 }
 
@@ -438,7 +448,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
     <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
     ${boutonPublier(fiche, episode)}
-    ${blocPublications()}`)) remplirPublications(fiche, episode);
+    ${blocPublications()}`)) await remplirPublications(fiche, episode);
 }
 
 // TMDB demande son logo et cette phrase, en anglais, dans une page « À propos ».

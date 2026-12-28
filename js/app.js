@@ -1,5 +1,5 @@
 // Les écrans de l'appli. Ce fichier ne parle jamais directement à Supabase :
-// il passe par donnees.js.
+// il passe par memoire.js, qui se souvient de ce que donnees.js a déjà lu.
 //
 // Chaque écran a sa propre adresse (règle 4 de CLAUDE.md) :
 //   #/connexion  taper son adresse
@@ -33,24 +33,28 @@
 
 import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
-  enregistrerLangue, lesCategories
-} from './donnees.js';
+  enregistrerLangue, lesCategories, laUne, publicationsDuFil, supposerRole,
+  fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, lireBrouillon, dernieresFiches,
+  ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout
+} from './memoire.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
   ecranCategorie, ecranEntreeLibre,
   ecranFiche, ecranEpisode, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
-import { ecranFil, ecranPublication, oublierPseudos } from './publications.js';
+import { ecranFil, ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
-import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets } from './fenetre.js';
+import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
 import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
-import { introuvable, dessin } from './commun.js';
-import { noterPassage, revenir, parentDe, dansLaFenetre } from './navigation.js';
+import { introuvable, dessin, afficheAdresse, regarderMaintenant } from './commun.js';
+import { changerEcran, poser, apparaitre, adoucirImages } from './passage.js';
+import { squelette, retenirApercu } from './squelette.js';
+import { noterPassage, revenir, parentDe, dansLaFenetre, gesteNatif } from './navigation.js';
 import { reglerUne } from './une.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
@@ -122,7 +126,8 @@ async function changerDeLangue() {
   localStorage.setItem(CHOIX_EN_ATTENTE, 'oui');
   dessinerLienLangue();
   if (moi) await accorderLangue();
-  await afficher();
+  if (derriere) await redessiner();
+  else await afficher();
   for (const [id, valeur] of tapes) {
     const champ = document.getElementById(id);
     if (champ) champ.value = valeur;
@@ -239,18 +244,31 @@ function ongletDe(ecran) {
 }
 
 function dessinerBarre(ecran) {
+  // Refaite seulement quand la langue change : le reste du temps, elle ne bouge pas.
+  if (barre.dataset.langue !== langueActuelle()) {
+    barre.dataset.langue = langueActuelle();
+    barre.setAttribute('aria-label', t('menu'));
+    barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, icone]) => `
+      <a href="#/${adresse}" data-onglet="${onglet}">${dessin(icone)}<span>${t(nom)}</span></a>`).join('');
+  }
   barre.hidden = false;
   pied.hidden = true;
-  barre.setAttribute('aria-label', t('menu'));
-  const allume = ongletDe(ecran);
-  barre.innerHTML = ONGLETS.map(([onglet, adresse, nom, icone]) => `
-    <a href="#/${adresse}" data-onglet="${onglet}" ${onglet === allume ? 'aria-current="page"' : ''}>${dessin(icone)}<span>${t(nom)}</span></a>`).join('');
+  document.body.classList.add('avec-barre');
+  allumer(barre.querySelector(`[data-onglet="${ongletDe(ecran)}"]`));
   dessinerCompteur();
+}
+
+function allumer(onglet) {
+  const avant = barre.querySelector('[aria-current]');
+  if (avant === onglet) return;
+  avant?.removeAttribute('aria-current');
+  onglet?.setAttribute('aria-current', 'page');
 }
 
 function cacherBarre() {
   barre.hidden = true;
   pied.hidden = false;
+  document.body.classList.remove('avec-barre');
 }
 
 // Toucher un onglet repart du début : la dernière recherche est oubliée,
@@ -266,12 +284,10 @@ barre.addEventListener('click', (e) => {
   }
   oublierRecherches();
   // L'onglet s'allume tout de suite, sans attendre l'écran.
-  barre.querySelector('[aria-current]')?.removeAttribute('aria-current');
-  lien.setAttribute('aria-current', 'page');
+  allumer(lien);
   if (location.hash === lien.getAttribute('href')) {
     e.preventDefault();
-    window.scrollTo(0, 0);
-    afficher();
+    revenirEnHaut();
   }
 });
 
@@ -282,6 +298,8 @@ async function deconnecter() {
   }
   await envoyerBrouillons();
   await seDeconnecter();
+  oublierTout();
+  localStorage.removeItem(ROLE);
   oublierBrouillons();
   oublierPseudos();
   oublierNouveautes();
@@ -294,27 +312,36 @@ async function deconnecter() {
 
 // --- Les écrans une fois connecté ---
 
-function cadre(contenu, ecran) {
-  return `
-    <section class="ecran ecran-fil">
-      <header class="entete">
-        ${parentDe(ecran) ? `<button type="button" class="bouton-retour" id="retour" aria-label="${t('retour')}">${dessin('retour')}</button>` : ''}
-        <span class="entete-titre">The Cinemaah</span>
-        <a class="bouton-haut" id="loupe" href="#/rechercher" aria-label="${t('rechercher')}">${dessin('loupe')}</a>
-        <a class="bouton-haut" id="cloche" href="#/notifications" aria-label="${t('notifications')}">${dessin('cloche')}</a>
-        <button type="button" class="bouton-rafraichir" id="rafraichir" aria-label="${t('rafraichir')}">↻</button>
-      </header>
-      ${contenu}
-    </section>`;
+// L'en-tête reste en place d'un écran à l'autre : seule la flèche de retour va et vient.
+function dessinerEntete(ecran) {
+  let entete = zone.querySelector(':scope > .entete');
+  if (!entete) {
+    entete = document.createElement('header');
+    entete.className = 'entete';
+    entete.innerHTML = `
+      <button type="button" class="bouton-retour" id="retour" hidden>${dessin('retour')}</button>
+      <span class="entete-titre">The Cinemaah</span>
+      <a class="bouton-haut" id="loupe" href="#/rechercher">${dessin('loupe')}</a>
+      <a class="bouton-haut" id="cloche" href="#/notifications">${dessin('cloche')}</a>
+      <button type="button" class="bouton-rafraichir" id="rafraichir"><span>↻</span></button>`;
+    zone.prepend(entete);
+  }
+  entete.querySelector('#retour').hidden = !parentDe(ecran);
+  for (const [id, nom] of [['retour', 'retour'], ['loupe', 'rechercher'], ['rafraichir', 'rafraichir']]) {
+    entete.querySelector('#' + id).setAttribute('aria-label', t(nom));
+  }
+  dessinerPoint();
 }
 
 zone.addEventListener('click', (e) => {
-  if (e.target.closest('#rafraichir')) afficher();
+  if (e.target.closest('#rafraichir')) rafraichir();
   if (e.target.closest('#retour')) revenir(parentDe(location.hash.replace('#/', '')));
   if (e.target.closest('#loupe')) {
     oublierRecherches();
     if (location.hash === '#/rechercher') document.querySelector('.form-recherche input')?.focus();
   }
+  const lien = e.target.closest('a[href^="#/"]');
+  if (lien) retenirApercu(lien);
 });
 
 function ecranConnecte(page, ecran) {
@@ -352,24 +379,83 @@ function ecranConnecte(page, ecran) {
   return ecranFiche(page, adresse, saison && Number(saison));
 }
 
-// Vérifie que la personne est toujours membre, et charge ce qui sert partout.
+const ROLE = 'role'; // celui de la dernière visite, pour demander le fil sans attendre
+
+// À l'ouverture : vérifie que la personne est membre, et charge ce qui sert partout.
 // Répond false si elle n'a plus accès.
-async function preparer() {
+async function commencer(ecran) {
+  const role = localStorage.getItem(ROLE);
+  supposerRole(role);
+  // Tout part en même temps, au lieu de se suivre.
+  preparer(lesCategories);
+  if (role && ecran === 'fil') preparer(laUne, () => publicationsDuFil(20));
   const fiche = await maFiche();
   if (!fiche) return false;
+  if (fiche.role !== role) {
+    if (role) oublierTout();
+    localStorage.setItem(ROLE, fiche.role);
+  }
   moi = fiche;
   reglerUne(moi.role === 'administratrice');
   await accorderLangue();
-  if (!categories.length) categories = await lesCategories();
+  if (!categories.length) {
+    ouvrirCarnet(); // pour attendre la question déjà partie
+    categories = await lesCategories();
+  }
   return true;
+}
+
+// Ensuite, à chaque passage par Home, sans faire attendre.
+async function verifierAcces() {
+  try {
+    const fiche = await maFiche();
+    if (!moi) return;
+    if (fiche) { Object.assign(moi, fiche); return; }
+    if (await connexionActuelle()) await accesRetire();
+    else { moi = null; aller('connexion'); }
+  } catch (erreur) { console.warn('accès', erreur && erreur.message); }
+}
+
+// Connecté, mais plus dans la liste des membres.
+async function accesRetire() {
+  await seDeconnecter();
+  oublierTout();
+  localStorage.removeItem(ROLE);
+  moi = null;
+  derriere = null;
+  passage += 1;
+  fermerVolets();
+  fermerFenetre();
+  cacherBarre();
+  zone.innerHTML = `
+    <section class="ecran ecran-entree">
+      <h1 class="titre">The Cinemaah</h1>
+      <p class="explication">${t('plusAcces')}</p>
+    </section>`;
+}
+
+// Les autres onglets, préparés pendant qu'on lit Home : ils s'ouvrent ensuite sans attendre.
+function preparerOnglets() {
+  if (!moi) return;
+  preparer(
+    ...categories.map((c) => () => fichesDeCategorie(c.cle).then((fiches) => fiches.slice(0, 9).forEach((f) => {
+      const adresse = afficheAdresse(f);
+      if (adresse) new Image().src = adresse;
+    }))),
+    () => publicationsWatchlist(20), () => favorisDe(moi.id), membresAvecFavoris,
+    () => lireBrouillon('publier'), () => lireBrouillon('recommander'), () => dernieresFiches(30)
+  );
 }
 
 // Chaque affichage a un numéro : si la personne change d'écran pendant un
 // chargement, l'ancien écran n'a plus le droit de s'afficher.
 let passage = 0;
 
-// L'écran dessiné dans la page, sous la fenêtre s'il y en a une.
+// L'écran dessiné dans la page, sous la fenêtre s'il y en a une : son adresse, les questions
+// qu'il a posées, et s'il n'est encore qu'une forme en attente.
 let derriere = null;
+let carnetDerriere = null;
+let enForme = false;
 
 function titreFenetre(ecran) {
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
@@ -378,97 +464,214 @@ function titreFenetre(ecran) {
   return t(ecran.endsWith('/modifier') ? 'modifier' : 'publier');
 }
 
-async function afficher() {
-  const monPassage = ++passage;
-  const { arriere, hauteur, refaire } = noterPassage();
-  const session = await connexionActuelle();
-  if (monPassage !== passage) return;
-  const ecran = location.hash.replace('#/', '');
-  if (!session) {
-    moi = null;
-    derriere = null;
-    fermerVolets();
-    fermerFenetre();
-    cacherBarre();
-    if (ecran === 'code') return ecranCode();
-    if (ecran !== 'connexion') return aller('connexion');
-    return ecranConnexion();
+// Met un écran dans la page. « sens » : le mouvement, si c'est un autre écran.
+function dessinerEcran(ecran, contenu, sens, forme = false) {
+  const section = zone.querySelector(':scope > .ecran-fil');
+  if (ecran !== derriere || !section) {
+    const nouvelle = document.createElement('section');
+    nouvelle.className = 'ecran ecran-fil';
+    nouvelle.innerHTML = contenu;
+    derriere = ecran;
+    carnetDerriere = null;
+    changerEcran(zone, zone.querySelector(':scope > .ecran'), nouvelle, sens);
+  } else {
+    const hauteur = window.scrollY;
+    const avant = section.querySelector('#publications');
+    poser(section, contenu);
+    if (enForme) apparaitre(section.children, '.fiche-haut, .titre-page, .form-recherche, .publication-seule');
+    else {
+      // La liste d'avant reste en attendant la nouvelle.
+      const apres = section.querySelector('#publications');
+      if (avant && apres && !apres.children.length) apres.append(...avant.childNodes);
+      if (window.scrollY !== hauteur) window.scrollTo(0, hauteur);
+    }
   }
-  if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
+  enForme = forme;
+  dessinerEntete(ecran);
+  dessinerBarre(ecran);
+}
 
-  fermerVolets();
-  const enFenetre = dansLaFenetre(ecran);
-  if (enFenetre) ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)));
-  // La fenêtre se referme sur l'écran resté dessous : rien à redessiner, sauf si elle a changé quelque chose.
-  else if (fermerFenetre() && ecran === derriere && !refaire) return;
-
-  const pagePour = (celui, fenetre) => ({
+// Ce que reçoit chaque écran. « redessine » : il était déjà affiché, on le met à jour.
+function pagePour(ecran, monPassage, { fenetre = false, sens = '', redessine = false, retour = false } = {}) {
+  return {
+    redessine, retour,
+    // À appeler quand on sait que quelque chose a changé.
+    actualiser() { if (monPassage === passage) actualiser().catch((erreur) => console.warn('actualiser', erreur && erreur.message)); },
     get moi() { return moi; },
     get admin() { return moi.role === 'administratrice'; },
     get categories() { return categories; },
     montrer(contenu) {
       if (monPassage !== passage) return false;
-      if (fenetre) { remplirFenetre(contenu); return true; }
-      const nouveau = celui !== derriere;
-      derriere = celui;
-      zone.innerHTML = cadre(contenu, celui);
-      if (nouveau) {
-        window.scrollTo(0, 0);
-        zone.firstElementChild.classList.add(arriere ? 'vient-de-gauche' : parentDe(celui) ? 'vient-de-droite' : 'apparait');
-      }
-      dessinerBarre(celui);
-      dessinerPoint();
+      if (fenetre) remplirFenetre(contenu);
+      else dessinerEcran(ecran, contenu, sens);
       return true;
     }
-  });
-  const page = pagePour(ecran, enFenetre);
-  if (!moi) zone.innerHTML = `<section class="ecran"><p class="explication">${t('chargement')}</p></section>`;
-  try {
-    if (!moi || ecran === 'fil') {
-      if (!await preparer()) {
-        // Connecté, mais plus dans la liste des membres : l'accès a été retiré.
-        await seDeconnecter();
-        moi = null;
-        derriere = null;
-        if (monPassage !== passage) return;
-        fermerFenetre();
-        cacherBarre();
-        zone.innerHTML = `
-          <section class="ecran ecran-entree">
-            <h1 class="titre">The Cinemaah</h1>
-            <p class="explication">${t('plusAcces')}</p>
-          </section>`;
-        return;
-      }
-      if (monPassage !== passage) return;
+  };
+}
+
+const bientot = () => new Promise((f) => setTimeout(f, 0));
+
+async function afficher() {
+  const monPassage = ++passage;
+  const { arriere, hauteur, refaire, depuis } = noterPassage();
+  const ecran = location.hash.replace('#/', '');
+  let ouverture = false;
+  if (!moi) {
+    const session = await connexionActuelle();
+    if (monPassage !== passage) return;
+    if (!session) {
+      derriere = null;
+      fermerVolets();
+      fermerFenetre();
+      cacherBarre();
+      if (ecran === 'code') return ecranCode();
+      if (ecran !== 'connexion') return aller('connexion');
+      return ecranConnexion();
     }
+  }
+  if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
+
+  fermerVolets();
+  const enFenetre = dansLaFenetre(ecran);
+  // Dans une page, on avance ; en revenant, on recule ; d'un onglet à l'autre, un fondu.
+  let sens = gesteNatif() ? '' : arriere && depuis && parentDe(depuis) ? 'recule' : !arriere && parentDe(ecran) ? 'avance' : 'fondu';
+  if (!arriere) oublierSuite();
+  let carnet = null;
+  try {
+    if (!moi) {
+      // L'écran d'accueil (« Knock twice ») reste là le temps d'avoir de quoi montrer.
+      if (!await commencer(ecran)) { await accesRetire(); return; }
+      if (monPassage !== passage) return;
+      ouverture = true;
+    } else if (ecran === 'fil') verifierAcces();
+
+    if (enFenetre) ouvrirFenetre(titreFenetre(ecran), () => revenir(parentDe(ecran)));
+    const refermee = !enFenetre && fermerFenetre();
+    // La fenêtre se referme sur l'écran resté dessous : on ne le refait que si elle a changé quelque chose.
+    if (refermee && ecran === derriere) {
+      if (refaire) await actualiser({ forcer: true });
+      return;
+    }
+
+    if (refermee) sens = ''; // la fenêtre qui descend suffit
+    carnet = ouvrirCarnet();
+    const page = pagePour(ecran, monPassage, { fenetre: enFenetre, sens: ouverture ? 'fondu' : sens, retour: arriere });
+    const travail = Promise.resolve().then(() => ecranConnecte(page, ecran));
+    travail.catch(() => {}); // l'erreur est traitée plus bas
     if (enFenetre && !derriere) {
       // L'appli s'ouvre directement sur la fenêtre : on met quand même un écran dessous.
       const dessous = parentDe(ecran).replace('#/', '');
-      Promise.resolve(ecranConnecte(pagePour(dessous), dessous))
+      Promise.resolve(ecranConnecte(pagePour(dessous, monPassage), dessous))
         .catch((erreur) => console.warn('écran', dessous, erreur && erreur.message));
     }
-    await ecranConnecte(page, ecran);
+    if (!enFenetre && !ouverture) {
+      // Ce qu'on connaît déjà est dessiné tout de suite. Sinon, l'écran s'ouvre quand même,
+      // avec sa forme, et le contenu y arrive.
+      await Promise.race([travail.catch(() => {}), bientot()]);
+      if (monPassage !== passage) return;
+      if (ecran !== derriere) dessinerEcran(ecran, squelette(ecran), sens, true);
+    }
+    await travail;
+    fermerCarnet(carnet);
+    if (monPassage !== passage) return;
     // En revenant en arrière, on se retrouve où on en était dans la page.
-    if (monPassage === passage && arriere && !enFenetre && window.scrollY === 0) window.scrollTo(0, hauteur);
+    if (arriere && !enFenetre && window.scrollY === 0) window.scrollTo(0, hauteur);
+    if (enFenetre) { verifierFenetre(ecran, carnet, monPassage); return; }
+    carnetDerriere = carnet;
+    if (ouverture) setTimeout(preparerOnglets, 500);
+    await actualiser({ questions: carnet.sues });
   } catch (erreur) {
     console.warn('écran', ecran, erreur && erreur.message);
+    if (carnet) fermerCarnet(carnet);
     if (monPassage !== passage) return;
-    if (enFenetre) { remplirFenetre(`<p class="explication">${t('petitProbleme')}</p>`); return; }
+    const phrase = `<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`;
+    if (enFenetre) { remplirFenetre(phrase); return; }
+    if (moi) dessinerEcran(ecran, phrase, sens);
+    else {
+      zone.querySelector('.ecran').innerHTML = phrase;
+      dessinerEntete(ecran);
+      dessinerBarre(ecran);
+    }
     derriere = null; // pour réessayer la prochaine fois
-    zone.innerHTML = cadre(`<p class="explication">${t(ecran === 'fil' ? 'filIndisponible' : 'petitProbleme')}</p>`, ecran);
-    dessinerBarre(ecran);
-    dessinerPoint();
   }
+}
+
+// --- Mettre à jour l'écran affiché ---
+
+// Quelqu'un écrit, ou un volet est ouvert : on ne refait pas l'écran sous ses doigts.
+function occupe() {
+  return Boolean(document.querySelector('dialog[open]:not(.part)') || zone.querySelector('.apercus img')
+    || (zone.contains(document.activeElement) && document.activeElement.matches('input, textarea'))
+    || [...zone.querySelectorAll('textarea, input:not([type=checkbox]):not([type=file])')].some((c) => c.value));
+}
+
+// Repose les questions de l'écran au serveur, et le redessine sur place si une réponse a changé.
+// Sans « questions » : toutes celles de l'écran.
+async function actualiser({ questions = null, forcer = false } = {}) {
+  const [ecran, monPassage] = [derriere, passage];
+  if (!ecran) return;
+  const posees = new Set();
+  let aPoser = [...(questions || carnetDerriere?.vues || [])];
+  // Une réponse nouvelle peut amener une autre question (le pseudo d'un nouvel auteur, par exemple).
+  for (let i = 0; i < 3 && (aPoser.length || forcer); i++) {
+    aPoser.forEach((q) => posees.add(q));
+    const change = await verifier(aPoser);
+    if (monPassage !== passage || ecran !== derriere || !(change || forcer)) return;
+    if (!forcer && occupe()) { regarderMaintenant(); return; }
+    forcer = false;
+    const carnet = await redessiner();
+    if (!carnet) return;
+    aPoser = [...carnet.sues].filter((q) => !posees.has(q));
+  }
+}
+
+// Redessine l'écran affiché avec ce qu'on sait. Donne son carnet, ou null si on est parti ailleurs.
+async function redessiner() {
+  const [ecran, monPassage] = [derriere, passage];
+  const carnet = ouvrirCarnet();
+  try {
+    await ecranConnecte(pagePour(ecran, monPassage, { redessine: true }), ecran);
+  } finally { fermerCarnet(carnet); }
+  if (monPassage !== passage) return null;
+  carnetDerriere = carnet;
+  return carnet;
+}
+
+// Un brouillon continué sur un autre téléphone, tant qu'on n'a touché à rien dans la fenêtre.
+async function verifierFenetre(ecran, carnet, monPassage) {
+  if (!await verifier([...carnet.sues]) || monPassage !== passage || fenetreTouchee()) return;
+  const autre = ouvrirCarnet();
+  try { await ecranConnecte(pagePour(ecran, monPassage, { fenetre: true }), ecran); } catch (erreur) {
+    console.warn('fenêtre', erreur && erreur.message);
+  } finally { fermerCarnet(autre); }
+}
+
+// Toucher l'onglet où l'on est déjà : on repart du début de l'écran, puis on regarde s'il y a du nouveau.
+async function revenirEnHaut() {
+  if (!derriere) return afficher();
+  try { await redessiner(); } catch (erreur) { console.warn('écran', erreur && erreur.message); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  await rafraichir();
+}
+
+// Le bouton ↻, ou l'onglet où l'on est déjà. Le bouton tourne le temps de la réponse.
+async function rafraichir() {
+  if (!derriere) { derriere = null; return afficher(); }
+  const bouton = document.getElementById('rafraichir');
+  bouton?.classList.add('tourne');
+  try {
+    await Promise.all([actualiser(), regarderNouveautes(), new Promise((f) => setTimeout(f, 600))]);
+  } catch (erreur) { console.warn('rafraîchir', erreur && erreur.message); }
+  bouton?.classList.remove('tourne');
 }
 
 // Le point : on regarde s'il y a du nouveau à l'ouverture, au retour dans
 // l'appli, puis une fois par minute.
 function regarderNouveautes() {
-  if (!moi || document.hidden) return;
-  chargerNouveautes();
-  chargerMessages();
-  if (moi.role === 'administratrice') chargerAValider();
+  if (!moi || document.hidden) return null;
+  return Promise.all([
+    chargerNouveautes(), chargerMessages(), moi.role === 'administratrice' ? chargerAValider() : null
+  ]);
 }
 setInterval(regarderNouveautes, 60000);
 document.addEventListener('visibilitychange', regarderNouveautes);
@@ -478,6 +681,7 @@ document.addEventListener('visibilitychange', () => { if (moi) envoyerBrouillons
 
 preparerNotifications(aller);
 window.addEventListener('hashchange', afficher);
+adoucirImages(document.body);
 // Sans ça, l'iPhone ne montre pas qu'un bouton est touché.
 document.addEventListener('touchstart', () => {}, { passive: true });
 dessinerLienLangue();

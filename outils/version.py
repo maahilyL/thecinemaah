@@ -9,6 +9,16 @@ racine = Path(__file__).resolve().parent.parent
 fichiers = ['index.html', 'style.css', 'manifest.webmanifest', 'sw.js']
 fichiers += sorted(f'js/{f.name}' for f in (racine / 'js').glob('*.js'))
 
+# index.html annonce tous les fichiers d'un coup : le téléphone les prend ensemble, au lieu de
+# les découvrir l'un après l'autre.
+page = racine / 'index.html'
+debut, fin = '  <!-- les fichiers à prendre tout de suite, écrits par outils/version.py -->\n', '  <!-- fin -->\n'
+avant, reste = page.read_text().split(debut)
+apres = reste.split(fin)[1]
+liens = ''.join(f'  <link rel="modulepreload" href="{f}">\n' for f in fichiers
+                if f.startswith('js/') and f != 'js/mise-a-jour.js')
+page.write_text(avant + debut + liens + fin + apres)
+
 empreinte = hashlib.sha256()
 for f in fichiers:
     empreinte.update(f.encode() + b'\0' + (racine / f).read_bytes())

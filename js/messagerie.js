@@ -8,10 +8,11 @@ import {
   conversation, mesConversations, messagesNonLus, lireMessages, envoyerMessage,
   modifierMessage, supprimerMessage,
   adressesImages, prevenir
-} from './donnees.js';
+} from './memoire.js';
 import { t, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller } from './commun.js';
 import { compter } from './compteur.js';
+import { poser } from './passage.js';
 import { lesImages } from './blocs.js';
 import { imagesEnCours, oublierImages } from './images.js';
 import { choisirDans } from './fenetre.js';
@@ -102,8 +103,8 @@ async function ecranConversation(page, avec) {
   };
 
   function dessiner() {
-    liste.innerHTML = (messages.length === nombre ? `<button type="button" class="lien" id="plus-anciens">${t('messagesPlusAnciens')}</button>` : '')
-      + (messages.map(bulle).join('') || `<p class="explication">${t(page.admin ? 'conversationVideAdmin' : 'conversationVide')}</p>`);
+    poser(liste, (messages.length === nombre ? `<button type="button" class="lien" id="plus-anciens">${t('messagesPlusAnciens')}</button>` : '')
+      + (messages.map(bulle).join('') || `<p class="explication">${t(page.admin ? 'conversationVideAdmin' : 'conversationVide')}</p>`));
   }
 
   // Ce qui est à l'écran est lu.

@@ -5,7 +5,7 @@
 // pour ne rien perdre sans réseau ou si l'iPhone ferme l'appli.
 // Une copie vide veut dire « à effacer dans le compte ».
 
-import { lireBrouillon, garderBrouillon, effacerBrouillon } from './donnees.js';
+import { lireBrouillon, garderBrouillon, effacerBrouillon } from './memoire.js';
 
 const COPIE = 'brouillon:';
 const minuteries = new Map();

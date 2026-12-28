@@ -1,10 +1,11 @@
 // La une, en haut du fil, comme dans un magazine : des publications et des fiches
 // choisies par l'administratrice. La dernière choisie est montrée en grand.
 
-import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './donnees.js';
+import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue } from './commun.js';
 import { imagesDe } from './blocs.js';
+import { poser } from './passage.js';
 
 // --- Le bouton, pour l'administratrice seulement ---
 
@@ -35,18 +36,24 @@ document.addEventListener('click', async (e) => {
   const bouton = e.target.closest('[data-une]');
   if (!bouton) return;
   const cle = bouton.dataset.une;
-  bouton.disabled = true;
-  try {
-    if (choisies.has(cle)) { await retirerDeLaUne(cle); choisies.delete(cle); }
-    else { await mettreALaUne(cle); choisies.add(cle); }
-    bouton.outerHTML = boutonUne(cle, bouton.dataset.classe);
-    await rafraichirLaUne();
-  } catch (erreur) {
+  if (enRoute.has(cle)) return;
+  enRoute.add(cle);
+  const avant = choisies.has(cle);
+  // Le bouton change sous le doigt ; en cas de panne, il revient comme avant.
+  const mettre = (oui) => {
+    choisies[oui ? 'add' : 'delete'](cle);
+    document.querySelectorAll(`[data-une="${cle}"]`).forEach((b) => { b.outerHTML = boutonUne(cle, b.dataset.classe); });
+  };
+  mettre(!avant);
+  try { await (avant ? retirerDeLaUne : mettreALaUne)(cle); } catch (erreur) {
     console.warn('une', erreur && erreur.message);
-    bouton.disabled = false;
+    mettre(avant);
     alert(t('petitProbleme'));
   }
+  enRoute.delete(cle);
+  rafraichirLaUne().catch((erreur) => console.warn('une', erreur && erreur.message));
 });
+const enRoute = new Set();
 
 // --- La une elle-même ---
 
@@ -128,5 +135,5 @@ export async function rafraichirLaUne() {
   const zone = document.getElementById('une');
   if (!zone || version === montree) return;
   montree = version;
-  zone.innerHTML = html;
+  poser(zone, html);
 }

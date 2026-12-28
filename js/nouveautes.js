@@ -2,7 +2,7 @@
 // c'est ce qui allume le point sur la série. Et la cloche, en haut à droite, qui
 // garde la liste de tout ce dont on a été prévenu.
 
-import { mesNouveautes, marquerVu, mesNotifications, voirNotifications } from './donnees.js';
+import { mesNouveautes, marquerVu, mesNotifications, voirNotifications } from './memoire.js';
 import { t, momentLisible } from './textes.js';
 import { sur, selonLangue } from './commun.js';
 
@@ -47,12 +47,18 @@ function uneNotification(n) {
   // Pour l'administratrice : qui a fait quoi, au-dessus de l'endroit.
   const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
   return `<li><a class="ligne-membre" href="#/${n.conversation ? `messages/${n.conversation}` : n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
-    ${n.neuf ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${geste ? `${sur(geste.replace('{nom}', () => n.qui || ''))}<br>` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
+    ${neuvesIci.has(cleDe(n)) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${geste ? `${sur(geste.replace('{nom}', () => n.qui || ''))}<br>` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
     <span class="discret">${momentLisible(n.quand)}</span></a></li>`;
 }
 
+let neuvesIci = new Set();
+const cleDe = (n) => `${n.quand} ${n.publication_id} ${n.conversation}`;
+
 export async function ecranNotifications(page) {
   notifications = await mesNotifications();
+  // Ce qui était nouveau en arrivant garde son point tant qu'on reste sur cet écran.
+  if (!page.redessine) neuvesIci = new Set();
+  notifications.forEach((n) => { if (n.neuf) neuvesIci.add(cleDe(n)); });
   if (!page.montrer(`
     <h1 class="titre-page">${t('notifications')}</h1>
     ${notifications.length ? `<ul class="liste liens-profil">${notifications.map(uneNotification).join('')}</ul>`
@@ -73,10 +79,10 @@ async function toutVu() {
 
 async function vu(oeuvreId) {
   const lues = nouveautes.filter((n) => n.oeuvre_id === oeuvreId);
-  // La plus récente est la première de la liste.
-  await marquerVu(oeuvreId, lues[0].quand);
   nouveautes = nouveautes.filter((n) => n.oeuvre_id !== oeuvreId);
   dessinerPoint();
+  // La plus récente est la première de la liste.
+  await marquerVu(oeuvreId, lues[0].quand);
 }
 
 // Ouvrir la fiche d'une série : donne les nouveautés à y montrer, et éteint le point.
@@ -87,7 +93,7 @@ export async function nouveautesDeLaFiche(oeuvreId) {
     const avant = (dejaMontrees.get(oeuvreId) || [])
       .filter((a) => !neuves.some((n) => n.publication_id === a.publication_id));
     dejaMontrees.set(oeuvreId, [...neuves, ...avant]);
-    try { await vu(oeuvreId); } catch (erreur) { console.warn('vu', erreur && erreur.message); }
+    vu(oeuvreId).catch((erreur) => console.warn('vu', erreur && erreur.message));
   }
   return dejaMontrees.get(oeuvreId) || [];
 }

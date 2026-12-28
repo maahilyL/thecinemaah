@@ -2,8 +2,8 @@
 // les choix (qui peut lire, sur quel titre, quel épisode) dans l'ordre qu'on veut. Chaque choix s'ouvre dans un volet.
 
 import {
-  uneFiche, unEpisode, lesEpisodes, dernieresFiches, publier, prevenir, creerFicheLibre, proposerFicheLibre
-} from './donnees.js';
+  uneFiche, unEpisode, lesEpisodes, dernieresFiches, siConnu, publier, prevenir, creerFicheLibre, proposerFicheLibre
+} from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable } from './commun.js';
 import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
@@ -11,6 +11,8 @@ import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
+import { poser, apparaitre } from './passage.js';
+import { grilleVide } from './squelette.js';
 import { ouvrirVolet, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
 
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
@@ -188,12 +190,12 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
 function choisirTitre(page, recommander, choisi) {
   const volet = ouvrirVolet(t(recommander ? 'queRecommander' : 'surQuoi'), `
     ${champRecherche()}
-    <div class="sans-recherche"><p class="explication">${t('chargement')}</p></div>`, { grand: true });
+    <div class="sans-recherche">${grilleVide()}</div>`, { grand: true });
   const { zone } = volet;
 
   // Donne la fiche au formulaire. En cas de panne, le volet reste ouvert.
   async function prendre(adresse) {
-    const fiche = await uneFiche(adresse);
+    const fiche = await siConnu(() => uneFiche(adresse));
     if (!fiche) throw new Error('fiche introuvable');
     if (!zone.isConnected) return;
     volet.fermer();
@@ -214,13 +216,23 @@ function choisirTitre(page, recommander, choisi) {
 
   const recherche = brancherRecherche(zone, page, { choisir: prendre, autreTitre: () => ecrireTitre(recherche.texte()) });
 
-  dernieresFiches(30).then((fiches) => {
-    zone.querySelector('.sans-recherche').innerHTML = fiches.length
-      ? grille(fiches) : `<p class="explication">${t('rubriqueVide')}</p>`;
-  }).catch((erreur) => {
-    console.warn('fiches', erreur && erreur.message);
-    zone.querySelector('.sans-recherche').innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
-  });
+  // Les fiches déjà connues tout de suite, puis la réponse du serveur si elle est différente.
+  let montrees = '';
+  const montrer = (fiches) => {
+    const place = zone.querySelector('.sans-recherche');
+    if (!place || JSON.stringify(fiches) === montrees) return;
+    montrees = JSON.stringify(fiches);
+    const attendait = place.querySelector('.os');
+    poser(place, fiches.length ? grille(fiches) : `<p class="explication">${t('rubriqueVide')}</p>`);
+    if (attendait) apparaitre(place.children);
+  };
+  const connues = siConnu(() => dernieresFiches(30));
+  Promise.all([connues.then(montrer).catch(() => {}), dernieresFiches(30)]).then(([, fiches]) => montrer(fiches))
+    .catch((erreur) => {
+      console.warn('fiches', erreur && erreur.message);
+      const place = zone.querySelector('.sans-recherche');
+      if (place && !montrees) place.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
+    });
 
   // Un titre que TMDB ne connaît pas : son nom, et ce que c'est.
   function ecrireTitre(debut) {
@@ -272,14 +284,15 @@ async function choisirEpisode(oeuvre, actuel, choisi) {
   });
   const saisons = volet.zone.querySelector('.saisons');
   try {
-    episodes = await lesEpisodes(oeuvre.id);
-    saisons.innerHTML = [...parSaison(episodes)].map(([numero, liste]) => `
+    episodes = await siConnu(() => lesEpisodes(oeuvre.id));
+    poser(saisons, [...parSaison(episodes)].map(([numero, liste]) => `
       <details class="saison" ${actuel && actuel.saison === numero ? 'open' : ''}>
         <summary>${t('saison')} ${numero}</summary>
         <ul class="liste">${liste.map((e) => `
           <li><button type="button" class="ligne-choix" data-episode="${e.id}"
             ${actuel && actuel.id === e.id ? 'aria-current="true"' : ''}>${e.numero}. ${sur(selonLangue(e, 'titre'))}</button></li>`).join('')}</ul>
-      </details>`).join('');
+      </details>`).join(''));
+    apparaitre(saisons.children);
   } catch (erreur) {
     console.warn('épisodes', erreur && erreur.message);
     saisons.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;

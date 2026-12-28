@@ -25,7 +25,10 @@ export async function reduireImage(fichier) {
     dessin.drawImage(image, 0, 0, toile.width, toile.height);
     for (const qualite of [0.82, 0.6, 0.4]) {
       const reduite = await new Promise((fin) => toile.toBlob(fin, 'image/jpeg', qualite));
-      if (reduite && reduite.size <= POIDS_MAX) return reduite;
+      if (reduite && reduite.size <= POIDS_MAX) {
+        reduite.format = `${toile.width}x${toile.height}`;
+        return reduite;
+      }
     }
     throw new Error('image trop lourde');
   } finally {

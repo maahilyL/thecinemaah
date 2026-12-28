@@ -2,7 +2,7 @@
 // L'administratrice ouvre la fiche, et leurs publications apparaissent pour tout le monde,
 // ou la refuse, et elles sont supprimées sans prévenir leur auteur (décidé par M).
 
-import { fichesAValider, combienAValider, ouvrirFiche, retirerFiche, adressesImages } from './donnees.js';
+import { fichesAValider, combienAValider, ouvrirFiche, retirerFiche, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
 import { lesImages } from './blocs.js';

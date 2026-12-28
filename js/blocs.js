@@ -2,17 +2,23 @@
 //   texte, carrousel (des titres qu'on fait défiler), extrait, images, video
 // L'écran pour les composer est dans watchlist.js.
 
-import { lesFiches, lesquellesFavorites, ajouterFavori, retirerFavori } from './donnees.js';
+import { lesFiches, lesquellesFavorites, ajouterFavori, retirerFavori } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, affiche } from './commun.js';
 
 // --- Les images ---
 
+// La taille de l'image est dans le nom du fichier.
+const formatDe = (chemin) => {
+  const [, l, h] = chemin.match(/-(\d+)x(\d+)\.jpg$/) || [];
+  return l ? ` style="--format: ${l} / ${h}"` : '';
+};
+
 export function lesImages(chemins, adresses) {
   const visibles = chemins.filter((c) => adresses.has(c));
   if (!visibles.length) return '';
   return `<div class="images images-${visibles.length}">${visibles.map((c) =>
-    `<img src="${sur(adresses.get(c))}" alt="${t('imageJointe')}" loading="lazy">`).join('')}</div>`;
+    `<img src="${sur(adresses.get(c))}" alt="${t('imageJointe')}" loading="lazy"${formatDe(c)}>`).join('')}</div>`;
 }
 
 export const imagesDesBlocs = (blocs) => blocs.flatMap((b) => {
@@ -117,19 +123,25 @@ export async function chargerFiches(publications, avecFavoris) {
 const boutonFavori = (id) => `<button type="button" class="bouton-favori" data-favori="${id}"
   aria-pressed="${favorites.has(id)}">${t(favorites.has(id) ? 'dansMesFavoris' : 'ajouterFavoris')}</button>`;
 
+// Le bouton change sous le doigt ; en cas de panne, il revient comme avant.
+const enRoute = new Set();
 export async function basculerFavori(bouton) {
   const id = Number(bouton.dataset.favori);
-  bouton.disabled = true;
-  try {
-    if (favorites.has(id)) { await retirerFavori(id); favorites.delete(id); }
-    else { await ajouterFavori(id); favorites.add(id); }
+  if (enRoute.has(id)) return;
+  enRoute.add(id);
+  const avant = favorites.has(id);
+  const mettre = (oui) => {
+    favorites[oui ? 'add' : 'delete'](id);
     // Le même titre peut être dans deux carrousels de la publication.
     document.querySelectorAll(`[data-favori="${id}"]`).forEach((b) => { b.outerHTML = boutonFavori(id); });
-  } catch (erreur) {
+  };
+  mettre(!avant);
+  try { await (avant ? retirerFavori : ajouterFavori)(id); } catch (erreur) {
     console.warn('favori', erreur && erreur.message);
-    bouton.disabled = false;
+    mettre(avant);
     alert(t('petitProbleme'));
   }
+  enRoute.delete(id);
 }
 
 function unTitre(x, adresses, avecFavoris) {

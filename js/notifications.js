@@ -1,6 +1,6 @@
 // Les notifications sur ce téléphone : savoir où on en est, activer, désactiver.
 
-import { CLE_NOTIFICATIONS, abonnerTelephone, desabonnerTelephone, telephoneAbonne } from './donnees.js';
+import { CLE_NOTIFICATIONS, abonnerTelephone, desabonnerTelephone, telephoneAbonne } from './memoire.js';
 
 const possible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 

@@ -4,7 +4,7 @@
 import {
   favorisDe, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification, reglerNotifications,
   lesMembres, inviter, corrigerPseudo, retirerMembre
-} from './donnees.js';
+} from './memoire.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, introuvable } from './commun.js';
 import { chargerAValider } from './valider.js';
@@ -76,6 +76,7 @@ const CHOIX_NOTIF = [
 ];
 
 export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
+  const etat = await lireEtatNotifications();
   if (!page.montrer(`
     <h1 class="titre-page">${t('reglages')}</h1>
     <h2 class="sous-titre">${t('tonPseudo')}</h2>
@@ -148,7 +149,7 @@ export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
     }
     visibles.disabled = false;
   });
-  await dessinerNotifications(document.getElementById('notifications'), page);
+  dessinerNotifications(document.getElementById('notifications'), page, etat);
 }
 
 // Le pseudo, avec « Modifier » à côté. Pas encore de pseudo : directement le champ.
@@ -192,12 +193,14 @@ function formulaireDePseudo(place, valeur, garder, annuler, explication) {
   });
 }
 
-async function dessinerNotifications(zone, page, phrase = '') {
-  let etat;
-  try { etat = await etatNotifications(); } catch (erreur) {
+async function lireEtatNotifications() {
+  try { return await etatNotifications(); } catch (erreur) {
     console.warn('notifications', erreur && erreur.message);
-    etat = 'inactif';
+    return 'inactif';
   }
+}
+
+function dessinerNotifications(zone, page, etat, phrase = '') {
   const phrases = {
     'a-installer': t('notifAInstaller'), impossible: t('notifImpossible'), bloque: t('notifBloquees'),
     actif: t('notifActives'), inactif: t(page.admin ? 'notifExplicationAdmin' : 'notifExplication')
@@ -222,7 +225,8 @@ async function dessinerNotifications(zone, page, phrase = '') {
       console.warn('notifications', erreur && erreur.message);
       suite = t('petitProbleme');
     }
-    if (zone.isConnected) dessinerNotifications(zone, page, suite);
+    const nouvel = await lireEtatNotifications();
+    if (zone.isConnected) dessinerNotifications(zone, page, nouvel, suite);
   });
 }
 
