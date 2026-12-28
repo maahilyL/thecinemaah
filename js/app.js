@@ -279,7 +279,7 @@ barre.addEventListener('click', (e) => {
   // Publier demande d'abord quoi, par-dessus l'écran où l'on est.
   if (lien.dataset.onglet === 'publier') {
     e.preventDefault();
-    if (moi) choisirSorte(lien, moi.role === 'administratrice');
+    if (moi) choisirSorte(moi.role === 'administratrice');
     return;
   }
   oublierRecherches();

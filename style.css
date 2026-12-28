@@ -1168,6 +1168,10 @@ img.en-chemin {
 @keyframes apparait { from { opacity: 0; } }
 @keyframes disparait { to { opacity: 0; } }
 @keyframes deroule { from { opacity: 0; clip-path: inset(0 0 100% 0 round 1rem); } to { clip-path: inset(0 0 0 0 round 1rem); } }
+@keyframes monte { from { transform: translateY(calc(100% + 2rem)); } }
+@keyframes descend { to { transform: translateY(calc(100% + 2rem)); } }
+@keyframes grandit { from { opacity: 0; transform: translateY(9%) scale(0.9); } 45% { opacity: 1; } }
+@keyframes repart { to { opacity: 0; transform: translateY(7%) scale(0.94); } }
 @keyframes sort-du-bouton { from { opacity: 0; transform: scale(0.6); } }
 
 /* --- La fenêtre et les volets --- */
@@ -1196,11 +1200,30 @@ dialog [autofocus] {
   outline: none;
 }
 
+/* la fenêtre grandit depuis le bas, là où était le menu, et se pose en ralentissant */
 .fenetre {
   inset: 0;
   height: 100%;
   margin: 0;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  animation: grandit 0.5s var(--souple);
   background: var(--couleur-fond);
+}
+
+.fenetre.part {
+  animation: repart 0.28s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+.fenetre::backdrop,
+.volet-bas::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  animation: apparait 0.35s ease-out;
+}
+
+.fenetre.part::backdrop,
+.volet-bas.part::backdrop {
+  animation: disparait 0.28s ease-in forwards;
 }
 
 .fenetre[open] {
@@ -1428,6 +1451,35 @@ dialog [autofocus] {
 
 .ajout-image:focus-within {
   outline: 2px solid var(--couleur-texte);
+}
+
+/* le menu de Publier : il monte du bas, sans toucher les bords */
+.volet-bas {
+  inset: auto 0 calc(env(safe-area-inset-bottom) + 0.9rem);
+  width: 78%;
+  max-width: 22rem;
+  margin: 0 auto;
+  border-radius: 1.6rem;
+  background: var(--couleur-champ);
+  animation: monte 0.45s var(--souple);
+}
+
+.volet-bas.part {
+  animation: descend 0.3s ease-in forwards;
+}
+
+/* un choix est fait : le menu s'efface pendant que la fenêtre grandit */
+.volet-bas.choisi {
+  animation: disparait 0.22s ease-out forwards;
+}
+
+.volet-bas .volet-corps {
+  padding: 0.9rem 1.6rem;
+}
+
+.volet-bas .volet-choix button {
+  padding: 1.1rem 0;
+  font-size: 1.2rem;
 }
 
 /* une liste qui se déroule sous le bouton touché */

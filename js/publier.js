@@ -14,7 +14,7 @@ import { formulairePseudo, adresseNiveau } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
-import { ouvrirPlein, ouvrirPres, choisirDans, pilule, piluleAudience, choisirAudience } from './fenetre.js';
+import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience } from './fenetre.js';
 
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
 // tant que l'appli reste ouverte (images.js).
@@ -23,7 +23,7 @@ export function oublierBrouillons() {
   oublierCopies();
 }
 
-// --- Le petit menu de « Publier », juste au-dessus de son bouton : ce qu'on veut publier ---
+// --- Le petit menu de « Publier », qui monte du bas : ce qu'on veut publier ---
 
 const SORTES = [
   { cle: 'publier', nom: 'post', icone: 'crayon' },
@@ -31,9 +31,9 @@ const SORTES = [
   { cle: 'recommander', nom: 'recommander', icone: 'etoile' }
 ];
 
-export function choisirSorte(bouton, admin) {
-  choisirDans(bouton, t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
-    '', (ecran) => { location.hash = '#/' + ecran; }, { dessus: true });
+export function choisirSorte(admin) {
+  choisirEnBas(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
+    (ecran) => { location.hash = '#/' + ecran; });
 }
 
 // --- Le brouillon : le texte et les choix déjà faits ---

@@ -73,6 +73,15 @@ export function apparaitre(elements, sauf = '') {
   }
 }
 
+// Le contenu d'une fenêtre qui s'ouvre se pose juste après elle, un élément après l'autre.
+export function installer(elements) {
+  if (immobile()) return;
+  [...elements].slice(0, 6).forEach((e, i) => e.animate(
+    { opacity: [0, 1], transform: ['translateY(18px)', 'none'] },
+    { duration: 420, delay: 70 + i * 45, easing: SOUPLE, fill: 'backwards' }
+  ));
+}
+
 // Une image qui n'est pas encore là apparaît en fondu, au lieu de surgir.
 export function adoucirImages(racine) {
   const attendre = (image) => {
