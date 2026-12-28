@@ -37,7 +37,7 @@ export function retenirApercu(lien) {
     }
   } else if (/\/episode-\d+$/.test(adresse)) {
     const image = lien.querySelector('img.photo');
-    if (image) html = `<div class="photo" style="background-image: url(${sur(image.src)})"></div><div class="feuille-contenu">${barre(40)}${barre(30)}${barre(95)}${barre(80)}</div>`;
+    if (image) html = `${barre(30)}${titre('')}${barre(45)}<div class="photo" style="background-image: url(${sur(image.src)})"></div>${barre(95)}${barre(80)}`;
   } else if (/^publication\/\d+$/.test(adresse)) {
     const carte = lien.closest('article.publication')?.cloneNode(true);
     if (carte) {
@@ -59,7 +59,7 @@ export function squelette(ecran) {
   if (debut === 'publication') return cartesVides(1);
   if (ecran.endsWith('/discussion')) return `<p>${barre(45)}</p>${titre('')}${cartesVides()}`;
   if (debut === 'oeuvre') {
-    return /episode/.test(ecran) ? `${attente()}<div class="photo"></div><div class="feuille-contenu">${barre(40)}${barre(30)}${barre(95)}${barre(80)}</div>`
+    return /episode/.test(ecran) ? `${attente()}${barre(30)}${titre('')}${barre(45)}<div class="photo"></div>${barre(95)}${barre(80)}`
       : `${attente()}<div class="photo"></div><div class="fiche-haut"><span class="affiche os-affiche"></span><div>${barre(80)}${barre(35)}</div></div>${barre(95)}${barre(90)}`;
   }
   if (debut === 'profil') return titre('') + lignesVides(4) + grilleVide(3);

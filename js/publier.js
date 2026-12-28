@@ -32,8 +32,12 @@ const SORTES = [
 ];
 
 export function choisirSorte(admin) {
-  choisirEnBas(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
+  // Le « + » de la barre tourne en « × » tant que le menu est ouvert.
+  const onglet = document.querySelector('#barre [data-onglet=publier]');
+  onglet?.classList.add('menu-ouvert');
+  const volet = choisirEnBas(t('publier'), SORTES.filter((s) => admin || !s.admin).map((s) => ({ ...s, nom: t(s.nom) })),
     (ecran) => { location.hash = '#/' + ecran; });
+  volet.quitter = () => onglet?.classList.remove('menu-ouvert');
 }
 
 // --- Le brouillon : le texte et les choix déjà faits ---

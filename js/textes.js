@@ -93,14 +93,15 @@ const TEXTES = {
     confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
 
     // ce qu'on a vu
-    peutSpoiler: 'Les publications peuvent spoiler cet épisode.',
+    asTuVu: 'Tu as vu cet épisode ?',
+    oui: 'Oui',
+    pasEncore: 'Pas encore',
     ouvrirQuandMeme: 'Ouvrir quand même',
-    marquerEtOuvrir: 'Marquer comme vu et ouvrir',
-    marquerVu: 'Marquer comme vu',
-    infosEpisode: "Infos sur l'épisode",
+    toutMarquer: 'Tout marquer vu',
+    toutRetirer: 'Tout retirer',
+    'vuSur-un': '{a} vu sur {b}',
+    'vuSur-plusieurs': '{a} vus sur {b}',
     publications: 'Publications',
-    episodePrecedent: 'Épisode précédent',
-    episodeSuivant: 'Épisode suivant',
     jeLaiVu: "Je l'ai vu",
     dejaVu: '✓ Vu',
     validerPrecedents: 'Valider aussi les épisodes précédents ?',
@@ -365,14 +366,15 @@ const TEXTES = {
     confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
 
     // what you have seen
-    peutSpoiler: 'Posts may contain spoilers for this episode.',
+    asTuVu: 'Have you seen this episode?',
+    oui: 'Yes',
+    pasEncore: 'Not yet',
     ouvrirQuandMeme: 'Open anyway',
-    marquerEtOuvrir: 'Mark as seen and open',
-    marquerVu: 'Mark as seen',
-    infosEpisode: 'About this episode',
+    toutMarquer: 'Mark all seen',
+    toutRetirer: 'Unmark all',
+    'vuSur-un': '{a} of {b} seen',
+    'vuSur-plusieurs': '{a} of {b} seen',
     publications: 'Posts',
-    episodePrecedent: 'Previous episode',
-    episodeSuivant: 'Next episode',
     jeLaiVu: "I've seen it",
     dejaVu: '✓ Seen',
     validerPrecedents: 'Mark the previous episodes too?',
@@ -576,10 +578,6 @@ export function dateLisible(date) {
     langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' });
   return langue === 'fr' ? lisible.replace(/^1 /, '1er ') : lisible;
 }
-
-// « 14 oct. 2026 » ou « Oct 14, 2026 ».
-export const dateCourte = (date) => new Date(date + 'T12:00:00').toLocaleDateString(
-  langue === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Un jour et une heure : « 23 décembre 2026 à 14:05 ».
 export function momentLisible(moment) {

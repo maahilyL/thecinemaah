@@ -464,7 +464,10 @@ let carnetDerriere = null;
 let enForme = false;
 
 function titreFenetre(ecran) {
-  if (estFeuille(ecran)) return ecran.replace(/.*saison-(\d+)\/episode-(\d+)$/, 'S$1 E$2');
+  if (estFeuille(ecran)) {
+    const [, saison, numero] = ecran.match(/saison-(\d+)\/episode-(\d+)$/);
+    return `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero}`;
+  }
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');
   if (ecran === 'recommander') return t('recommander');

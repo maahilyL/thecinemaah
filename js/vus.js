@@ -64,27 +64,27 @@ export const aCacher = (p) => Boolean(p.episodes) && p.auteur !== moi && diffuse
 const quandMeme = new Set();
 export const peutLire = (episode) => !diffuse(episode) || episodes.has(episode.id) || quandMeme.has(episode.id);
 
-const CHOIX = [['vu', 'marquerEtOuvrir'], ['ouvrir', 'ouvrirQuandMeme']];
-
 function repondre(cle, episodeId, ouvrir) {
-  if (cle === 'vu') changerEpisodes([episodeId], true);
+  if (cle === 'oui') changerEpisodes([episodeId], true);
   else quandMeme.add(episodeId);
   ouvrir();
 }
 
-// Avant d'ouvrir la discussion d'un épisode pas encore vu : une fenêtre, trois choix.
-export function prevenirSpoiler(episode, ouvrir) {
+const REPONSES = [['oui', 'oui'], ['ouvrir', 'ouvrirQuandMeme']];
+
+// Avant d'ouvrir la discussion d'un épisode : « Tu as vu cet épisode ? »
+export function demanderSiVu(episode, ouvrir) {
   if (peutLire(episode)) { ouvrir(); return; }
-  choisirEnBas(t('peutSpoiler'), [...CHOIX].reverse().concat([['annuler', 'annuler']]).map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
-    if (cle !== 'annuler') repondre(cle, episode.id, ouvrir);
+  choisirEnBas(t('asTuVu'), [...REPONSES, ['non', 'pasEncore']].map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
+    if (cle !== 'non') repondre(cle, episode.id, ouvrir);
   }, true);
 }
 
 // La même question dans la page, quand on y arrive directement (depuis Home, une notification…).
 export function poserQuestion(zone, episodeId, montrer) {
   zone.innerHTML = `<section class="question">
-    <p>${t('peutSpoiler')}</p>
-    <div class="reponses">${CHOIX.map(([cle, nom], i) =>
+    <p>${t('asTuVu')}</p>
+    <div class="reponses">${REPONSES.map(([cle, nom], i) =>
       `<button type="button" ${i ? 'class="secondaire"' : ''} data-reponse="${cle}">${t(nom)}</button>`).join('')}</div>
   </section>`;
   zone.querySelector('.question').addEventListener('click', (e) => {

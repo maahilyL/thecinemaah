@@ -34,10 +34,7 @@ export function ouvrirFenetre(titre, revenir, feuille = false) {
   if (nouvelle) {
     fenetre = document.createElement('dialog');
     fenetre.className = feuille ? 'fenetre feuille' : 'fenetre';
-    fenetre.innerHTML = feuille ? `
-      <button type="button" class="fenetre-fermer" aria-label="${t('fermer')}">${dessin('bas')}</button>
-      <h1 tabindex="-1" autofocus class="invisible"></h1>
-      <div class="fenetre-corps"></div>` : `
+    fenetre.innerHTML = `
       <header class="fenetre-haut">
         <button type="button" class="fenetre-fermer">${t('fermer')}</button>
         <h1 tabindex="-1" autofocus></h1>
@@ -59,22 +56,26 @@ export function ouvrirFenetre(titre, revenir, feuille = false) {
   }
   revenirDici = revenir;
   fermerVolets();
+  titreSuivant = titre;
+  if (feuille && !nouvelle) return false; // le titre change avec le contenu
   fenetre.querySelector('h1').textContent = titre;
-  if (feuille) return nouvelle;
+  if (feuille) return true;
   fenetre.querySelector('.fenetre-corps').innerHTML = `<p class="invisible" role="status">${t('chargement')}</p>`;
   fenetre.querySelector('.fenetre-action').replaceChildren();
   return nouvelle;
 }
 let revenirDici = () => {};
+let titreSuivant = '';
 
 // Ce qui porte « data-action » (le bouton d'envoi) se place en haut à droite.
 export function remplirFenetre(contenu) {
   if (!fenetre) return;
+  fenetre.querySelector('h1').textContent = titreSuivant;
   const corps = fenetre.querySelector('.fenetre-corps');
   corps.innerHTML = contenu;
   corps.scrollTop = 0;
   const action = corps.querySelector('[data-action-fenetre]');
-  fenetre.querySelector('.fenetre-action')?.replaceChildren(...(action ? [action] : []));
+  fenetre.querySelector('.fenetre-action').replaceChildren(...(action ? [action] : []));
   if (vientDOuvrir && corps.childElementCount) {
     vientDOuvrir = false;
     const seul = corps.children.length === 1 ? corps.firstElementChild : null;
@@ -198,13 +199,30 @@ export function choisirDans(bouton, titre, choix, actuel, choisi) {
   auChoix(ouvrirPres(bouton, titre, listeChoix(choix, actuel)), choisi);
 }
 
-// En grand, en bas de l'écran, avec de l'espace de chaque côté. « question » : le titre se voit.
+// En grand, en bas de l'écran, avec de l'espace de chaque côté. La barre du bas reste entière :
+// le menu sort de derrière elle et se pose au-dessus. « question » : le titre se voit.
 export function choisirEnBas(titre, choix, choisi, question = false) {
+  const barre = document.getElementById('barre');
+  const visible = !fenetre && barre && !barre.hidden && barre.offsetHeight > 0;
   const dialogue = petitVolet('volet-bas', titre, listeChoix(choix, ''));
   if (question) dialogue.querySelector('h2').className = 'volet-question';
+  if (visible) {
+    dialogue.classList.add('volet-sur-barre');
+    dialogue.style.bottom = `${innerHeight - barre.getBoundingClientRect().top}px`;
+  }
   const volet = ajouterVolet(dialogue);
-  fermerACote(dialogue, volet);
+  dialogue.addEventListener('click', (e) => {
+    if (e.target !== dialogue) return;
+    volet.fermer();
+    // Toucher un autre onglet y mène ; toucher Publier referme seulement le menu.
+    const onglet = visible && [...barre.querySelectorAll('a')].find((a) => {
+      const r = a.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+    });
+    if (onglet && onglet.dataset.onglet !== 'publier') onglet.click();
+  });
   auChoix(volet, choisi);
+  return volet;
 }
 
 // Le bouton qui ouvre un volet et montre le choix fait.

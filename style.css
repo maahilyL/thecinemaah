@@ -603,13 +603,11 @@ a.bouton {
   text-decoration: none;
 }
 
-/* la saison : son nom, le compte, un ✓ pour tout marquer, et une barre qui avance */
+/* la saison : son nom et ce qu'on en a vu, « Tout marquer vu », la flèche pour la replier */
 .saison-episodes summary {
-  padding: 0.5rem 0 0;
-  border: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  gap: 0.75rem;
   list-style: none;
 }
 
@@ -619,45 +617,66 @@ a.bouton {
 
 .saison-nom {
   flex: 1;
-  min-height: 3.2rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  font-size: 1.15rem;
 }
 
-.saison-nom .dessin {
-  width: 1.3rem;
+.saison-nom .discret {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.saison-episodes summary .dessin {
+  flex: none;
   color: var(--couleur-discrete);
   transition: transform 0.25s var(--souple);
 }
 
-.saison[open] .saison-nom .dessin {
+.saison-episodes[open] summary .dessin {
   transform: rotate(180deg);
 }
 
-.saison-episodes summary .discret {
+.tout-marquer {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+  font-size: 0.95rem;
   font-weight: 400;
 }
 
-.avancee {
-  width: 100%;
-  height: 3px;
-  background: var(--couleur-champ);
-}
-
-.avancee::after {
-  content: "";
-  display: block;
-  height: 100%;
-  background: var(--couleur-bouton);
-  transform: scaleX(var(--part, 0));
-  transform-origin: left;
-  transition: transform 0.35s var(--souple);
+.saison-episodes .liste li {
+  border: none;
 }
 
 .episode {
   display: flex;
   align-items: center;
+  gap: 0.9rem;
+}
+
+/* le numéro, à toucher : il s'allume quand l'épisode est vu */
+.numero {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  background: var(--couleur-champ);
+  color: var(--couleur-discrete);
+  font-size: 1.15rem;
+  font-weight: 600;
+  transition: transform 0.18s var(--souple), background-color 0.2s, color 0.2s;
+}
+
+.numero[aria-pressed="true"] {
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+}
+
+/* pas encore diffusé */
+.numero:disabled {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--couleur-bord);
 }
 
 .episode .ligne-episode {
@@ -665,33 +684,11 @@ a.bouton {
   min-width: 0;
 }
 
-/* vu ou pas : le ✓ s'allume */
-.coche {
-  flex: none;
-  width: 3.2rem;
-  height: 3.2rem;
-  padding: 0;
-  margin-right: -0.7rem;
-  background: none;
-  color: var(--couleur-discrete);
-  opacity: 0.55;
+.episode .ligne-texte {
+  flex: 1;
 }
 
-.coche .dessin {
-  width: 1.6rem;
-  height: 1.6rem;
-}
-
-.coche[aria-pressed="true"] {
-  color: var(--couleur-texte);
-  opacity: 1;
-}
-
-.coche[aria-pressed="true"] .dessin {
-  stroke-width: 3;
-}
-
-/* « Les publications peuvent spoiler… », dans la page */
+/* « Tu as vu cet épisode ? », dans la page */
 .question {
   margin-top: 1.5rem;
 }
@@ -1291,6 +1288,8 @@ img.en-chemin {
 
 @keyframes tourne { to { transform: rotate(360deg); } }
 @keyframes apparait { from { opacity: 0; } }
+@keyframes assombrit { from { background-color: transparent; } }
+@keyframes eclaircit { to { background-color: transparent; } }
 @keyframes disparait { to { opacity: 0; } }
 @keyframes deroule { from { opacity: 0; clip-path: inset(0 0 100% 0 round 1rem); } to { clip-path: inset(0 0 0 0 round 1rem); } }
 @keyframes monte { from { transform: translateY(calc(100% + 2rem)); } }
@@ -1340,14 +1339,12 @@ dialog [autofocus] {
   animation: repart 0.28s cubic-bezier(0.4, 0, 0.6, 1) forwards;
 }
 
-.fenetre::backdrop,
-.volet-bas::backdrop {
+.fenetre::backdrop {
   background: rgb(0 0 0 / 0.6);
   animation: apparait 0.35s ease-out;
 }
 
-.fenetre.part::backdrop,
-.volet-bas.part::backdrop {
+.fenetre.part::backdrop {
   animation: disparait 0.28s ease-in forwards;
 }
 
@@ -1361,7 +1358,7 @@ dialog [autofocus] {
   inset: auto 0 0;
   height: calc(100% - env(safe-area-inset-top) - 2.5rem);
   overflow: hidden;
-  border-radius: 1.6rem 1.6rem 0 0;
+  border-radius: 1.25rem 1.25rem 0 0;
   animation: monte 0.45s var(--souple);
 }
 
@@ -1369,107 +1366,55 @@ dialog [autofocus] {
   animation: descend 0.3s ease-in forwards;
 }
 
-.feuille .fenetre-fermer {
-  position: absolute;
-  z-index: 1;
-  top: 1rem;
-  left: 1rem;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 0.55);
-}
-
-.feuille .fenetre-corps {
-  max-width: none;
-  padding: 0 0 calc(env(safe-area-inset-bottom) + 2rem);
+.feuille .fenetre-haut {
+  padding-top: 0.4rem;
 }
 
 .feuille .photo {
-  margin: 0;
-  border-radius: 0;
+  margin: 1.1rem 0 0;
   background-size: cover;
   background-position: center;
 }
 
-.feuille-contenu {
-  max-width: 28rem;
-  margin: 0 auto;
-  padding: 1.1rem var(--marge) 0;
-}
-
-.feuille-serie {
+.feuille-actions {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  color: var(--couleur-discrete);
-  text-decoration: none;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
 }
 
-.feuille-serie .affiche {
-  width: 1.7rem;
-  flex: none;
-  border-radius: 0.25rem;
-  font-size: 0;
+.feuille-actions button {
+  flex: 1 1 9rem;
 }
 
-.feuille-numero {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 0.5rem;
-  font-size: 1.25rem;
-}
-
-.voisin {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  background: none;
-  color: var(--couleur-discrete);
-}
-
-.voisin-avant .dessin { transform: rotate(90deg); }
-.voisin-apres .dessin { transform: rotate(-90deg); }
-
-.feuille-titre {
-  text-align: center;
-}
-
-.marquer {
-  width: 100%;
-  margin-top: 1.1rem;
-  border-radius: 2rem;
-}
-
-.marquer[aria-pressed="true"] {
+.marquer[aria-pressed="true"],
+.vers-discussion {
   background: none;
   color: var(--couleur-texte);
   box-shadow: inset 0 0 0 1px var(--couleur-bord);
 }
 
-.vers-discussion {
-  width: 100%;
-  border-top: 1px solid var(--couleur-bord);
-  border-radius: 0;
-  background: none;
-  color: var(--couleur-texte);
-  font-weight: 600;
+/* l'épisode d'avant, l'épisode d'après */
+.voisins {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.25rem;
 }
 
-.vers-discussion .discret {
-  flex: 1;
-  margin-right: 0.75rem;
-  text-align: right;
+.voisin {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.75rem 0;
+  background: none;
+  color: var(--couleur-discrete);
   font-weight: 400;
 }
+
+.voisin .dessin { width: 1.2rem; }
+.voisin-avant .dessin { transform: rotate(90deg); }
+.voisin-apres { flex-direction: row-reverse; }
+.voisin-apres .dessin { transform: rotate(-90deg); }
 
 .fenetre-haut {
   flex: none;
@@ -1694,17 +1639,44 @@ dialog [autofocus] {
 }
 
 /* le menu de Publier : il monte du bas, sans toucher les bords */
+/* La place du menu : tout l'écran ou, quand la barre est là, tout ce qui est au-dessus d'elle.
+   Rien n'en dépasse, donc le menu a l'air de sortir de derrière la barre. */
 .volet-bas {
+  inset: 0;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.6);
+  animation: assombrit 0.35s ease-out;
+}
+
+.volet-bas.part {
+  animation: eclaircit 0.3s ease-in forwards;
+}
+
+.volet-bas::backdrop {
+  background: none;
+}
+
+.volet-bas .volet-corps {
+  position: absolute;
   inset: auto 0 calc(env(safe-area-inset-bottom) + 0.9rem);
   width: 78%;
   max-width: 22rem;
+  max-height: calc(100% - 2rem);
   margin: 0 auto;
+  padding: 0.9rem 1.6rem;
+  overflow-y: auto;
   border-radius: 1.6rem;
   background: var(--couleur-champ);
   animation: monte 0.45s var(--souple);
 }
 
-.volet-bas.part {
+.volet-sur-barre .volet-corps {
+  bottom: 0.9rem;
+}
+
+.volet-bas.part .volet-corps {
   animation: descend 0.3s ease-in forwards;
 }
 
@@ -1713,13 +1685,26 @@ dialog [autofocus] {
   animation: disparait 0.22s ease-out forwards;
 }
 
-.volet-bas .volet-corps {
-  padding: 0.9rem 1.6rem;
+.volet-bas.choisi .volet-corps {
+  animation: none;
 }
 
 .volet-bas .volet-choix button {
   padding: 1.1rem 0;
   font-size: 1.2rem;
+}
+
+/* le « + » de Publier tourne en « × » tant que son menu est ouvert */
+#barre [data-onglet="publier"] .dessin {
+  transition: transform 0.35s var(--souple);
+}
+
+#barre .menu-ouvert {
+  color: var(--couleur-texte);
+}
+
+#barre .menu-ouvert .dessin {
+  transform: rotate(45deg);
 }
 
 /* une question en haut du menu */
