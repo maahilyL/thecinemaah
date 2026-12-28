@@ -1,5 +1,5 @@
 {
-  "version": "708eac7b7cda",
+  "version": "ff708f6a0b18",
   "fichiers": [
     "./",
     "index.html",
@@ -15,6 +15,7 @@
     "js/favoris.js",
     "js/fenetre.js",
     "js/fiches.js",
+    "js/glisser.js",
     "js/images.js",
     "js/memoire.js",
     "js/messagerie.js",

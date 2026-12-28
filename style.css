@@ -648,29 +648,78 @@ a.bouton {
 
 .saison-episodes .liste {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
   padding-top: 0.75rem;
 }
 
-/* pas encore vu : en lumière, sur un fond plus clair. Vu : en retrait, sous un léger voile */
 .saison-episodes .episode {
-  display: flex;
-  align-items: center;
-  padding: 0.6rem 0.4rem 0.6rem 0.6rem;
+  position: relative;
+  overflow: hidden;
   border: none;
   border-radius: 1rem;
-  background: var(--couleur-champ);
-  transition: background-color 0.3s;
+  touch-action: pan-y; /* de côté, c'est la ligne qui glisse */
 }
 
-.saison-episodes .episode.vu {
-  background: none;
+/* pas encore vu : en lumière, sur un fond plus clair. Vu : en retrait, sous un léger voile */
+.episode-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 7rem;
+  padding: 0.7rem 0.4rem 0.7rem 0.7rem;
+  border-radius: 1rem;
+  background: var(--couleur-champ);
+  transition: transform 0.28s var(--souple), background-color 0.3s;
+}
+
+.episode.vu .episode-face {
+  background: var(--couleur-fond);
+}
+
+/* ce que la ligne découvre en glissant : « Vu » à gauche, « Annuler » à droite */
+.episode-fond {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.1rem;
+  border-radius: 1rem;
+  background: var(--couleur-bord);
+  font-size: 0.95rem;
+  font-weight: 600;
+  visibility: hidden;
+}
+
+.episode[data-glisse] .episode-fond {
+  visibility: visible;
+}
+
+.episode-fond > span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.episode[data-glisse="droite"] .episode-fond > :first-child,
+.episode[data-glisse="gauche"] .episode-fond > :last-child {
+  opacity: 0.6;
+}
+
+/* assez loin : lâcher suffit */
+.episode.pret[data-glisse="droite"] .episode-fond > :first-child,
+.episode.pret[data-glisse="gauche"] .episode-fond > :last-child {
+  opacity: 1;
 }
 
 .episode .ligne-episode {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   padding: 0;
+  gap: 0.9rem;
   transition: opacity 0.3s;
 }
 
@@ -679,12 +728,18 @@ a.bouton {
 }
 
 .episode .photo {
-  width: clamp(4.6rem, 26vw, 7rem);
+  align-self: stretch;
+  width: clamp(5.5rem, 31vw, 8.4rem);
+  height: auto;
+  min-height: 5.6rem;
+  aspect-ratio: auto;
   border-radius: 0.6rem;
 }
 
 .episode .ligne-texte {
   flex: 1;
+  display: grid;
+  gap: 0.3rem;
 }
 
 .episode .repere {
@@ -694,36 +749,64 @@ a.bouton {
 }
 
 .episode .ligne-texte strong {
-  display: block;
+  font-size: 1.08rem;
   font-weight: 600;
+  line-height: 1.25;
 }
 
-/* l'œil : vu, ou pas encore */
-.oeil {
+.cocher {
   flex: none;
   display: grid;
   place-items: center;
-  width: 3.1rem;
-  height: 3.1rem;
+  width: 3.2rem;
+  height: 3.2rem;
   padding: 0;
   background: none;
   color: var(--couleur-discrete);
 }
 
-.oeil .dessin {
-  box-sizing: content-box;
-  width: 1.35rem;
-  height: 1.35rem;
-  padding: 0.4rem;
-  border: 1.5px solid var(--couleur-bord);
+/* le rond : vide, puis coché */
+.rond {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 2px solid currentColor;
   border-radius: 50%;
-  transition: background-color 0.2s, color 0.2s;
+  transition: background-color 0.2s, border-color 0.2s;
 }
 
-.oeil[aria-pressed="true"] .dessin {
+.rond .dessin {
+  width: 1.35rem;
+  height: 1.35rem;
+  stroke-width: 2.6;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.2s, transform 0.25s var(--souple);
+}
+
+[aria-pressed="true"] > .rond,
+.pret .episode-fond .rond {
   border-color: var(--couleur-bouton);
   background: var(--couleur-bouton);
   color: var(--couleur-texte-bouton);
+}
+
+[aria-pressed="true"] > .rond .dessin,
+.pret .episode-fond .rond .dessin {
+  opacity: 1;
+  transform: none;
+}
+
+.marquer .rond {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.marquer .rond .dessin {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 /* « Tu as vu cet épisode ? », dans la page */
@@ -1414,7 +1497,7 @@ dialog [autofocus] {
   background-position: center;
 }
 
-/* « Je l'ai vu », avec l'œil de la liste */
+/* « Je l'ai vu », avec le rond de la liste */
 .marquer {
   display: flex;
   align-items: center;
