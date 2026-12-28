@@ -809,7 +809,7 @@ a.bouton {
   height: 1.1rem;
 }
 
-/* « Tu as vu cet épisode ? », dans la page */
+/* l'avertissement avant les commentaires d'un épisode pas coché, dans la page */
 .question {
   margin-top: 1.5rem;
 }
@@ -832,6 +832,11 @@ a.bouton {
 
 .reponses button {
   width: 100%;
+}
+
+.reponses .lien {
+  padding: 0.6rem 0;
+  text-align: center;
 }
 
 /* « Marc a écrit sur The Bear… », la date dessous */

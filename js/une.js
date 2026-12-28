@@ -6,6 +6,7 @@ import { t } from './textes.js';
 import { sur, selonLangue } from './commun.js';
 import { imagesDe } from './blocs.js';
 import { poser } from './passage.js';
+import { lienAvecRisque } from './vus.js';
 
 // --- Le bouton, pour l'administratrice seulement ---
 
@@ -83,7 +84,7 @@ function contenuDe(u, adresses, nomDe) {
     };
   }
   const p = u.publications;
-  const base = { lien: 'publication/' + p.id, image: imageDePublication(p, adresses) };
+  const base = { lien: 'publication/' + p.id, risque: lienAvecRisque(p), image: imageDePublication(p, adresses) };
   if (p.blocs) {
     return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte };
   }
@@ -96,7 +97,7 @@ function contenuDe(u, adresses, nomDe) {
 
 function carte(u, adresses, nomDe) {
   const c = contenuDe(u, adresses, nomDe);
-  return `<a class="une-carte" href="#/${sur(c.lien)}">
+  return `<a class="une-carte" href="#/${sur(c.lien)}" ${c.risque || ''}>
     ${c.image ? `<img src="${sur(c.image)}" alt="">` : ''}
     ${c.dessus ? `<span class="discret">${sur(c.dessus)}</span>` : ''}
     ${c.titre ? `<strong class="une-titre">${sur(c.titre)}</strong>` : ''}

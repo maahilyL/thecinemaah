@@ -21,7 +21,7 @@ import {
 import { piluleAudience, choisirAudience } from './fenetre.js';
 import { poser, apparaitre } from './passage.js';
 import { cartesVides } from './squelette.js';
-import { chargerVus, aCacher, peutLire, poserQuestion } from './vus.js';
+import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
@@ -121,7 +121,7 @@ function dernierCommentaire(p) {
 function sansDevoiler(p) {
   const ou = `${selonLangue(p.oeuvres, 'titre')}, ${t('saison').toLowerCase()} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}`;
   const phrase = t('aEcritSur').replace('{nom}', () => `<strong>${nomDe(p.auteur)}</strong>`).replace('{ou}', () => sur(ou));
-  return `<p class="signature"><a class="a-decouvrir" href="#/publication/${p.id}">${phrase}</a>
+  return `<p class="signature"><a class="a-decouvrir" href="#/publication/${p.id}" ${lienAvecRisque(p)}>${phrase}</a>
     <span class="discret">${momentLisible(p.creee_le)}</span></p>${attente(p)}`;
 }
 

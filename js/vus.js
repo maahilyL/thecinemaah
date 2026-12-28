@@ -65,27 +65,38 @@ const quandMeme = new Set();
 export const peutLire = (episode) => !diffuse(episode) || episodes.has(episode.id) || quandMeme.has(episode.id);
 
 function repondre(cle, episodeId, ouvrir) {
-  if (cle === 'oui') changerEpisodes([episodeId], true);
+  if (cle === 'vu') changerEpisodes([episodeId], true);
   else quandMeme.add(episodeId);
   ouvrir();
 }
 
-const REPONSES = [['oui', 'oui'], ['ouvrir', 'ouvrirQuandMeme']];
+const REPONSES = [['ouvrir', 'voirCommentaires'], ['vu', 'dejaVuEpisode']];
 
-// Avant d'ouvrir la discussion d'un épisode : « Tu as vu cet épisode ? »
-export function demanderSiVu(episode, ouvrir) {
+// Avant d'ouvrir ce qui parle d'un épisode pas coché : une fenêtre prévient du risque de spoiler.
+export function avertirSpoiler(episode, ouvrir) {
   if (peutLire(episode)) { ouvrir(); return; }
-  choisirEnBas(t('asTuVu'), [...REPONSES, ['non', 'pasEncore']].map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
+  choisirEnBas(t('risqueSpoiler'), [...REPONSES, ['non', 'nePasVoir']].map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
     if (cle !== 'non') repondre(cle, episode.id, ouvrir);
   }, true);
 }
 
-// La même question dans la page, quand on y arrive directement (depuis Home, une notification…).
+// À mettre dans un lien vers une publication : le toucher ouvre d'abord cette fenêtre, s'il le faut.
+export const lienAvecRisque = (p) => (p.episodes && p.auteur !== moi && diffuse(p.episodes) ? `data-episode="${p.episodes.id}"` : '');
+
+document.addEventListener('click', (e) => {
+  const lien = e.target.closest('a[data-episode]');
+  const episode = { id: Number(lien?.dataset.episode) };
+  if (!lien || lien.hash === location.hash || peutLire(episode)) return;
+  e.preventDefault();
+  avertirSpoiler(episode, () => { location.hash = lien.hash; });
+});
+
+// Le même avertissement dans la page, quand on y arrive directement (la cloche, une notification…).
 export function poserQuestion(zone, episodeId, montrer) {
   zone.innerHTML = `<section class="question">
-    <p>${t('asTuVu')}</p>
+    <p>${t('risqueSpoiler')}</p>
     <div class="reponses">${REPONSES.map(([cle, nom], i) =>
-      `<button type="button" ${i ? 'class="secondaire"' : ''} data-reponse="${cle}">${t(nom)}</button>`).join('')}</div>
+      `<button type="button" ${i ? 'class="lien"' : ''} data-reponse="${cle}">${t(nom)}</button>`).join('')}</div>
   </section>`;
   zone.querySelector('.question').addEventListener('click', (e) => {
     const bouton = e.target.closest('[data-reponse]');

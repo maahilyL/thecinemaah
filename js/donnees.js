@@ -408,7 +408,7 @@ export async function laUne() {
   const fiche = POUR_LISTE + ', photo';
   const { data, error } = await supabase.from('une')
     .select(`id, oeuvres(${fiche}), publications(id, auteur, texte, images, titre, blocs, recommandation,
-      oeuvres(${fiche}), episodes(saison, numero))`)
+      oeuvres(${fiche}), episodes(id, saison, numero, date_diffusion))`)
     .order('id', { ascending: false });
   if (error) throw error;
   return data;

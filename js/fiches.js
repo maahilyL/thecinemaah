@@ -21,7 +21,7 @@ import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas } from './fenetre.js';
 import { glisser } from './glisser.js';
 import {
-  chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, demanderSiVu, poserQuestion, peutLire, diffuse, aujourdhui
+  chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, avertirSpoiler, poserQuestion, peutLire, diffuse, aujourdhui
 } from './vus.js';
 
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
@@ -612,7 +612,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   });
   feuille.querySelectorAll('[data-voisin]').forEach((b) => b.addEventListener('click', () => changerSurPlace(b.dataset.voisin)));
   feuille.querySelector('.vers-discussion').addEventListener('click', () =>
-    demanderSiVu(episode, () => { location.hash = niveau(episode) + '/discussion'; }));
+    avertirSpoiler(episode, () => { location.hash = niveau(episode) + '/discussion'; }));
 
   // Qui a écrit : leurs noms seulement, jamais leurs mots.
   if (!nombre) return;
