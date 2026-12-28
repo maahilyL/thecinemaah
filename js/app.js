@@ -52,7 +52,7 @@ import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
 import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications } from './nouveautes.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
-import { introuvable, dessin, afficheAdresse, regarderMaintenant } from './commun.js';
+import { introuvable, dessin, repere, afficheAdresse, regarderMaintenant } from './commun.js';
 import { changerEcran, poser, apparaitre, adoucirImages } from './passage.js';
 import { squelette, retenirApercu } from './squelette.js';
 import { noterPassage, revenir, parentDe, dansLaFenetre, estFeuille, visiteAvant, gesteNatif } from './navigation.js';
@@ -466,7 +466,7 @@ let enForme = false;
 function titreFenetre(ecran) {
   if (estFeuille(ecran)) {
     const [, saison, numero] = ecran.match(/saison-(\d+)\/episode-(\d+)$/);
-    return `${t('saison')} ${saison}, ${t('episode').toLowerCase()} ${numero}`;
+    return repere(saison, numero);
   }
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');

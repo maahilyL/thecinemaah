@@ -199,30 +199,13 @@ export function choisirDans(bouton, titre, choix, actuel, choisi) {
   auChoix(ouvrirPres(bouton, titre, listeChoix(choix, actuel)), choisi);
 }
 
-// En grand, en bas de l'écran, avec de l'espace de chaque côté. La barre du bas reste entière :
-// le menu sort de derrière elle et se pose au-dessus. « question » : le titre se voit.
+// Un menu qui monte du bas et prend toute la largeur. « question » : le titre se voit.
 export function choisirEnBas(titre, choix, choisi, question = false) {
-  const barre = document.getElementById('barre');
-  const visible = !fenetre && barre && !barre.hidden && barre.offsetHeight > 0;
   const dialogue = petitVolet('volet-bas', titre, listeChoix(choix, ''));
   if (question) dialogue.querySelector('h2').className = 'volet-question';
-  if (visible) {
-    dialogue.classList.add('volet-sur-barre');
-    dialogue.style.bottom = `${innerHeight - barre.getBoundingClientRect().top}px`;
-  }
   const volet = ajouterVolet(dialogue);
-  dialogue.addEventListener('click', (e) => {
-    if (e.target !== dialogue) return;
-    volet.fermer();
-    // Toucher un autre onglet y mène ; toucher Publier referme seulement le menu.
-    const onglet = visible && [...barre.querySelectorAll('a')].find((a) => {
-      const r = a.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
-    });
-    if (onglet && onglet.dataset.onglet !== 'publier') onglet.click();
-  });
+  fermerACote(dialogue, volet);
   auChoix(volet, choisi);
-  return volet;
 }
 
 // Le bouton qui ouvre un volet et montre le choix fait.

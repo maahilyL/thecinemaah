@@ -34,7 +34,8 @@ export async function chargerPseudos(auteurs) {
 }
 
 export const connu = (membre) => pseudos.has(membre);
-export const nomDe = (auteur) => sur(pseudos.get(auteur) || t('ancienMembre'));
+export const nomBrut = (auteur) => pseudos.get(auteur) || t('ancienMembre');
+export const nomDe = (auteur) => sur(nomBrut(auteur));
 
 export function oublierPseudos() {
   pseudos = new Map();

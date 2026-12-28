@@ -44,9 +44,13 @@ const TRAITS = {
   corbeille: '<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6"/>',
   image: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4 4.500 4"/>',
   bas: '<path d="M7 10l5 5 5-5"/>',
+  oeil: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
   retour: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
 };
 export const dessin = (nom) => `<svg class="dessin" viewBox="0 0 24 24" aria-hidden="true">${TRAITS[nom]}</svg>`;
+
+// « S01 EP 1 » : où l'on en est.
+export const repere = (saison, numero) => `S${String(saison).padStart(2, '0')} EP ${numero}`;
 
 export function introuvable(page, phrase = 'ficheIntrouvable') {
   page.montrer(`<p class="explication">${t(phrase)}</p>`);
