@@ -22,6 +22,7 @@ import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
 import { siConnu } from './memoire.js';
+import { champNature, brancherNature, nomNature, motsNature } from './nature.js';
 import {
   chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, avertirSpoiler, poserQuestion, peutLire, diffuse, aujourdhui
 } from './vus.js';
@@ -48,7 +49,7 @@ export function grille(fiches, signalees = new Set()) {
     return `<li><a href="#/oeuvre/${sur(f.adresse)}" data-adresse="${sur(f.adresse)}">
       ${afficheDe(f)}
       <span class="grille-titre">${signalees.has(f.id) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${sur(titre)}</span>
-      <span class="discret">${sur(f.genre || annee(f.date_sortie))}</span>
+      <span class="discret">${sur(nomNature(f.genre) || annee(f.date_sortie))}</span>
     </a></li>`;
   }).join('')}</ul>`;
 }
@@ -224,8 +225,7 @@ export async function ecranEntreeLibre(page, adresse) {
     <form class="formulaire" id="form-libre" novalidate>
       <label for="libre-titre">${t('titre')}</label>
       <input id="libre-titre" type="text" maxlength="200" autocomplete="off">
-      <label for="libre-genre">${t('genreLibre')}</label>
-      <input id="libre-genre" type="text" maxlength="40" autocomplete="off" placeholder="${t('genreExemples')}">
+      ${champNature()}
       <label for="libre-description">${t('descriptionFacultative')}</label>
       <textarea id="libre-description" rows="5" maxlength="5000"></textarea>
       <div class="apercus" id="apercu"></div>
@@ -236,13 +236,13 @@ export async function ecranEntreeLibre(page, adresse) {
     </form>`)) return;
 
   const form = document.getElementById('form-libre');
-  const [titre, genre, description] = ['titre', 'genre', 'description'].map((n) => document.getElementById('libre-' + n));
+  const [titre, description] = ['titre', 'description'].map((n) => document.getElementById('libre-' + n));
   const choix = document.getElementById('libre-image');
   const apercu = document.getElementById('apercu');
   const message = form.querySelector('.message');
   const envoyer = form.querySelector('button[type=submit]');
   titre.value = fiche ? fiche.titre_fr : '';
-  genre.value = fiche?.genre || '';
+  const nature = brancherNature(form, fiche?.genre);
   description.value = fiche?.description_fr || '';
   let neuve = null;                      // une image choisie, pas encore envoyée
   let actuelle = fiche?.image || null;   // l'image déjà rangée
@@ -281,7 +281,7 @@ export async function ecranEntreeLibre(page, adresse) {
     try {
       if (neuve) envoyee = await envoyerImage(neuve, page.moi.id);
       const contenu = {
-        titre: titre.value.trim(), genre: genre.value.trim() || null,
+        titre: titre.value.trim(), genre: nature(),
         description: description.value.trim() || null, image: envoyee || actuelle
       };
       const arrivee = fiche ? fiche.adresse : await creerFicheLibre(contenu);
@@ -477,7 +477,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const pasSorti = fiche.date_sortie ? fiche.date_sortie > aujourdhui() : PAS_SORTI.includes(fiche.statut);
   const saisons = parSaison(episodes);
   const infos = [
-    fiche.genre,
+    nomNature(fiche.genre),
     pasSorti && t('pasEncoreSorti'),
     estSerie && !pasSorti ? annee(fiche.date_sortie) : datePrevue(fiche.date_sortie, 'sortieLe'),
     saisons.size > 0 && combien(saisons.size, 'saisons'),
@@ -587,12 +587,13 @@ function brancherFavori(fiche, autour) {
   });
 }
 
-// Pour un film ou une entrée libre : « Je l'ai vu ».
+// Pour un film ou une entrée libre : « Je l'ai vu », « Je l'ai lu »…
 function brancherVu(fiche) {
   const bouton = document.getElementById('vu');
   if (!bouton) return;
+  const [avant, apres] = motsNature(fiche.genre);
   const dessiner = () => {
-    bouton.querySelector('.marquer-mot').textContent = t(oeuvreVue(fiche.id) ? 'vu' : 'jeLaiVu');
+    bouton.querySelector('.marquer-mot').textContent = oeuvreVue(fiche.id) ? apres : avant;
     bouton.setAttribute('aria-pressed', oeuvreVue(fiche.id));
   };
   dessiner();

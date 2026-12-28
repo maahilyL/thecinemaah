@@ -245,7 +245,7 @@ export async function retirerFiche(fiche) {
 // Une fiche de plus, ou une fiche changée : les recherches et sa page sont à refaire.
 const apresFiche = (nom) => async (...args) => {
   const reponse = await donnees[nom](...args);
-  oublier('uneFiche', 'chercherFiches', 'dernieresFiches', 'fichesDesTitres');
+  oublier('uneFiche', 'chercherFiches', 'dernieresFiches', 'fichesDeCategorie', 'fichesDesTitres');
   return reponse;
 };
 export const ajouterFiche = apresFiche('ajouterFiche');

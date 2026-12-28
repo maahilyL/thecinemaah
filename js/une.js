@@ -5,6 +5,7 @@ import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from '
 import { t } from './textes.js';
 import { sur, selonLangue } from './commun.js';
 import { imagesDe } from './blocs.js';
+import { nomNature } from './nature.js';
 import { poser } from './passage.js';
 import { lienAvecRisque } from './vus.js';
 
@@ -80,7 +81,7 @@ function contenuDe(u, adresses, nomDe) {
   if (u.oeuvres) {
     return {
       lien: 'oeuvre/' + u.oeuvres.adresse, image: imageDeFiche(u.oeuvres, adresses),
-      dessus: u.oeuvres.genre, titre: selonLangue(u.oeuvres, 'titre')
+      dessus: nomNature(u.oeuvres.genre), titre: selonLangue(u.oeuvres, 'titre')
     };
   }
   const p = u.publications;

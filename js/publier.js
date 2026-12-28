@@ -12,6 +12,7 @@ import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau, adresseDiscussion } from './publications.js';
 import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
+import { champNature, brancherNature } from './nature.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
 import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience } from './fenetre.js';
@@ -242,13 +243,13 @@ function choisirTitre(page, recommander, choisi) {
       <form class="formulaire" novalidate>
         <label for="nouveau-titre">${t('titre')}</label>
         <input id="nouveau-titre" type="text" maxlength="200" autocomplete="off">
-        <label for="nouveau-genre">${t('genreLibre')}</label>
-        <input id="nouveau-genre" type="text" maxlength="40" autocomplete="off" placeholder="${t('genreExemples')}">
+        ${champNature()}
         <button type="submit">${t('continuer')}</button>
         <p class="message" role="status"></p>
       </form>`;
     const form = zone.querySelector('form');
-    const [titre, genre] = form.querySelectorAll('input');
+    const titre = form.querySelector('#nouveau-titre');
+    const nature = brancherNature(form);
     const message = form.querySelector('.message');
     const bouton = form.querySelector('button');
     let creee = ''; // si la suite échoue, on ne crée pas la fiche deux fois
@@ -258,10 +259,10 @@ function choisirTitre(page, recommander, choisi) {
       if (!titre.value.trim()) { message.textContent = t('titreVide'); return; }
       bouton.disabled = true;
       try {
-        const contenu = { titre: titre.value.trim(), genre: genre.value.trim() || null };
+        const contenu = { titre: titre.value.trim(), genre: nature() };
         creee ||= await (page.admin
           ? creerFicheLibre({ ...contenu, description: null, image: null }) : proposerFicheLibre(contenu));
-        titre.readOnly = genre.readOnly = true;
+        titre.readOnly = form.querySelector('#nature').disabled = true;
         await prendre(creee);
       } catch (erreur) {
         console.warn('nouveau titre', erreur && erreur.message);

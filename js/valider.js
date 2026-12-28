@@ -6,6 +6,7 @@ import { fichesAValider, combienAValider, ouvrirFiche, retirerFiche, adressesIma
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
 import { lesImages } from './blocs.js';
+import { nomNature } from './nature.js';
 import { compter } from './compteur.js';
 import { signature, audience, chargerPseudos } from './publications.js';
 
@@ -33,7 +34,7 @@ export async function ecranAValider(page) {
     <div class="ligne-tmdb">
       ${afficheDe(f)}
       <span class="ligne-texte"><strong>${sur(selonLangue(f, 'titre'))}</strong>
-        <span class="discret">${sur(f.genre || (f.date_sortie || '').slice(0, 4))}</span></span>
+        <span class="discret">${sur(nomNature(f.genre) || (f.date_sortie || '').slice(0, 4))}</span></span>
     </div>
     ${f.publications.map((p) => `<div class="publication">
       ${signature(p, p.creee_le)}${audience(p)}
