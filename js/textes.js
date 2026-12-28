@@ -370,8 +370,8 @@ const TEXTES = {
 
     // what you have seen
     risqueSpoiler: 'The comments may spoil this episode.',
-    ouvrirQuandMeme: 'Open anyway',
-    marquerEtOuvrir: 'Mark as seen and open',
+    ouvrirQuandMeme: "It's okay, I wanna see",
+    marquerEtOuvrir: 'I saw it, open please',
     nePasVoir: 'Cancel',
     toutMarquer: 'Mark all seen',
     episodePrecedent: 'Previous episode',
