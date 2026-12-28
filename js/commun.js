@@ -44,6 +44,7 @@ const TRAITS = {
   corbeille: '<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6"/>',
   image: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4 4.500 4"/>',
   bas: '<path d="M7 10l5 5 5-5"/>',
+  croix: '<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>',
   coche: '<path d="M6 12.500l4 4 8-9"/>',
   retour: '<path d="M20 12H4M11 5l-7 7 7 7"/>'
 };

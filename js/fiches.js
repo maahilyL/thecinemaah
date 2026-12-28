@@ -28,9 +28,9 @@ import {
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
 
 // Une photo de TMDB, en largeur. Tailles possibles : w300, w780.
-function photo(chemin, taille) {
+function photo(chemin, taille, classe = '') {
   if (!chemin) return '';
-  return `<img class="photo" src="https://image.tmdb.org/t/p/${taille}${sur(chemin)}" alt="" loading="lazy">`;
+  return `<img class="photo ${classe}" src="https://image.tmdb.org/t/p/${taille}${sur(chemin)}" alt="" loading="lazy">`;
 }
 
 const annee = (date) => (date || '').slice(0, 4);
@@ -485,7 +485,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const estOuverte = (id) => (laissees ? laissees.has(id) : id === 'saison-' + ouverte);
 
   const affichee = page.montrer(`
-    ${photo(fiche.photo, 'w780')}
+    ${photo(fiche.photo, 'w780', 'photo-large')}
     <div class="fiche-haut">
       ${afficheDe(fiche)}
       <div>
@@ -573,16 +573,33 @@ function brancherVu(fiche) {
 let autour = null; // les épisodes d'à côté de celui qu'on regarde
 const motVu = (episode) => t(episodeVu(episode.id) ? 'vu' : 'jeLaiVu');
 
-// Ce que montre la page d'un épisode.
-function pageEpisode(fiche, episode, nombre) {
-  const apercu = episode.photo ? `style="background-image: url(https://image.tmdb.org/t/p/w300${sur(episode.photo)})"` : '';
+const adresseEpisode = (fiche, e) => `#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}`;
+
+// La page d'un épisode : la photo d'un bord à l'autre, puis tout s'organise autour du titre.
+function pageEpisode(fiche, episodes, episode, nombre) {
+  const rang = episodes.findIndex((e) => e.id === episode.id);
+  const voisin = (e, classe, nom) => `<button type="button" class="voisin ${classe}" aria-label="${t(nom)}"
+    ${e ? `data-voisin="${adresseEpisode(fiche, e)}"` : 'disabled'}>${dessin('bas')}</button>`;
+  const image = episode.photo || fiche.photo; // pas encore de photo : celle de la série
+  const vignette = selonLangue(fiche, 'affiche');
+  const resume = selonLangue(episode, 'resume');
   return `
-    <p><a class="etiquette" href="#/oeuvre/${sur(fiche.adresse)}">${sur(selonLangue(fiche, 'titre'))}</a></p>
-    <h2 class="titre-page">${sur(selonLangue(episode, 'titre'))}</h2>
-    <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
-    ${episode.photo ? `<div class="photo" ${apercu}>${photo(episode.photo, 'w780')}</div>` : ''}
+    <div class="photo" ${image ? `style="background-image: url(https://image.tmdb.org/t/p/w300${sur(image)})"` : ''}>${photo(image, 'w780')}</div>
+    <div class="episode-tete">
+      <a class="episode-serie" href="#/oeuvre/${sur(fiche.adresse)}">${
+        vignette ? `<img src="https://image.tmdb.org/t/p/w154${sur(vignette)}" alt="">` : ''}${sur(selonLangue(fiche, 'titre'))}</a>
+      <div class="episode-titre">
+        ${voisin(episodes[rang - 1], 'voisin-avant', 'episodePrecedent')}
+        <div><span class="repere">${repere(episode.saison, episode.numero)}</span>
+          <h2>${sur(selonLangue(episode, 'titre'))}</h2></div>
+        ${voisin(episodes[rang + 1], 'voisin-apres', 'episodeSuivant')}
+      </div>
+    </div>
     ${diffuse(episode) ? `<button type="button" class="marquer" aria-pressed="${episodeVu(episode.id)}">${ROND}<span class="marquer-mot">${motVu(episode)}</span></button>` : ''}
-    <p class="description">${sur(selonLangue(episode, 'resume'))}</p>
+    <div class="episode-infos">
+      ${resume ? `<p>${sur(resume)}</p>` : ''}
+      <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
+    </div>
     <button type="button" class="vers-discussion">${nombre ? `<span class="initiales">${quiAEcrit(episode).initiales}</span>` : ''}
       <span class="ligne-texte"><strong>${nombre ? quiAEcrit(episode).noms : t('publications')}</strong>
         ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}</button>`;
@@ -598,14 +615,9 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   ]);
   if (!episode) return introuvable(page);
   const rang = episodes.findIndex((e) => e.id === episode.id);
-  const niveau = (e) => `#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}`;
-  const voisin = (e, classe, nom) => `<button type="button" class="voisin ${classe}" aria-label="${t(nom)}"
-    ${e ? `data-voisin="${niveau(e)}"` : 'disabled'}>${dessin('bas')}</button>`;
+  const niveau = (e) => adresseEpisode(fiche, e);
   const nombre = nombres.get(episode.id) || 0;
-  if (!page.montrer(`
-    <span class="voisins" data-action-fenetre>${voisin(episodes[rang - 1], 'voisin-avant', 'episodePrecedent')}${
-      voisin(episodes[rang + 1], 'voisin-apres', 'episodeSuivant')}</span>
-    ${pageEpisode(fiche, episode, nombre)}`)) return;
+  if (!page.montrer(pageEpisode(fiche, episodes, episode, nombre))) return;
 
   const feuille = document.querySelector('.feuille:not(.part)');
   const bouton = feuille.querySelector('.marquer');
@@ -625,7 +637,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   autour = {
     voisine(sens) {
       const e = episodes[rang - sens];
-      return e ? poserVoisine(pageEpisode(fiche, connus.get(e.id) || e, nombres.get(e.id) || 0)) : null;
+      return e ? poserVoisine(pageEpisode(fiche, episodes, connus.get(e.id) || e, nombres.get(e.id) || 0)) : null;
     },
     aller: (sens) => changerSurPlace(niveau(episodes[rang - sens]))
   };

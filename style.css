@@ -555,6 +555,16 @@ a.bouton {
   margin-bottom: 1rem;
 }
 
+/* en haut d'une fiche : d'un bord à l'autre de l'écran, et elle se fond dans la page */
+.photo-large {
+  width: calc(100% + 2 * var(--marge));
+  max-width: none;
+  margin: calc(-1 * var(--marge)) calc(-1 * var(--marge)) 0.5rem;
+  border-radius: 0;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent);
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
 .ligne-episode .photo {
   width: 7rem;
   flex: none;
@@ -1484,6 +1494,8 @@ dialog [autofocus] {
 /* un épisode : une feuille qui monte du bas et laisse voir l'écran de dessous */
 .feuille {
   inset: auto 0 0;
+  max-width: 28rem;
+  margin: 0 auto;
   height: calc(100% - env(safe-area-inset-top) - 2.5rem);
   overflow: hidden;
   border-radius: 1.25rem 1.25rem 0 0;
@@ -1494,24 +1506,125 @@ dialog [autofocus] {
   animation: descend 0.3s ease-in forwards;
 }
 
+/* la croix flotte sur la photo ; le titre est dans la page */
 .feuille .fenetre-haut {
-  padding-top: 0.4rem;
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: start;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.9rem;
+  border: none;
+  pointer-events: none;
 }
 
+.feuille .fenetre-haut h1 {
+  position: absolute;
+  opacity: 0;
+}
+
+.feuille .fenetre-fermer {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(17 17 17 / 0.72);
+  pointer-events: auto;
+}
+
+/* la photo va d'un bord à l'autre et se fond dans la page */
 .feuille .photo {
-  margin: 1.1rem 0 0;
+  position: relative;
+  width: calc(100% + 2 * var(--marge));
+  margin: 0 calc(-1 * var(--marge));
+  aspect-ratio: 16 / 10;
+  border-radius: 0;
   background-size: cover;
   background-position: center;
+}
+
+.feuille .photo::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 -1px;
+  background: linear-gradient(transparent, var(--couleur-fond));
+}
+
+.feuille .photo img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+.feuille .explication {
+  padding-top: 5rem;
+}
+
+.episode-tete {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.9rem;
+  margin-top: -0.6rem;
+  text-align: center;
+}
+
+.episode-serie {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--couleur-discrete);
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.episode-serie img {
+  width: 1.7rem;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0.25rem;
+}
+
+/* l'épisode au milieu, celui d'avant et celui d'après de chaque côté */
+.episode-titre {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: calc(100% + 1.4rem);
+}
+
+.episode-titre .repere {
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+}
+
+.episode-titre h2 {
+  margin-top: 0.15rem;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.episode-infos {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+  line-height: 1.55;
 }
 
 /* on feuillette : l'épisode d'à côté est posé dans la même case, et arrive avec le doigt */
 .feuille[open] {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 
 .feuille .fenetre-corps {
-  grid-area: 2 / 1;
+  grid-area: 1 / 1;
+  padding-top: 0;
   touch-action: pan-y;
 }
 
@@ -1522,7 +1635,7 @@ dialog [autofocus] {
   justify-content: center;
   gap: 0.6rem;
   width: 100%;
-  margin-top: 1.1rem;
+  margin-top: 1.5rem;
   border-radius: 2rem;
 }
 
@@ -1591,21 +1704,17 @@ dialog [autofocus] {
 }
 
 /* l'épisode d'avant, l'épisode d'après, en haut de la feuille */
-.voisins {
-  display: flex;
-}
-
-.fenetre-action .voisin {
+.voisin {
   display: grid;
   place-items: center;
   width: 2.75rem;
-  height: 2.75rem;
+  height: 3.5rem;
   padding: 0;
   background: none;
   color: var(--couleur-texte);
 }
 
-.fenetre-action .voisin:disabled {
+.voisin:disabled {
   opacity: 0.25;
 }
 

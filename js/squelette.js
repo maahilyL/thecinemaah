@@ -19,6 +19,9 @@ const TITRES = {
   enregistres: 'enregistres', favoris: 'favorisDesAutres', notifications: 'notifications', 'a-propos': 'aPropos'
 };
 
+const episodeVide = (style = '') => `<div class="photo" ${style}></div>
+  <div class="episode-tete">${barre(35)}${barre(22)}${barre(55)}</div><div class="episode-infos">${barre(95)}${barre(80)}</div>`;
+
 // --- Ce qu'on vient de toucher ---
 
 let apercu = { adresse: '', html: '' };
@@ -31,13 +34,13 @@ export function retenirApercu(lien) {
     const image = lien.querySelector('img');
     const nom = lien.querySelector('.grille-titre, .une-titre')?.textContent.trim();
     if (nom) {
-      html = `<div class="photo"></div><div class="fiche-haut">
+      html = `<div class="photo photo-large"></div><div class="fiche-haut">
         ${image?.classList.contains('affiche') ? `<img class="affiche" src="${sur(image.src)}" alt="">` : '<span class="affiche os-affiche"></span>'}
         <div><h1 class="titre-page">${sur(nom)}</h1>${barre(35)}</div></div>${barre(95)}${barre(90)}${barre(60)}`;
     }
   } else if (/\/episode-\d+$/.test(adresse)) {
     const image = lien.querySelector('img.photo');
-    if (image) html = `${barre(30)}${titre('')}${barre(45)}<div class="photo" style="background-image: url(${sur(image.src)})"></div>${barre(95)}${barre(80)}`;
+    if (image) html = episodeVide(`style="background-image: url(${sur(image.src)})"`);
   } else if (/^publication\/\d+$/.test(adresse)) {
     const carte = lien.closest('article.publication')?.cloneNode(true);
     if (carte) {
@@ -59,8 +62,8 @@ export function squelette(ecran) {
   if (debut === 'publication') return cartesVides(1);
   if (ecran.endsWith('/discussion')) return `<p>${barre(45)}</p>${titre('')}${cartesVides()}`;
   if (debut === 'oeuvre') {
-    return /episode/.test(ecran) ? `${attente()}${barre(30)}${titre('')}${barre(45)}<div class="photo"></div>${barre(95)}${barre(80)}`
-      : `${attente()}<div class="photo"></div><div class="fiche-haut"><span class="affiche os-affiche"></span><div>${barre(80)}${barre(35)}</div></div>${barre(95)}${barre(90)}`;
+    return /episode/.test(ecran) ? attente() + episodeVide()
+      : `${attente()}<div class="photo photo-large"></div><div class="fiche-haut"><span class="affiche os-affiche"></span><div>${barre(80)}${barre(35)}</div></div>${barre(95)}${barre(90)}`;
   }
   if (debut === 'profil') return titre('') + lignesVides(4) + grilleVide(3);
   const nom = !suite && TITRES[debut] ? t(TITRES[debut]) : '';
