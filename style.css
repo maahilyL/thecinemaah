@@ -1925,8 +1925,7 @@ dialog [autofocus] {
 }
 
 .volet-centre li:last-child button {
-  color: var(--couleur-discrete);
-  font-weight: 400;
+  font-weight: 700;
 }
 
 /* une liste qui se déroule sous le bouton touché */

@@ -95,7 +95,7 @@ const TEXTES = {
     // ce qu'on a vu
     risqueSpoiler: 'Les commentaires peuvent spoiler cet épisode.',
     ouvrirQuandMeme: 'Ouvrir quand même',
-    marquerEtOuvrir: 'Marquer comme vu et ouvrir',
+    marquerEtOuvrir: "Oui, j'ai vu cet épisode !",
     nePasVoir: 'Annuler',
     toutMarquer: 'Tout marquer vu',
     episodePrecedent: 'Épisode précédent',
