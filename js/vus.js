@@ -3,7 +3,7 @@
 
 import { mesVus, marquerEpisodes, marquerOeuvre } from './memoire.js';
 import { t } from './textes.js';
-import { choisirEnBas } from './fenetre.js';
+import { demanderAuCentre } from './fenetre.js';
 
 let moi = null; // son numéro
 let episodes = new Set();
@@ -70,14 +70,14 @@ function repondre(cle, episodeId, ouvrir) {
   ouvrir();
 }
 
-const REPONSES = [['ouvrir', 'voirCommentaires'], ['vu', 'dejaVuEpisode']];
+const REPONSES = [['ouvrir', 'ouvrirQuandMeme'], ['vu', 'marquerEtOuvrir']];
 
 // Avant d'ouvrir ce qui parle d'un épisode pas coché : une fenêtre prévient du risque de spoiler.
 export function avertirSpoiler(episode, ouvrir) {
   if (peutLire(episode)) { ouvrir(); return; }
-  choisirEnBas(t('risqueSpoiler'), [...REPONSES, ['non', 'nePasVoir']].map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
+  demanderAuCentre(t('risqueSpoiler'), [...REPONSES, ['non', 'nePasVoir']].map(([cle, nom]) => ({ cle, nom: t(nom) })), (cle) => {
     if (cle !== 'non') repondre(cle, episode.id, ouvrir);
-  }, true);
+  });
 }
 
 // À mettre dans un lien vers une publication : le toucher ouvre d'abord cette fenêtre, s'il le faut.

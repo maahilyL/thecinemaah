@@ -93,10 +93,10 @@ const TEXTES = {
     confirmerRetraitPlein: 'Cette fiche contient {n}. Tout sera effacé aussi, avec les commentaires. Retirer quand même ?',
 
     // ce qu'on a vu
-    risqueSpoiler: "Tu n'as pas coché cet épisode comme vu. Veux‑tu vraiment voir les commentaires, au risque de te faire spoiler ?",
-    voirCommentaires: 'Oui, voir les commentaires',
-    dejaVuEpisode: "J'ai déjà vu cet épisode",
-    nePasVoir: 'Non',
+    risqueSpoiler: 'Les commentaires peuvent spoiler cet épisode.',
+    ouvrirQuandMeme: 'Ouvrir quand même',
+    marquerEtOuvrir: 'Marquer comme vu et ouvrir',
+    nePasVoir: 'Annuler',
     toutMarquer: 'Tout marquer vu',
     episodePrecedent: 'Épisode précédent',
     episodeSuivant: 'Épisode suivant',
@@ -369,10 +369,10 @@ const TEXTES = {
     confirmerRetraitPlein: 'This title has {n}. They will be deleted too, along with their comments. Remove it anyway?',
 
     // what you have seen
-    risqueSpoiler: "You haven't marked this episode as seen. Do you really want to see the comments? You might get spoiled.",
-    voirCommentaires: 'Yes, show me the comments',
-    dejaVuEpisode: "I've already seen this episode",
-    nePasVoir: 'No',
+    risqueSpoiler: 'The comments may spoil this episode.',
+    ouvrirQuandMeme: 'Open anyway',
+    marquerEtOuvrir: 'Mark as seen and open',
+    nePasVoir: 'Cancel',
     toutMarquer: 'Mark all seen',
     episodePrecedent: 'Previous episode',
     episodeSuivant: 'Next episode',

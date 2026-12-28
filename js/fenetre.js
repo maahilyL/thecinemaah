@@ -208,6 +208,15 @@ export function choisirEnBas(titre, choix, choisi, question = false) {
   auChoix(volet, choisi);
 }
 
+// Une question au milieu de l'écran, avec ses réponses dessous. Toucher à côté la ferme.
+export function demanderAuCentre(question, choix, choisi) {
+  const dialogue = petitVolet('volet-centre', question, listeChoix(choix, ''));
+  dialogue.querySelector('h2').className = 'volet-question';
+  const volet = ajouterVolet(dialogue);
+  fermerACote(dialogue, volet);
+  auChoix(volet, choisi);
+}
+
 // Le bouton qui ouvre un volet et montre le choix fait.
 export const pilule = (nom, texte, choisi = true) =>
   `<button type="button" class="pilule ${choisi ? '' : 'pilule-vide'}" data-pilule="${nom}"><span>${sur(texte)}</span>${dessin('bas')}</button>`;

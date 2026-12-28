@@ -1420,6 +1420,8 @@ img.en-chemin {
 @keyframes descend { to { transform: translateY(100%); } }
 @keyframes grandit { from { opacity: 0; transform: translateY(9%) scale(0.9); } 45% { opacity: 1; } }
 @keyframes repart { to { opacity: 0; transform: translateY(7%) scale(0.94); } }
+@keyframes approche { from { opacity: 0; transform: translateY(1.5rem) scale(0.86); } }
+@keyframes recule { to { opacity: 0; transform: scale(0.92); } }
 @keyframes sort-du-bouton { from { opacity: 0; transform: scale(0.6); } }
 
 /* --- La fenêtre et les volets --- */
@@ -1860,6 +1862,71 @@ dialog [autofocus] {
 
 .volet-question + .volet-zone button {
   font-size: 1.05rem;
+}
+
+/* une question au milieu de l'écran : elle s'approche, puis se retire */
+.volet-centre {
+  inset: 0;
+  width: min(21rem, calc(100vw - 2.5rem));
+  height: fit-content;
+  max-height: 88dvh;
+  margin: auto;
+  border-radius: 1.4rem;
+  background: var(--couleur-champ);
+  overflow-y: auto;
+  animation: approche 0.34s var(--souple);
+}
+
+.volet-centre.part {
+  animation: recule 0.2s ease-in forwards;
+}
+
+.volet-centre::backdrop {
+  background: rgb(0 0 0 / 0.65);
+  animation: apparait 0.3s ease-out;
+}
+
+.volet-centre.part::backdrop {
+  animation: disparait 0.2s ease-in forwards;
+}
+
+.volet-centre .volet-corps {
+  padding: 1.5rem 1.4rem 0.7rem;
+}
+
+.volet-centre .volet-question {
+  padding: 0 0 1.2rem;
+  font-size: 1.15rem;
+  text-align: center;
+}
+
+.volet-centre .volet-choix {
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* trois réponses, trois allures : pleine, entourée, en simple texte */
+.volet-centre .volet-choix button {
+  justify-content: center;
+  padding: 0.85rem 1rem;
+  border-radius: 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.volet-centre li:first-child button {
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+}
+
+.volet-centre li:nth-child(2) button {
+  box-shadow: inset 0 0 0 1px var(--couleur-discrete);
+}
+
+.volet-centre li:last-child button {
+  color: var(--couleur-discrete);
+  font-weight: 400;
 }
 
 /* une liste qui se déroule sous le bouton touché */
