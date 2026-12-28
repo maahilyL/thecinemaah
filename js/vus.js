@@ -70,7 +70,7 @@ function repondre(cle, episodeId, ouvrir) {
   ouvrir();
 }
 
-const REPONSES = [['ouvrir', 'ouvrirQuandMeme'], ['vu', 'marquerEtOuvrir']];
+const REPONSES = [['vu', 'marquerEtOuvrir'], ['ouvrir', 'ouvrirQuandMeme']];
 
 // Avant d'ouvrir ce qui parle d'un épisode pas coché : une fenêtre prévient du risque de spoiler.
 export function avertirSpoiler(episode, ouvrir) {

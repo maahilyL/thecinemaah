@@ -210,6 +210,22 @@ button.lien {
   opacity: 0;
 }
 
+/* dans les posts : seulement la flèche et « Posts » */
+.entete-posts {
+  padding-block: 0.8rem;
+}
+
+.entete-posts .entete-titre {
+  padding-right: calc(44px + 0.75rem);
+  font-size: 1.35rem;
+  text-align: center;
+}
+
+.entete-posts .bouton-haut,
+.entete-posts .bouton-rafraichir {
+  display: none;
+}
+
 /* un fond sombre et rond, pour les voir sur n'importe quelle image */
 .bouton-haut,
 .bouton-rafraichir {
@@ -1654,13 +1670,17 @@ dialog [autofocus] {
   animation: descend 0.3s ease-in forwards;
 }
 
-/* la croix flotte sur la photo ; le titre est dans la page */
+/* une seule flèche à l'écran : celle de la fiche, dessous, s'efface */
+body:has(> .feuille) #retour {
+  opacity: 0;
+}
+
+/* la flèche de retour flotte sur la photo ; le titre est dans la page */
 .feuille .fenetre-haut {
   grid-area: 1 / 1;
   z-index: 1;
   align-self: start;
   display: flex;
-  justify-content: flex-end;
   padding: 0.9rem;
   border: none;
   pointer-events: none;
@@ -1672,14 +1692,10 @@ dialog [autofocus] {
 }
 
 .feuille .fenetre-fermer {
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  padding: 0;
-  border-radius: 50%;
-  background: rgb(17 17 17 / 0.72);
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
   pointer-events: auto;
+  box-shadow: 0 1px 8px rgb(0 0 0 / 0.45);
 }
 
 /* la photo va d'un bord à l'autre et se fond dans la page */

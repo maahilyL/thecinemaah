@@ -36,7 +36,8 @@ export function ouvrirFenetre(titre, revenir, feuille = false) {
     fenetre.className = feuille ? 'fenetre feuille' : 'fenetre';
     fenetre.innerHTML = `
       <header class="fenetre-haut">
-        <button type="button" class="fenetre-fermer" aria-label="${t('fermer')}">${feuille ? dessin('croix') : t('fermer')}</button>
+        ${feuille ? `<button type="button" class="fenetre-fermer bouton-retour" aria-label="${t('retour')}">${dessin('retour')}</button>`
+          : `<button type="button" class="fenetre-fermer">${t('fermer')}</button>`}
         <h1 tabindex="-1" autofocus></h1>
         <span class="fenetre-action"></span>
       </header>

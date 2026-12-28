@@ -331,6 +331,10 @@ function dessinerEntete(ecran) {
     zone.prepend(entete);
   }
   entete.querySelector('#retour').hidden = !parentDe(ecran);
+  // Demandé par M : dans les posts, il ne reste que la flèche et « Posts ».
+  const posts = ecran.endsWith('/discussion') ? 'posts' : /^publication\/\d+$/.test(ecran) ? 'post' : '';
+  entete.classList.toggle('entete-posts', Boolean(posts));
+  entete.querySelector('.entete-titre').textContent = posts ? t(posts) : 'The Cinemaah';
   for (const [id, nom] of [['retour', 'retour'], ['loupe', 'rechercher'], ['rafraichir', 'rafraichir']]) {
     entete.querySelector('#' + id).setAttribute('aria-label', t(nom));
   }
