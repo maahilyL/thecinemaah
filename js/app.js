@@ -335,7 +335,16 @@ function dessinerEntete(ecran) {
     entete.querySelector('#' + id).setAttribute('aria-label', t(nom));
   }
   dessinerPoint();
+  reglerEntete();
 }
+
+// Tout en haut d'une fiche, l'en-tête laisse voir la grande image. Plus bas, il redevient plein.
+function reglerEntete() {
+  const entete = zone.querySelector(':scope > .entete');
+  const image = zone.querySelector(':scope > .ecran-fil .fiche-image');
+  entete?.classList.toggle('sur-image', Boolean(image) && image.getBoundingClientRect().bottom > entete.offsetHeight + 90);
+}
+window.addEventListener('scroll', reglerEntete, { passive: true });
 
 zone.addEventListener('click', (e) => {
   if (e.target.closest('#rafraichir')) rafraichir();
@@ -489,7 +498,7 @@ function dessinerEcran(ecran, contenu, sens, forme = false) {
     const hauteur = window.scrollY;
     const avant = section.querySelector('#publications');
     poser(section, contenu);
-    if (enForme) apparaitre(section.children, '.fiche-haut, .titre-page, .form-recherche, .publication-seule');
+    if (enForme) apparaitre(section.children, '.fiche-image, .fiche-haut, .titre-page, .form-recherche, .publication-seule');
     else {
       // La liste d'avant reste en attendant la nouvelle.
       const apres = section.querySelector('#publications');

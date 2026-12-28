@@ -11,11 +11,12 @@ import {
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
-import { sur, selonLangue, introuvable, affiche, afficheDe, dessin, repere } from './commun.js';
+import { sur, selonLangue, introuvable, affiche, afficheDe, afficheAdresse, dessin, repere } from './commun.js';
 import { remplacer, changerSurPlace } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
-import { poser } from './passage.js';
+import { poser, immobile } from './passage.js';
+import { fondFlou } from './squelette.js';
 import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
@@ -28,9 +29,9 @@ import {
 export const nomCategorie = (categorie) => selonLangue(categorie, 'nom');
 
 // Une photo de TMDB, en largeur. Tailles possibles : w300, w780.
-function photo(chemin, taille, classe = '') {
+function photo(chemin, taille) {
   if (!chemin) return '';
-  return `<img class="photo ${classe}" src="https://image.tmdb.org/t/p/${taille}${sur(chemin)}" alt="" loading="lazy">`;
+  return `<img class="photo" src="https://image.tmdb.org/t/p/${taille}${sur(chemin)}" alt="" loading="lazy">`;
 }
 
 const annee = (date) => (date || '').slice(0, 4);
@@ -315,15 +316,18 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
   if (!fiche) return introuvable(page);
   connues.set(adresse, fiche);
   const estSerie = fiche.categorie === 'series';
-  const [favori, episodes, nombres, nouvelles] = await Promise.all([
+  const [favori, episodes, nombres, nouvelles, ecrits] = await Promise.all([
     estFavori(fiche.id),
     estSerie ? lesEpisodes(fiche.id) : [],
     estSerie ? publicationsParEpisode(fiche.id) : new Map(),
     estSerie ? nouveautesDeLaFiche(fiche.id) : [],
+    // Sous les épisodes, on ne voit pas qu'il y a des publications : un bloc en haut y mène.
+    estSerie ? publicationsDe(fiche.id, null, 20).catch(() => []) : [],
     chargerBoutonsUne(),
     chargerVus()
   ]);
-  const publications = dessinerFiche(page, fiche, episodes, { favori, nombres, nouvelles, saisonOuverte });
+  await chargerPseudos(auteursDesPosts(ecrits));
+  const publications = dessinerFiche(page, fiche, episodes, { favori, nombres, nouvelles, saisonOuverte, ecrits });
   if (!publications) return;
   await publications;
   // Une fiche de plus d'un jour est remise à jour en silence (nouveaux épisodes, dates). Une entrée
@@ -466,18 +470,20 @@ function brancherEpisodes(fiche, saisons) {
 
 // Donne la suite (la discussion qui se charge), ou null si la personne est déjà partie ailleurs.
 function dessinerFiche(page, fiche, episodes, autour) {
-  const { nombres, nouvelles, saisonOuverte } = autour;
+  const { nombres, nouvelles, saisonOuverte, ecrits } = autour;
   const titre = selonLangue(fiche, 'titre');
   const estSerie = fiche.categorie === 'series';
   const enAttente = fiche.etat === 'en_attente';
   const pasSorti = fiche.date_sortie ? fiche.date_sortie > aujourdhui() : PAS_SORTI.includes(fiche.statut);
+  const saisons = parSaison(episodes);
   const infos = [
     fiche.genre,
     pasSorti && t('pasEncoreSorti'),
-    estSerie && !pasSorti ? annee(fiche.date_sortie) : datePrevue(fiche.date_sortie, 'sortieLe')
+    estSerie && !pasSorti ? annee(fiche.date_sortie) : datePrevue(fiche.date_sortie, 'sortieLe'),
+    saisons.size > 0 && combien(saisons.size, 'saisons'),
+    episodes.length > 0 && combien(episodes.length, 'episodes')
   ].filter(Boolean);
-
-  const saisons = parSaison(episodes);
+  const description = selonLangue(fiche, 'description');
   // La saison demandée, sinon celle où l'on s'est arrêté, sinon la première.
   const reste = episodes.some((e) => episodeVu(e.id)) && episodes.find((e) => diffuse(e) && !episodeVu(e.id));
   const ouverte = saisonOuverte || (reste ? reste.saison : saisons.keys().next().value);
@@ -485,23 +491,25 @@ function dessinerFiche(page, fiche, episodes, autour) {
   const estOuverte = (id) => (laissees ? laissees.has(id) : id === 'saison-' + ouverte);
 
   const affichee = page.montrer(`
-    ${photo(fiche.photo, 'w780', 'photo-large')}
+    ${grandeImage(fiche)}
     <div class="fiche-haut">
-      ${afficheDe(fiche)}
-      <div>
-        <h1 class="titre-page">${sur(titre)}</h1>
-        ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
-        ${infos.map((i) => `<p class="discret">${sur(i)}</p>`).join('')}
-        ${enAttente ? `<p class="discret">${t('enAttente')}</p>` : ''}
+      <h1>${sur(titre)}</h1>
+      ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
+      <p class="discret">${infos.map(sur).join(' · ')}</p>
+      ${enAttente ? `<p class="discret">${t('enAttente')}</p>` : ''}
+      <div class="fiche-actions">
+        <button type="button" class="etoile" id="favori">${dessin('etoile')}</button>
+        ${estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`}
         ${boutonPublier(fiche)}
-        <button type="button" class="bouton-favori" id="favori"></button>
-        ${estSerie || pasSorti ? '' : '<button type="button" class="bouton-favori" id="vu"></button>'}
-        ${enAttente ? '' : boutonUne('oeuvre/' + fiche.id, 'bouton-favori')}
-        ${enAttente && page.admin ? `<a class="bouton" href="#/a-valider">${t('aValider')}</a>` : ''}
       </div>
+      ${enAttente ? '' : boutonUne('oeuvre/' + fiche.id)}
+      ${enAttente && page.admin ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : ''}
     </div>
     ${blocNouvelles(nouvelles)}
-    <p class="description">${sur(selonLangue(fiche, 'description'))}</p>
+    ${description ? `<div class="resume ${deplies.has(fiche.id) ? 'entier' : ''}"><p class="description">${sur(description)}</p>
+      <button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>` : ''}
+    ${ecrits.length ? `<button type="button" class="vers-discussion" id="vers-publications">
+      ${ceuxQuiOntEcrit(auteursDesPosts(ecrits), ecrits.length < 20 ? ecrits.length : '20+')}</button>` : ''}
     ${[...saisons].map(([numero, liste]) => dessinerSaison(fiche, numero, liste, nombres, estOuverte)).join('')}
     ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
     ${blocPublications()}
@@ -513,6 +521,9 @@ function dessinerFiche(page, fiche, episodes, autour) {
   brancherFavori(fiche, autour);
   brancherVu(fiche);
   brancherEpisodes(fiche, saisons);
+  brancherResume(fiche);
+  document.getElementById('vers-publications')?.addEventListener('click', () =>
+    document.getElementById('publications').scrollIntoView({ behavior: immobile() ? 'auto' : 'smooth' }));
 
   if (saisonOuverte && !page.redessine && !page.retour) document.getElementById('saison-' + saisonOuverte)?.scrollIntoView();
   document.getElementById('retirer')?.addEventListener('click', async () => {
@@ -529,10 +540,32 @@ function dessinerFiche(page, fiche, episodes, autour) {
   return publications;
 }
 
+// En haut d'une fiche, d'un bord à l'autre de l'écran : la photo, sinon l'affiche. L'affiche, très
+// floue, donne la couleur en attendant.
+function grandeImage(fiche) {
+  const attente = afficheAdresse(fiche);
+  const image = fiche.photo ? `https://image.tmdb.org/t/p/w1280${fiche.photo}` : attente;
+  return image ? `<div class="fiche-image">${fondFlou(attente)}<img src="${sur(image)}" alt=""></div>` : '';
+}
+
+// Un long résumé s'arrête à quelques lignes ; « Lire la suite » le montre en entier.
+const deplies = new Set();
+function brancherResume(fiche) {
+  const zone = document.querySelector('#app > .ecran .resume');
+  if (!zone) return;
+  const [texte, bouton] = zone.children;
+  bouton.hidden = zone.classList.contains('entier') || texte.scrollHeight < texte.clientHeight + 4;
+  bouton.addEventListener('click', () => {
+    deplies.add(fiche.id);
+    zone.classList.add('entier');
+    bouton.hidden = true;
+  });
+}
+
 function brancherFavori(fiche, autour) {
   const bouton = document.getElementById('favori');
   const dessiner = () => {
-    bouton.textContent = t(autour.favori ? 'dansMesFavoris' : 'ajouterFavoris');
+    bouton.setAttribute('aria-label', t(autour.favori ? 'dansMesFavoris' : 'ajouterFavoris'));
     bouton.setAttribute('aria-pressed', autour.favori);
   };
   dessiner();
@@ -559,7 +592,7 @@ function brancherVu(fiche) {
   const bouton = document.getElementById('vu');
   if (!bouton) return;
   const dessiner = () => {
-    bouton.textContent = t(oeuvreVue(fiche.id) ? 'dejaVu' : 'jeLaiVu');
+    bouton.querySelector('.marquer-mot').textContent = t(oeuvreVue(fiche.id) ? 'vu' : 'jeLaiVu');
     bouton.setAttribute('aria-pressed', oeuvreVue(fiche.id));
   };
   dessiner();
@@ -600,9 +633,7 @@ function pageEpisode(fiche, episodes, episode, nombre) {
       ${resume ? `<p>${sur(resume)}</p>` : ''}
       <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
     </div>
-    <button type="button" class="vers-discussion">${nombre ? `<span class="initiales">${quiAEcrit(episode).initiales}</span>` : ''}
-      <span class="ligne-texte"><strong>${nombre ? quiAEcrit(episode).noms : t('publications')}</strong>
-        ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}</button>`;
+    <button type="button" class="vers-discussion">${ceuxQuiOntEcrit(auteursDe.get(episode.id), nombre)}</button>`;
 }
 
 // Un épisode : la feuille qui monte du bas (voir navigation.js). On le marque comme vu, puis on
@@ -666,24 +697,24 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   if (!nombre) return;
   await trouverAuteurs(fiche, episode);
   const vers = feuille.querySelector('.fenetre-corps:not(.voisine) .vers-discussion');
-  if (!vers || !location.hash.endsWith(niveau(episode))) return;
-  vers.querySelector('strong').innerHTML = quiAEcrit(episode).noms;
-  vers.querySelector('.initiales').innerHTML = quiAEcrit(episode).initiales;
+  if (vers && location.hash.endsWith(niveau(episode))) vers.innerHTML = ceuxQuiOntEcrit(auteursDe.get(episode.id), nombre);
 }
 
 const auteursDe = new Map(); // ceux qui ont écrit sur chaque épisode regardé, ou juste à côté
 export const oublierAuteurs = () => auteursDe.clear();
 async function trouverAuteurs(fiche, episode) {
-  const auteurs = [...new Set((await publicationsDe(fiche.id, episode.id, 20)).map((p) => p.auteur))];
+  const auteurs = auteursDesPosts(await publicationsDe(fiche.id, episode.id, 20));
   await chargerPseudos(auteurs);
   auteursDe.set(episode.id, auteurs);
 }
-function quiAEcrit(episode) {
-  const auteurs = auteursDe.get(episode.id) || [];
-  return {
-    noms: auteurs.map(nomDe).join(', ') || t('publications'),
-    initiales: auteurs.slice(0, 3).map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('') || '<span></span>'
-  };
+const auteursDesPosts = (posts) => [...new Set(posts.map((p) => p.auteur))];
+
+// Leurs initiales, leurs noms, et combien ; jamais leurs mots. « auteurs » : pas encore connus, peut-être.
+function ceuxQuiOntEcrit(auteurs = [], nombre) {
+  const initiales = auteurs.slice(0, 3).map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('');
+  return `${nombre ? `<span class="initiales">${initiales || '<span></span>'}</span>` : ''}
+    <span class="ligne-texte"><strong>${(nombre && auteurs.map(nomDe).join(', ')) || t('publications')}</strong>
+      ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}`;
 }
 
 // Les publications d'un épisode, sur leur propre page.

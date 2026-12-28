@@ -12,6 +12,7 @@ export const cartesVides = (n = 3) => attente() + `<div class="publication os-bl
 const lignesVides = (n = 6) => attente() + `<div class="os-ligne" aria-hidden="true">${barre(55)}</div>`.repeat(n);
 export const grilleVide = (n = 9) => `${attente()}<ul class="grille" aria-hidden="true">${`<li>
   <span class="affiche os-affiche"></span>${barre(80)}</li>`.repeat(n)}</ul>`;
+export const fondFlou = (adresse) => (adresse ? `<span class="fond-flou" style="background-image: url('${sur(adresse)}')"></span>` : '');
 const titre = (texte) => `<h1 class="titre-page">${texte || barre(50)}</h1>`;
 
 const TITRES = {
@@ -34,9 +35,8 @@ export function retenirApercu(lien) {
     const image = lien.querySelector('img');
     const nom = lien.querySelector('.grille-titre, .une-titre')?.textContent.trim();
     if (nom) {
-      html = `<div class="photo photo-large"></div><div class="fiche-haut">
-        ${image?.classList.contains('affiche') ? `<img class="affiche" src="${sur(image.src)}" alt="">` : '<span class="affiche os-affiche"></span>'}
-        <div><h1 class="titre-page">${sur(nom)}</h1>${barre(35)}</div></div>${barre(95)}${barre(90)}${barre(60)}`;
+      html = `<div class="fiche-image">${image?.classList.contains('affiche') ? fondFlou(image.src) : ''}</div>
+        <div class="fiche-haut"><h1>${sur(nom)}</h1><p>${barre(45)}</p></div>${barre(95)}${barre(90)}${barre(60)}`;
     }
   } else if (/\/episode-\d+$/.test(adresse)) {
     const image = lien.querySelector('img.photo');
@@ -63,7 +63,7 @@ export function squelette(ecran) {
   if (ecran.endsWith('/discussion')) return `<p>${barre(45)}</p>${titre('')}${cartesVides()}`;
   if (debut === 'oeuvre') {
     return /episode/.test(ecran) ? attente() + episodeVide()
-      : `${attente()}<div class="photo photo-large"></div><div class="fiche-haut"><span class="affiche os-affiche"></span><div>${barre(80)}${barre(35)}</div></div>${barre(95)}${barre(90)}`;
+      : `${attente()}<div class="fiche-image"></div><div class="fiche-haut"><h1>${barre(60)}</h1><p>${barre(45)}</p></div>${barre(95)}${barre(90)}`;
   }
   if (debut === 'profil') return titre('') + lignesVides(4) + grilleVide(3);
   const nom = !suite && TITRES[debut] ? t(TITRES[debut]) : '';
