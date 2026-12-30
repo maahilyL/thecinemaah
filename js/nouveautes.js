@@ -1,5 +1,5 @@
-// Ce que l'administratrice a écrit de nouveau sur les séries mises en favori :
-// c'est ce qui allume le point sur la série. Et la cloche, en haut à droite, qui
+// Ce que l'administratrice a écrit de nouveau sur les fiches mises en favori (pour un film ou un livre,
+// seulement une news) : c'est ce qui allume le point sur la fiche. Et la cloche, en haut à droite, qui
 // garde la liste de tout ce dont on a été prévenu.
 
 import { mesNouveautes, marquerVu, mesNotifications, voirNotifications } from './memoire.js';
@@ -43,7 +43,7 @@ export async function chargerNouveautes() {
 function uneNotification(n) {
   const ou = n.quoi === 'message' ? [t('messagerie')] : n.quoi === 'watchlist'
     ? [t('watchlist'), n.titre]
-    : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
+    : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.quoi === 'annonce' ? t('newsOuAlerte') : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
   // Pour l'administratrice : qui a fait quoi, au-dessus de l'endroit.
   const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
   return `<li><a class="ligne-membre" href="#/${n.adresse ? `oeuvre/${sur(n.adresse)}` : n.conversation ? `messages/${n.conversation}` : n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
@@ -85,10 +85,10 @@ async function vu(oeuvreId) {
   await marquerVu(oeuvreId, lues[0].quand);
 }
 
-// Ouvrir la fiche d'une série : donne les nouveautés à y montrer, et éteint le point.
+// Ouvrir une fiche : donne les nouveautés à y montrer, et éteint le point.
 export async function nouveautesDeLaFiche({ id: oeuvreId, adresse }) {
   await chargerNouveautes();
-  // Son avant-propos était la seule nouveauté : la cloche s'éteint aussi.
+  // Son avant-propos ou sa news était la seule nouveauté : la cloche s'éteint aussi.
   const signalees = notifications.filter((n) => n.neuf);
   if (signalees.length && signalees.every((n) => n.adresse === adresse)) toutVu();
   const neuves = nouveautes.filter((n) => n.oeuvre_id === oeuvreId);

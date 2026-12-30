@@ -79,6 +79,7 @@ const TEXTES = {
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
     avant_propos: 'Avant-propos',
+    annonce: 'News ou alerte',
     general: 'Touche pour lire.',
     publication: (nom) => `${nom} a publié`,
     recommandation: (nom) => `${nom} recommande`,
@@ -94,6 +95,7 @@ const TEXTES = {
     episode: (s, n) => `Season ${s}, episode ${n}`,
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
     avant_propos: 'Foreword',
+    annonce: 'News or alert',
     general: 'Tap to read.',
     publication: (nom) => `${nom} posted`,
     recommandation: (nom) => `${nom} recommends`,
@@ -144,7 +146,7 @@ async function prevenir(moi, quoi, id) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
   if (!auteur) throw new Refus('interdit', 403);
   if (quoi === 'message') return prevenirDuMessage(moi, auteur, id);
-  if (quoi === 'avant-propos') return prevenirDeLAvantPropos(moi, auteur, id);
+  if (quoi === 'avant-propos' || quoi === 'annonce') return prevenirDeLaFiche(moi, auteur, quoi, id);
 
   let publicationId = id;
   if (quoi === 'commentaire') {
@@ -191,7 +193,7 @@ const ouEstCe = (p, mots, langue) =>
   (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
     : ['Waatchlist', p.titre]).filter(Boolean).join(' · ');
 
-// Les téléphones de ceux qui ont cette série en favori.
+// Les téléphones de ceux qui ont cette fiche en favori.
 async function quiLaSuit(moi, oeuvreId) {
   const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${oeuvreId}&membre=neq.${moi}`);
   if (!favoris.length) return [];
@@ -199,13 +201,15 @@ async function quiLaSuit(moi, oeuvreId) {
     + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
 }
 
-async function prevenirDeLAvantPropos(moi, auteur, id) {
+// Un avant-propos, pour une série. Une news ou une alerte, pour toutes les fiches.
+async function prevenirDeLaFiche(moi, auteur, quoi, id) {
+  const champ = quoi === 'annonce' ? 'annonce' : 'avant_propos';
   if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
-  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,auteur:avant_propos_de,avant_propos_le&id=eq.${id}`);
-  verifierRecent(o, moi, o && o.avant_propos_le);
-  if (o.categorie !== 'series' || o.etat !== 'validee') return { envoyees: 0 };
+  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,auteur:${champ}_de,le:${champ}_le&id=eq.${id}`);
+  verifierRecent(o, moi, o && o.le);
+  if ((quoi === 'avant-propos' && o.categorie !== 'series') || o.etat !== 'validee') return { envoyees: 0 };
   return envoyerATous(await quiLaSuit(moi, id), (mots, langue) => ({
-    titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: mots.avant_propos, adresse: '#/oeuvre/' + o.adresse
+    titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: mots[champ], adresse: '#/oeuvre/' + o.adresse
   }));
 }
 
@@ -276,7 +280,7 @@ export async function traiter(requete) {
     if (demande.action === 'essai' && typeof demande.endpoint === 'string') {
       return repondre(await essai(moi, demande.endpoint));
     }
-    if (['publication', 'commentaire', 'avant-propos', 'message'].includes(demande.action) && estNumero(demande.id)) {
+    if (['publication', 'commentaire', 'avant-propos', 'annonce', 'message'].includes(demande.action) && estNumero(demande.id)) {
       return repondre(await prevenir(moi, demande.action, demande.id));
     }
     throw new Refus('demande_invalide', 400);

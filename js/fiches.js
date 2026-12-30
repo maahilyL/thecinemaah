@@ -323,7 +323,7 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     estFavori(fiche.id),
     estSerie ? lesEpisodes(fiche.id) : [],
     estSerie ? publicationsParEpisode(fiche.id) : new Map(),
-    estSerie ? nouveautesDeLaFiche(fiche) : [],
+    nouveautesDeLaFiche(fiche),
     // Combien de posts, et de qui : c'est dit en haut de la page.
     publicationsDe(fiche.id, null, 20).catch(() => []),
     chargerBoutonsUne(),

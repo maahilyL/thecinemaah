@@ -229,10 +229,12 @@ export async function composerFiche(id, texte, miseEnPage) {
   return data;
 }
 
-// Une news ou une alerte sur une fiche. Un texte vide l'enlève.
-export async function annoncer(id, texte) {
-  const { error } = await supabase.rpc('annoncer', { fiche: id, le_texte: texte });
+// Une news ou une alerte sur une fiche. Un texte vide l'enlève. « encore » : prévenir aussi pour une news
+// changée. Répond true s'il faut envoyer les notifications.
+export async function annoncer(id, texte, encore) {
+  const { data, error } = await supabase.rpc('annoncer', { fiche: id, le_texte: texte, prevenir: encore });
   if (error) throw error;
+  return data;
 }
 
 // Cache ou montre le résumé d'une œuvre, ou celui d'un épisode si son numéro est donné.

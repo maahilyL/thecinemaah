@@ -1,9 +1,10 @@
 // Une news ou une alerte de l'administratrice sur une fiche, à part de l'avant-propos. Facultative, et une
 // à la fois. Elle reste visible quand les commentaires sont masqués.
 
-import { annoncer, uneFiche } from './memoire.js';
+import { annoncer, prevenir, uneFiche } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, dessin } from './commun.js';
+import { demanderAuCentre } from './fenetre.js';
 import { terminer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
@@ -33,12 +34,21 @@ export async function ecranAnnonce(page, adresse) {
   texte.value = brouillon || fiche.annonce || '';
   grandir();
   texte.addEventListener('input', () => { noterBrouillon(cle, texte.value); grandir(); });
-  form.addEventListener('submit', async (e) => {
+  // Une première news prévient ceux qui ont la fiche en favori. Pour une news changée, elle choisit :
+  // c'est peut-être une nouvelle news, ou juste une faute corrigée.
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
+    const nouveau = texte.value.trim();
+    if (!fiche.annonce || !nouveau || nouveau === fiche.annonce) { enregistrer(nouveau, false); return; }
+    demanderAuCentre(t('prevenirEncore'), [['oui', 'ouiPrevenir'], ['non', 'nonPrevenir'], ['annuler', 'annuler']]
+      .map(([cle, nom]) => ({ cle, nom: t(nom) })), (choix) => { if (choix !== 'annuler') enregistrer(nouveau, choix === 'oui'); });
+  });
+
+  async function enregistrer(nouveau, encore) {
     envoyer.disabled = true;
     message.textContent = '';
     try {
-      await annoncer(fiche.id, texte.value.trim());
+      if (await annoncer(fiche.id, nouveau, encore)) prevenir('annonce', fiche.id);
       finirBrouillon(cle);
       if (form.isConnected) terminer('#/oeuvre/' + adresse);
     } catch (erreur) {
@@ -46,5 +56,5 @@ export async function ecranAnnonce(page, adresse) {
       message.textContent = t('petitProbleme');
       envoyer.disabled = false;
     }
-  });
+  }
 }
