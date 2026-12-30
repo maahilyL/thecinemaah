@@ -2,7 +2,7 @@
 // L'administratrice y trouve en plus ses invités.
 
 import {
-  favorisDe, mesRangements, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo, essayerNotification, reglerNotifications,
+  favorisDe, mesRangements, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo,
   lesMembres, inviter, corrigerPseudo, retirerMembre
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
@@ -14,7 +14,6 @@ import { grille, nomCategorie } from './fiches.js';
 import { oublierPseudos } from './publications.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
 import { vusEnregistres } from './vus.js';
-import { etatNotifications, activerNotifications, desactiverNotifications } from './notifications.js';
 
 const ligne = (ecran, texte) => `<li><a class="ligne-lien" href="#/${ecran}">${sur(texte)}</a></li>`;
 
@@ -90,30 +89,14 @@ export async function ecranProfil(page) {
 
 // --- Les réglages ---
 
-// Ce dont l'administratrice peut être prévenue.
-const CHOIX_NOTIF = [
-  ['publications', 'notif_publications', 'notifPublications'],
-  ['miens', 'notif_commentaires_miens', 'notifCommentairesMiens'],
-  ['autres', 'notif_commentaires_autres', 'notifCommentairesAutres'],
-  ['messages', 'notif_messages', 'notifMessages']
-];
-
 export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
-  const etat = await lireEtatNotifications();
   if (!page.montrer(`
     <h1 class="titre-page">${t('reglages')}</h1>
     <h2 class="sous-titre">${t('tonPseudo')}</h2>
     <div id="mon-pseudo"></div>
     <h2 class="sous-titre">${t('adresseMail')}</h2>
     <p class="explication adresse-mail">${sur(page.moi.email)}</p>
-    <h2 class="sous-titre">${t('notifications')}</h2>
-    <div id="notifications"></div>
-    ${page.admin ? `<div id="choix-notif">
-      <p class="explication">${t('mePrevenirPour')}</p>
-      ${CHOIX_NOTIF.map(([nom, colonne, texte]) => `<label class="reglage"><input type="checkbox" role="switch"
-        data-choix="${nom}" ${page.moi[colonne] ? 'checked' : ''}> <span>${t(texte)}</span></label>`).join('')}
-      <p class="message" role="status"></p>
-    </div>` : ''}
+    <ul class="liste liens-profil">${ligne('reglages/notifications', t('notifications'))}</ul>
     <h2 class="sous-titre">${t('quiVoitMesFavoris')}</h2>
     <label class="reglage"><input type="checkbox" role="switch" id="visibles" ${page.moi.favoris_visibles ? 'checked' : ''}>
       <span>${t('favorisVisibles')}</span></label>
@@ -139,24 +122,6 @@ export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
   }, page.admin ? '' : t('pseudoAvant'));
   else place.innerHTML = `<p class="explication">${sur(page.moi.pseudo)}</p>`;
 
-  const choix = document.getElementById('choix-notif');
-  choix?.addEventListener('change', async (e) => {
-    const boutons = [...choix.querySelectorAll('input')];
-    const message = choix.querySelector('.message');
-    boutons.forEach((b) => { b.disabled = true; });
-    message.textContent = '';
-    try {
-      await reglerNotifications(Object.fromEntries(boutons.map((b) => [b.dataset.choix, b.checked])));
-      CHOIX_NOTIF.forEach(([, colonne], i) => { page.moi[colonne] = boutons[i].checked; });
-      chargerNouveautes();
-    } catch (erreur) {
-      console.warn('choix des notifications', erreur && erreur.message);
-      e.target.checked = !e.target.checked;
-      message.textContent = t('petitProbleme');
-    }
-    boutons.forEach((b) => { b.disabled = false; });
-  });
-
   const visibles = document.getElementById('visibles');
   visibles.addEventListener('change', async () => {
     const message = document.getElementById('message');
@@ -172,7 +137,6 @@ export async function ecranReglages(page, { changerDeLangue, deconnecter }) {
     }
     visibles.disabled = false;
   });
-  dessinerNotifications(document.getElementById('notifications'), page, etat);
 }
 
 // Le pseudo, avec « Modifier » à côté. Pas encore de pseudo : directement le champ.
@@ -213,43 +177,6 @@ function formulaireDePseudo(place, valeur, garder, annuler, explication) {
       message.textContent = t(erreur && erreur.code === '23505' ? 'pseudoPris' : 'petitProbleme');
       bouton.disabled = false;
     }
-  });
-}
-
-async function lireEtatNotifications() {
-  try { return await etatNotifications(); } catch (erreur) {
-    console.warn('notifications', erreur && erreur.message);
-    return 'inactif';
-  }
-}
-
-function dessinerNotifications(zone, page, etat, phrase = '') {
-  const phrases = {
-    'a-installer': t('notifAInstaller'), impossible: t('notifImpossible'), bloque: t('notifBloquees'),
-    actif: t('notifActives'), inactif: t(page.admin ? 'notifExplicationAdmin' : 'notifExplication')
-  };
-  zone.innerHTML = `
-    <p class="explication">${phrases[etat]}</p>
-    ${etat === 'inactif' ? `<p><button type="button" id="bouton-notif">${t('activerNotif')}</button></p>` : ''}
-    ${etat === 'actif' ? `<p><button type="button" class="lien" id="bouton-notif">${t('desactiverNotif')}</button></p>` : ''}
-    <p class="message" role="status">${phrase}</p>`;
-  const bouton = document.getElementById('bouton-notif');
-  bouton?.addEventListener('click', async () => {
-    bouton.disabled = true;
-    let suite = '';
-    try {
-      if (etat === 'actif') await desactiverNotifications();
-      else {
-        const telephone = await activerNotifications();
-        // Une première notification, pour voir tout de suite que ça marche.
-        if (telephone) suite = t(await essayerNotification(telephone) ? 'notifEnvoyee' : 'petitProbleme');
-      }
-    } catch (erreur) {
-      console.warn('notifications', erreur && erreur.message);
-      suite = t('petitProbleme');
-    }
-    const nouvel = await lireEtatNotifications();
-    if (zone.isConnected) dessinerNotifications(zone, page, nouvel, suite);
   });
 }
 

@@ -330,6 +330,6 @@ export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
   compterPublications, rafraichirFiche, inviter, envoyerImage, publierBlocs, modifierBlocs, retrouverLien,
   adressesImages, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
-  reglerFavorisVisibles, reglerNotifications, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
+  reglerFavorisVisibles, reglerNotifications, choisirNotification, mettreEnPause, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage
 } from './donnees.js';

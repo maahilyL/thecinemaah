@@ -631,7 +631,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
     original: fiche.titre_original !== titre && fiche.titre_original,
     etoile: `<button type="button" class="etoile" id="favori">${dessin('etoile')}</button>`,
     vu: estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`,
-    nouvelles: blocNouvelles(nouvelles),
+    nouvelles: estSerie ? blocNouvelles(nouvelles) : '', // ailleurs, ses posts sont déjà sur la page
     annonce: blocAnnonce(fiche),
     avantPropos: blocAvantPropos(fiche),
     resume: blocResume(fiche, Boolean(laissees && laissees.has('resume')), page.admin),

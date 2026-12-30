@@ -11,6 +11,7 @@
 //   #/publier, #/recommander       les fenêtres pour écrire un post, une recommandation
 //   #/a-valider                    les titres sans fiche qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
+//   #/reglages/notifications       ce qui prévient, et la pause
 //   #/messages, #/messages/…       la messagerie : une conversation par membre
 //   #/invites                      les invités et leurs pseudos (pour M)
 //   #/mises-en-page                la mise en page des fiches (pour M)
@@ -53,6 +54,7 @@ import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
 import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications } from './nouveautes.js';
+import { ecranReglagesNotifications } from './reglages-notifications.js';
 import { preparerNotifications, desactiverNotifications } from './notifications.js';
 import { envoyerBrouillons } from './brouillons.js';
 import { introuvable, dessin, repere, afficheAdresse, regarderMaintenant } from './commun.js';
@@ -377,6 +379,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'recommander') return ecranPublier(page, { recommande: true });
   if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
+  if (ecran === 'reglages/notifications') return ecranReglagesNotifications(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
   if (ecran === 'invites') return ecranInvites(page);
   if (ecran === 'mises-en-page') return ecranMises(page);

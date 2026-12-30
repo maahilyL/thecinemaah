@@ -92,7 +92,7 @@ export function parentDe(ecran) {
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
   if (/^(favoris|enregistres|messages)\//.test(ecran)) return '#/' + ecran.split('/')[0];
   if (/^(messages|favoris|enregistres|reglages|invites|a-valider|mises-en-page)$/.test(ecran)) return '#/profil';
-  if (ecran === 'a-propos') return '#/reglages';
+  if (/^(a-propos|reglages\/notifications)$/.test(ecran)) return '#/reglages';
   return '#/fil';
 }
 

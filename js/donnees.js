@@ -58,7 +58,7 @@ export async function maFiche() {
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres, notif_messages')
+    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres, notif_messages, notif_maah_posts, notif_maah_commentaires, notif_news, notif_waatchlist, notif_reponses, notif_pause')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -708,6 +708,18 @@ export async function mesNotifications() {
 // Ce dont l'administratrice veut être prévenue (cloche et téléphone).
 export async function reglerNotifications({ publications, miens, autres, messages }) {
   const { error } = await supabase.rpc('regler_notifications', { publications, miens, autres, messages });
+  if (error) throw error;
+}
+
+// Un membre choisit ce qui le prévient, sujet par sujet.
+export async function choisirNotification(quoi, choix) {
+  const { error } = await supabase.rpc('choisir_notification', { quoi, choix });
+  if (error) throw error;
+}
+
+// Rien sur le téléphone jusque-là. « infinity » : sans fin. null : la pause est finie.
+export async function mettreEnPause(jusqua) {
+  const { error } = await supabase.rpc('mettre_en_pause', { jusqua });
   if (error) throw error;
 }
 

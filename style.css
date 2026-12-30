@@ -1885,6 +1885,41 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   outline-offset: 2px;
 }
 
+/* une ligne de réglage : le sujet à gauche, le choix à droite */
+.reglage-large {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.reglage-choix {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0;
+  background: none;
+  color: var(--couleur-texte);
+  font-size: 1rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.reglage-valeur {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--couleur-discrete);
+  text-align: right;
+}
+
+.reglage-valeur .dessin {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
 #notifications button {
   margin-top: 0.75rem;
 }

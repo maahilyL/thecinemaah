@@ -245,13 +245,25 @@ const TEXTES = {
     notifications: 'Notifications',
     aucuneNotification: "Aucune notification pour l'instant.",
     reglerNotifications: 'Régler les notifications',
-    notifExplication: "Reçois une notification quand l'administratrice écrit sur une de tes séries favorites, met une news sur une de tes fiches favorites, publie dans la Waatchlist ou t'écrit en privé.",
+    notifExplication: 'Reçois aussi tes notifications sur ce téléphone.',
     notifExplicationAdmin: 'Reçois une notification sur ce téléphone quand tes amis publient, commentent ou t\'écrivent en privé.',
     mePrevenirPour: 'Me prévenir, dans la cloche et sur mon téléphone, pour :',
     notifPublications: 'Les nouvelles publications',
     notifCommentairesMiens: 'Les commentaires sous mes publications',
     notifCommentairesAutres: 'Les autres commentaires',
     notifMessages: 'Les messages de la messagerie',
+    reponsesAMesPosts: 'Les réponses à mes posts',
+    postsDeMaah: 'Les posts de Maah',
+    commentairesDeMaah: 'Les commentaires de Maah',
+    lesNews: 'Les news',
+    toutesLesFiches: 'Toutes les fiches',
+    non: 'Non',
+    pauseTelephone: 'Pause sur mon téléphone',
+    pause1h: '1 heure',
+    pause4h: '4 heures',
+    pause8h: '8 heures',
+    pauseSansFin: "Jusqu'à ce que je l'enlève",
+    jusquA: "Jusqu'à {heure}",
     aPublie: '{nom} a publié',
     aRecommande: '{nom} recommande',
     attendValidation: '{nom} attend ta validation',
@@ -556,13 +568,25 @@ const TEXTES = {
     notifications: 'Notifications',
     aucuneNotification: 'No notifications yet.',
     reglerNotifications: 'Notification settings',
-    notifExplication: 'Get a notification when the host writes about one of your favorite series, adds news to one of your favorites, posts in the Waatchlist or writes to you privately.',
+    notifExplication: 'Get your notifications on this phone too.',
     notifExplicationAdmin: 'Get a notification on this phone when your friends post, comment or write to you privately.',
     mePrevenirPour: 'Notify me, in the bell and on my phone, about:',
     notifPublications: 'New posts',
     notifCommentairesMiens: 'Comments on my posts',
     notifCommentairesAutres: 'Other comments',
     notifMessages: 'Messages',
+    reponsesAMesPosts: 'Replies to my posts',
+    postsDeMaah: "Maah's posts",
+    commentairesDeMaah: "Maah's comments",
+    lesNews: 'News',
+    toutesLesFiches: 'All titles',
+    non: 'Off',
+    pauseTelephone: 'Pause on my phone',
+    pause1h: '1 hour',
+    pause4h: '4 hours',
+    pause8h: '8 hours',
+    pauseSansFin: 'Until I turn it off',
+    jusquA: 'Until {heure}',
     aPublie: '{nom} posted',
     aRecommande: '{nom} recommends',
     attendValidation: '{nom} is waiting for your approval',
@@ -655,11 +679,14 @@ export function dateLisible(date) {
   return langue === 'fr' ? lisible.replace(/^1 /, '1er ') : lisible;
 }
 
+// Une heure seule : « 14:05 » ou « 2:05 PM ».
+export const heureLisible = (moment) => new Date(moment).toLocaleTimeString(
+  langue === 'fr' ? 'fr-FR' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+
 // Un jour et une heure : « 23 décembre 2026 à 14:05 ».
 export function momentLisible(moment) {
   const quand = new Date(moment);
-  const heure = quand.toLocaleTimeString(langue === 'fr' ? 'fr-FR' : 'en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${dateLisible(quand.toLocaleDateString('sv'))}${langue === 'fr' ? ' à ' : ', '}${heure}`;
+  return `${dateLisible(quand.toLocaleDateString('sv'))}${langue === 'fr' ? ' à ' : ', '}${heureLisible(quand)}`;
 }
 
 // combien(3, 'commentaire') donne « 3 commentaires » ou « 3 comments ».

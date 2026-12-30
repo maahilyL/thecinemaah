@@ -153,13 +153,16 @@ async function prevenir(moi, quoi, id) {
     publicationId = c.publication_id;
   }
   const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,`
-    + `oeuvres(categorie,titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${publicationId}`);
+    + `oeuvres(titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   if (p && p.prive && quoi === 'commentaire' && auteur.role === 'administratrice') return prevenirDeLaReponse(auteur, p);
   // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
   if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
-  return auteur.role === 'administratrice'
-    ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi);
+  const envois = await Promise.all([
+    auteur.role === 'administratrice' ? prevenirLesMembres(moi, auteur, p, quoi) : prevenirLAdministratrice(auteur, p, quoi),
+    quoi === 'commentaire' ? prevenirDuCommentaire(moi, auteur, p) : { envoyees: 0 }
+  ]);
+  return { envoyees: envois.reduce((total, e) => total + e.envoyees, 0) };
 }
 
 // La messagerie : le membre à qui elle écrit, ou l'administratrice, si elle veut être prévenue.
@@ -191,39 +194,52 @@ const ouEstCe = (p, mots, langue) =>
   (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
     : ['Waatchlist', p.titre]).filter(Boolean).join(' · ');
 
-// Les téléphones de ceux qui ont cette fiche en favori.
-async function quiLaSuit(moi, oeuvreId) {
-  const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${oeuvreId}&membre=neq.${moi}`);
-  if (!favoris.length) return [];
-  return base(`abonnements?select=endpoint,p256dh,auth,membre`
-    + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
+// Les membres qui veulent être prévenus. « choix » : la colonne où c'est réglé. Ils veulent tout,
+// ou seulement les fiches qu'ils ont en favori.
+async function quiVeut(choix, oeuvreId, sauf) {
+  const membres = await base(`membres?select=id,choix:${choix}&role=eq.membre&${choix}=neq.non`);
+  const favoris = membres.some((m) => m.choix === 'favoris')
+    ? new Set((await base(`favoris?select=membre&oeuvre_id=eq.${oeuvreId}`)).map((f) => f.membre)) : new Set();
+  return membres.filter((m) => m.id !== sauf && (m.choix === 'tous' || favoris.has(m.id))).map((m) => m.id);
 }
 
-// Un avant-propos, pour une série. Une news ou une alerte, pour toutes les fiches : elle ne contient
-// jamais de spoiler, on la montre.
+const telephonesDe = (membres) => (membres.length
+  ? base(`abonnements?select=endpoint,p256dh,auth,membre&membre=in.(${membres.join(',')})`) : []);
+
+// Quelqu'un a commenté le post d'un membre : il a choisi de qui il veut le savoir.
+async function prevenirDuCommentaire(moi, auteur, p) {
+  if (!p.auteur || p.auteur === moi || p.prive || estMasque(p)) return { envoyees: 0 };
+  const veut = auteur.role === 'administratrice' ? 'in.(tous,maah)' : 'eq.tous';
+  const [membre] = await base(`membres?select=id&id=eq.${p.auteur}&role=eq.membre&notif_reponses=${veut}`);
+  return envoyerATous(await telephonesDe(membre ? [membre.id] : []), (mots, langue) => ({
+    titre: mots.commentaire_mien(auteur.pseudo), texte: ouEstCe(p, mots, langue), adresse: '#/publication/' + p.id
+  }));
+}
+
+// Un avant-propos, ou une news : elle ne contient jamais de spoiler, on la montre.
 async function prevenirDeLaFiche(moi, auteur, quoi, id) {
   const news = quoi === 'annonce';
   const champ = news ? 'annonce' : 'avant_propos';
   if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
-  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,annonce,auteur:${champ}_de,le:${champ}_le&id=eq.${id}`);
+  const [o] = await base(`oeuvres?select=adresse,etat,titre_fr,titre_en,annonce,auteur:${champ}_de,le:${champ}_le&id=eq.${id}`);
   verifierRecent(o, moi, o && o.le);
-  if ((!news && o.categorie !== 'series') || o.etat !== 'validee') return { envoyees: 0 };
-  return envoyerATous(await quiLaSuit(moi, id), (mots, langue) => ({
+  if (o.etat !== 'validee') return { envoyees: 0 };
+  return envoyerATous(await telephonesDe(await quiVeut(news ? 'notif_news' : 'notif_maah_posts', id)), (mots, langue) => ({
     titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: news ? abrege(o.annonce) : mots.avant_propos, adresse: '#/oeuvre/' + o.adresse
   }));
 }
 
 const abrege = (texte) => (texte.length > 200 ? texte.slice(0, 199) + '…' : texte);
 
+// C'est masqué : personne ne pourrait lire.
+const estMasque = (p) => Boolean(p.masque || p.oeuvres?.commentaires_masques || p.episodes?.commentaires_masques);
+
 async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;
-  if (watchlist ? quoi !== 'publication' : p.oeuvres.categorie !== 'series') return { envoyees: 0 };
-  // C'est masqué : personne ne pourrait lire.
-  if (p.masque || p.oeuvres?.commentaires_masques || p.episodes?.commentaires_masques) return { envoyees: 0 };
-
-  const abonnements = watchlist
-    ? await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`)
-    : await quiLaSuit(moi, p.oeuvre_id);
+  if ((watchlist && quoi !== 'publication') || estMasque(p)) return { envoyees: 0 };
+  const choix = watchlist ? 'notif_waatchlist' : quoi === 'publication' ? 'notif_maah_posts' : 'notif_maah_commentaires';
+  // L'auteur du post commenté est prévenu à part, selon son propre choix.
+  const abonnements = await telephonesDe(await quiVeut(choix, p.oeuvre_id, p.auteur));
   return envoyerATous(abonnements, (mots, langue) => ({
     titre: watchlist ? mots.watchlist(auteur.pseudo) : mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
     texte: watchlist ? p.titre || mots.general : p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
@@ -255,10 +271,12 @@ async function prevenirLAdministratrice(auteur, p, quoi) {
 async function envoyerATous(abonnements, message) {
   if (!abonnements.length) return { envoyees: 0 };
   const membres = await base(
-    `membres?select=id,langue&id=in.(${[...new Set(abonnements.map((a) => a.membre))].join(',')})`);
-  const langues = new Map(membres.map((m) => [m.id, langueDe(m)]));
-  const resultats = await Promise.allSettled(abonnements.map((a) => {
-    const langue = langues.get(a.membre) || 'fr';
+    `membres?select=id,langue,notif_pause&id=in.(${[...new Set(abonnements.map((a) => a.membre))].join(',')})`);
+  // « infinity » : en pause jusqu'à ce que la personne l'enlève.
+  const enPause = (m) => m.notif_pause === 'infinity' || new Date(m.notif_pause || 0) > new Date();
+  const langues = new Map(membres.filter((m) => !enPause(m)).map((m) => [m.id, langueDe(m)]));
+  const resultats = await Promise.allSettled(abonnements.filter((a) => langues.has(a.membre)).map((a) => {
+    const langue = langues.get(a.membre);
     return envoyer(a, message(TEXTES[langue], langue, a.membre));
   }));
   return { envoyees: resultats.filter((r) => r.status === 'fulfilled' && r.value).length };
