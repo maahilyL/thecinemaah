@@ -1,8 +1,36 @@
 // Ce petit programme reste sur le téléphone même quand l'appli est fermée.
-// Pour l'instant, il ne sert qu'aux notifications : il ne garde aucun fichier.
+// Il reçoit les notifications, et donne à l'appli ses fichiers gardés sur le téléphone : elle s'ouvre
+// sans les redemander. C'est mise-a-jour.js qui les range et qui les change, tous ensemble.
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+
+const OUTILS = 'https://cdn.jsdelivr.net'; // d'où vient le code de Supabase
+
+self.addEventListener('fetch', (e) => {
+  const { request } = e;
+  // « no-store » et « reload » : mise-a-jour.js veut la version en ligne.
+  if (request.method !== 'GET' || request.cache === 'no-store' || request.cache === 'reload') return;
+  const { origin, pathname } = new URL(request.url);
+  if (origin === OUTILS) e.respondWith(outil(request));
+  else if (origin === self.location.origin && !pathname.endsWith('/version.json')) e.respondWith(fichier(request));
+});
+
+async function fichier(request) {
+  const garde = await caches.match(request, { ignoreSearch: request.mode === 'navigate', ignoreVary: true });
+  return garde || fetch(request);
+}
+
+async function outil(request) {
+  const garde = await caches.match(request, { ignoreVary: true });
+  if (garde) return garde;
+  const reponse = await fetch(request);
+  if (reponse.ok) {
+    const copie = reponse.clone();
+    caches.open('outils').then((c) => c.put(request, copie)).catch(() => {});
+  }
+  return reponse;
+}
 
 self.addEventListener('push', (e) => {
   let message = {};

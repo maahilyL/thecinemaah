@@ -4,6 +4,7 @@
 // Chaque écran a sa propre adresse (règle 4 de CLAUDE.md) :
 //   #/connexion  taper son adresse
 //   #/code       taper le code reçu par mail
+//   #/invitation/…  le lien envoyé à une personne invitée (voir invitation.js)
 //   #/fil        « Home », le fil : les dernières publications
 //   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
@@ -40,7 +41,7 @@ import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
   enregistrerLangue, lesCategories, lesReglages, laUne, publicationsDuFil, supposerRole,
   fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, mesVus, mesRangements, lireBrouillon, dernieresFiches,
-  ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout
+  ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout, reprendre, noterMoi, lesPseudos
 } from './memoire.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
@@ -66,6 +67,7 @@ import { reglerMasquer } from './masquer.js';
 import { reglerVus, oublierVus } from './vus.js';
 import { chargerMiseEnPage, ecranMises, ecranComposition } from './mise-en-page.js';
 import { ecranAnnonce } from './annonce.js';
+import { ecranInvitation } from './invitation.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
 import { compter, dessinerCompteur } from './compteur.js';
@@ -416,22 +418,31 @@ const ROLE = 'role'; // celui de la dernière visite, pour demander le fil sans 
 
 // À l'ouverture : vérifie que la personne est membre, et charge ce qui sert partout.
 // Répond false si elle n'a plus accès.
-async function commencer(ecran) {
+// « gardee » : sa fiche, si la dernière visite est encore sur le téléphone. L'appli s'ouvre alors
+// avec ce qu'elle connaît, et vérifie juste après.
+async function commencer(ecran, gardee) {
+  if (gardee) {
+    installer(gardee);
+    if (moi.langue && !localStorage.getItem(CHOIX_EN_ATTENTE)) changerLangue(moi.langue);
+    dessinerLienLangue();
+    ouvrirCarnet();
+    [categories] = await Promise.all([lesCategories(), chargerMiseEnPage()]);
+    verifierAcces().then(() => { if (moi) accorderLangue(); });
+    preparer(lesCategories, lesReglages);
+    return true;
+  }
   const role = localStorage.getItem(ROLE);
   supposerRole(role);
   // Tout part en même temps, au lieu de se suivre.
-  preparer(lesCategories, lesReglages);
+  preparer(lesCategories, lesReglages, lesPseudos);
   if (role && ecran === 'fil') preparer(laUne, () => publicationsDuFil(20), mesVus);
   const fiche = await maFiche();
   if (!fiche) return false;
   if (fiche.role !== role) {
-    if (role) oublierTout();
+    if (role) { oublierTout(); await reprendre(); }
     localStorage.setItem(ROLE, fiche.role);
   }
-  moi = fiche;
-  reglerUne(moi.role === 'administratrice');
-  reglerMasquer(moi.role === 'administratrice');
-  reglerVus(moi.id);
+  installer(fiche);
   await accorderLangue();
   if (!categories.length) {
     ouvrirCarnet(); // pour attendre la question déjà partie
@@ -440,12 +451,27 @@ async function commencer(ecran) {
   return true;
 }
 
+function installer(fiche) {
+  moi = fiche;
+  noterMoi(moi);
+  reglerUne(moi.role === 'administratrice');
+  reglerMasquer(moi.role === 'administratrice');
+  reglerVus(moi.id);
+}
+
 // Ensuite, à chaque passage par Home, sans faire attendre.
 async function verifierAcces() {
   try {
     const fiche = await maFiche();
     if (!moi) return;
-    if (fiche) { Object.assign(moi, fiche); return; }
+    if (fiche) {
+      const role = moi.role;
+      Object.assign(moi, fiche);
+      noterMoi(moi);
+      localStorage.setItem(ROLE, moi.role);
+      if (role !== moi.role) { oublierTout(); location.reload(); }
+      return;
+    }
     if (await connexionActuelle()) await accesRetire();
     else { moi = null; aller('connexion'); }
   } catch (erreur) { console.warn('accès', erreur && erreur.message); }
@@ -557,8 +583,11 @@ async function afficher() {
   const { arriere, hauteur, refaire, depuis } = noterPassage();
   const ecran = location.hash.replace('#/', '');
   let ouverture = false;
-  if (!moi) {
-    const session = await connexionActuelle();
+  const gardee = moi ? null : await reprendre();
+  if (monPassage !== passage) return;
+  if (!moi && !gardee) {
+    let session = null;
+    try { session = await connexionActuelle(); } catch (erreur) { console.warn('connexion', erreur && erreur.message); }
     if (monPassage !== passage) return;
     if (!session) {
       derriere = null;
@@ -566,11 +595,23 @@ async function afficher() {
       fermerFenetre();
       cacherBarre();
       if (ecran === 'code') return ecranCode();
+      const invitation = ecran.match(/^invitation\/([0-9a-f]{32})$/);
+      if (invitation) {
+        return ecranInvitation(zone, invitation[1], {
+          messageErreur,
+          encoreLa: () => monPassage === passage,
+          async entrer(adresse) {
+            await demanderCode(adresse);
+            adresseEnCours = adresse;
+            aller('code');
+          }
+        });
+      }
       if (ecran !== 'connexion') return aller('connexion');
       return ecranConnexion();
     }
   }
-  if (!ecran || ecran === 'connexion' || ecran === 'code') return aller('fil');
+  if (!ecran || ecran === 'connexion' || ecran === 'code' || ecran.startsWith('invitation/')) return aller('fil');
 
   fermerVolets();
   const enFenetre = dansLaFenetre(ecran);
@@ -581,7 +622,7 @@ async function afficher() {
   try {
     if (!moi) {
       // L'écran d'accueil (« Knock twice ») reste là le temps d'avoir de quoi montrer.
-      if (!await commencer(ecran)) { await accesRetire(); return; }
+      if (!await commencer(ecran, gardee)) { await accesRetire(); return; }
       if (monPassage !== passage) return;
       ouverture = true;
     } else if (ecran === 'fil') verifierAcces();

@@ -11,7 +11,7 @@ import {
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
-import { sur, selonLangue, introuvable, affiche, afficheDe, afficheAdresse, dessin, repere } from './commun.js';
+import { sur, selonLangue, introuvable, affiche, afficheDe, afficheAdresse, dessin, repere, connues, connaitre } from './commun.js';
 import { remplacer, changerSurPlace } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
@@ -22,7 +22,7 @@ import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, n
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
-import { siConnu } from './memoire.js';
+import { siConnu, preparerSaison } from './memoire.js';
 import { blocAnnonce, lienAnnonce } from './annonce.js';
 import { sontMasques, lienMasques, brancherMasques } from './masquer.js';
 import { champNature, brancherNature, nomNature, motsNature } from './nature.js';
@@ -41,12 +41,9 @@ function photo(chemin, taille) {
 const annee = (date) => (date || '').slice(0, 4);
 const PAS_SORTI = ['Rumored', 'Planned', 'In Production', 'Post Production', 'Pilot'];
 
-// Les fiches déjà vues dans une liste : leur page peut tout demander d'un coup.
-const connues = new Map();
-
 // « signalees » : les numéros des séries où il y a du nouveau (un point est affiché).
 export function grille(fiches, signalees = new Set()) {
-  fiches.forEach((f) => connues.set(f.adresse, f));
+  connaitre(fiches);
   return `<ul class="grille">${fiches.map((f) => {
     const titre = selonLangue(f, 'titre');
     return `<li><a href="#/oeuvre/${sur(f.adresse)}" data-adresse="${sur(f.adresse)}" data-mise="${miseEnPageDe(f)}">
@@ -317,7 +314,7 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
   }
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
-  connues.set(adresse, fiche);
+  connaitre([fiche]);
   const estSerie = fiche.categorie === 'series';
   const [favori, episodes, nombres, nouvelles, ecrits] = await Promise.all([
     estFavori(fiche.id),
@@ -471,6 +468,14 @@ function brancherEpisodes(fiche, saisons) {
 
   const retenir = () => depliees.set(fiche.adresse, new Set([...app.querySelectorAll('details[id][open]')].map((d) => d.id)));
   app.querySelectorAll('details[id]').forEach((d) => d.addEventListener('toggle', retenir));
+
+  // Une saison ouverte : ses résumés sont demandés à l'avance.
+  app.querySelectorAll('.saison-episodes').forEach((d) => {
+    const numero = Number(d.id.replace('saison-', ''));
+    const preparer = () => { if (d.open) preparerSaison(fiche.id, numero, saisons.get(numero).map((e) => e.numero)); };
+    preparer();
+    d.addEventListener('toggle', preparer);
+  });
 }
 
 // --- Les deux mises en page d'une fiche (voir js/mise-en-page.js) ---
@@ -776,6 +781,12 @@ function pageEpisode(fiche, episodes, episode, nombre, admin) {
 // Un épisode : la feuille qui monte du bas (voir navigation.js). On le marque comme vu, puis on
 // ouvre ses publications, après la question si on ne l'a pas vu.
 export async function ecranEpisode(page, adresse, saison, numero) {
+  const connue = connues.get(adresse);
+  if (connue) {
+    for (const avance of [unEpisode(connue.id, saison, numero), lesEpisodes(connue.id), publicationsParEpisode(connue.id), chargerVus()]) {
+      avance.catch(() => {});
+    }
+  }
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
   const [episode, episodes, nombres] = await Promise.all([
@@ -867,6 +878,8 @@ const rienADevoiler = (page, fiche, episode) => !page.admin && sontMasques(fiche
 
 // Les publications d'un épisode, sur leur propre page.
 export async function ecranDiscussion(page, adresse, saison, numero) {
+  const connue = connues.get(adresse);
+  if (connue) for (const avance of [unEpisode(connue.id, saison, numero), chargerVus()]) avance.catch(() => {});
   const fiche = await uneFiche(adresse);
   if (!fiche) return introuvable(page);
   const [episode] = await Promise.all([unEpisode(fiche.id, saison, numero), chargerVus()]);

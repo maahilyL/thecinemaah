@@ -3,7 +3,7 @@
 
 import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
-import { sur, selonLangue } from './commun.js';
+import { sur, selonLangue, connaitre } from './commun.js';
 import { imagesDe } from './blocs.js';
 import { nomNature } from './nature.js';
 import { poser } from './passage.js';
@@ -114,6 +114,7 @@ let outils = null; // les pseudos, donnés par publications.js
 async function composer() {
   const liste = (await laUne()).filter((u) => u.oeuvres || u.publications);
   const version = JSON.stringify(liste);
+  connaitre(liste.map((u) => u.oeuvres || u.publications.oeuvres));
   const [adresses] = await Promise.all([
     adressesImages([...new Set(liste.flatMap(imagesDeLUne).filter(Boolean))]),
     outils.chargerPseudos(liste.map((u) => u.publications?.auteur))

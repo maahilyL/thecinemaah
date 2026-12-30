@@ -10,7 +10,7 @@ import {
   lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './memoire.js';
 import { t, combien, momentLisible } from './textes.js';
-import { sur, selonLangue, introuvable, surveiller, dessin } from './commun.js';
+import { sur, selonLangue, introuvable, surveiller, dessin, connaitre } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
 import { champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
@@ -163,13 +163,16 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
   const ici = location.hash;
 
   async function dessiner(liste, avant) {
+    connaitre(liste.map((p) => p.oeuvres));
+    // « Enregistré » ou pas : on n'attend pas cette réponse pour montrer les textes.
+    const boutons = chargerGardees(liste.map((p) => p.id));
     const [adresses] = await Promise.all([
       adressesImages(liste.flatMap(imagesDe)),
       chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
-      chargerGardees(liste.map((p) => p.id)),
       chargerBoutonsUne(),
-      chargerVus()
+      chargerVus(),
+      Promise.race([boutons, new Promise((f) => setTimeout(f, 0))])
     ]);
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
     else {
@@ -186,6 +189,10 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
       poser(zone, html || (phraseVide ? `<p class="explication">${phraseVide}</p>` : ''));
       if (attendait) apparaitre(zone.children);
     }
+    boutons.then(() => zone.querySelectorAll('[data-garder]').forEach((b) => {
+      const oui = gardees.has(Number(b.dataset.garder));
+      if (b.getAttribute('aria-pressed') !== String(oui)) b.outerHTML = boutonGarder(Number(b.dataset.garder));
+    }));
     const bouton = zone.querySelector('.plus-anciennes');
     if (bouton) suite = async () => {
       ancienneOuverte = true;
@@ -210,6 +217,8 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
     if (bouton) basculerGarde(bouton);
   });
   if (!zone.children.length) zone.innerHTML = cartesVides();
+  // Demandés en même temps que les publications, pour ne pas attendre deux fois.
+  for (const avance of [chargerBoutonsUne(), chargerVus()]) avance.catch(() => {});
   try {
     await dessiner(await charger(LOT));
     for (let n = suites[ici] || 0; n > 0 && suite; n--) await suite();

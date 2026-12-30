@@ -6,12 +6,15 @@
 // toutes ensemble, et l'écran n'est redessiné que si une réponse a changé.
 // Le reste du temps, chaque question part au serveur, et sa réponse est retenue.
 //
-// Rien n'est écrit sur le téléphone, et tout est oublié à la déconnexion.
+// Une copie reste sur le téléphone (voir placard.js) : à la prochaine ouverture, les écrans
+// déjà vus sont là tout de suite. Les messages privés, les brouillons et les adresses mail des
+// autres n'y sont jamais écrits. Tout est effacé à la déconnexion.
 
 import * as donnees from './donnees.js';
+import { lirePlacard, remplirPlacard, viderPlacard } from './placard.js';
 
 const souvenirs = new Map(); // « uneFiche["the-bear"] » → { nom, args, lire, valeur, texte, plein, tour, route }
-const MAX = 400;
+const MAX = 800;
 // Les questions posées par l'écran qui s'ouvre : toutes (« vues »), et celles dont
 // on connaissait déjà la réponse (« sues »), à vérifier ensuite.
 let carnet = null;
@@ -25,6 +28,7 @@ function garder(s, valeur, texte = enTexte(valeur)) {
   s.valeur = valeur;
   s.texte = texte;
   s.plein = true;
+  rangerBientot();
 }
 
 // Pose la question au serveur. Donne true si la réponse a changé.
@@ -44,12 +48,18 @@ function demander(s) {
 // Chaque écran reçoit sa propre copie : il peut la modifier sans abîmer le souvenir.
 const copie = (s) => structuredClone(s.valeur);
 
+const nouveau = (nom, args) => ({
+  nom, args, lire: () => donnees[nom](...args), plein: false, tour: 0, route: null, carnet: null, avance: 0
+});
+
 function retenir(nom) {
   return (...args) => {
+    // « rien » à la fin ne change pas la question : (4, null, 20) et (4, null, 20, null) sont la même.
+    while (args.length && args.at(-1) == null) args.pop();
     const cle = nom + JSON.stringify(args);
     let s = souvenirs.get(cle);
     if (s) souvenirs.delete(cle); // remis à la fin : les plus anciens partent en premier
-    else s = { nom, args, lire: () => donnees[nom](...args), plein: false, tour: 0, route: null, carnet: null, avance: 0 };
+    else s = nouveau(nom, args);
     souvenirs.set(cle, s);
     if (souvenirs.size > MAX) souvenirs.delete(souvenirs.keys().next().value);
     if (carnet) {
@@ -110,6 +120,88 @@ export function preparer(...questions) {
 export function oublierTout() {
   souvenirs.clear();
   carnet = null;
+  compte = null;
+  moi = null;
+  clearTimeout(minuterie);
+  minuterie = null;
+  ecriture = ecriture.then(viderPlacard);
+}
+
+// --- La copie sur le téléphone ---
+
+const PAS_SUR_LE_TELEPHONE = new Set(['conversation', 'mesConversations', 'lusPar', 'lireBrouillon', 'lesMembres',
+  'lesInvitations', 'fichesAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
+// Une nouvelle version de l'appli ne relit pas la copie d'une ancienne : les réponses ont pu changer de forme.
+const VERSION = localStorage.getItem('version');
+const UN_MOIS = 30 * 24 * 60 * 60 * 1000;
+
+let compte = null; // à qui est cette copie
+let moi = null; // sa fiche de membre
+let minuterie = null;
+let ecriture = Promise.resolve(); // une écriture après l'autre
+
+function rangerBientot() {
+  if (compte && !minuterie) minuterie = setTimeout(mettreAuPlacard, 2000);
+}
+function mettreAuPlacard() {
+  clearTimeout(minuterie);
+  minuterie = null;
+  if (!compte || !moi) return;
+  const connus = [...souvenirs.values()].filter((s) => s.plein && !PAS_SUR_LE_TELEPHONE.has(s.nom));
+  // Un post « Seulement Maah » est privé aussi : il n'est pas écrit, ni ses commentaires.
+  const prives = new Set(connus.flatMap((s) => [s.valeur].flat()).filter((p) => p?.prive).map((p) => p.id));
+  const liste = connus
+    .filter((s) => !s.valeur?.prive && !(s.nom === 'commentairesDe' && prives.has(s.args[0])))
+    .map(({ nom, args, valeur }) => ({ nom, args, valeur: Array.isArray(valeur) ? valeur.filter((p) => !p?.prive) : valeur }));
+  const contenu = { compte, moi: { ...moi }, version: VERSION, quand: Date.now(), adresses: donnees.adressesGardees(), liste };
+  ecriture = ecriture.then(() => (compte === contenu.compte ? remplirPlacard(contenu) : null));
+}
+// En quittant l'appli : l'iPhone peut la fermer sans prévenir.
+document.addEventListener('visibilitychange', () => { if (document.hidden && minuterie) mettreAuPlacard(); });
+
+// L'adresse d'une image privée ne marche qu'une heure : passé ce temps, on attend la nouvelle.
+function sansVieillesAdresses(x) {
+  if (!x || typeof x !== 'object') return;
+  if (x.image_url && !donnees.adresseEncoreBonne(x.image)) x.image_url = null;
+  (x instanceof Map ? [...x.values()] : Object.values(x)).forEach(sansVieillesAdresses);
+}
+
+// À l'ouverture : reprend la copie de la personne connectée. Donne sa fiche de membre, ou null
+// s'il n'y a pas de copie : l'appli attend alors le serveur.
+export async function reprendre() {
+  const celui = donnees.compteConnu();
+  if (!celui) return null;
+  const copieGardee = await lirePlacard();
+  compte = celui;
+  if (!copieGardee || copieGardee.compte !== celui || copieGardee.version !== VERSION
+    || Date.now() - copieGardee.quand > UN_MOIS) return null;
+  donnees.reprendreAdresses(copieGardee.adresses);
+  for (const { nom, args, valeur } of copieGardee.liste) {
+    sansVieillesAdresses(valeur);
+    if (typeof donnees[nom] === 'function') poserSouvenir(nom, args, valeur);
+  }
+  donnees.supposerMoi(copieGardee.moi);
+  return copieGardee.moi;
+}
+
+// La personne connectée. L'objet est le même que dans app.js : ses changements suivent.
+export function noterMoi(fiche) { moi = fiche; rangerBientot(); }
+
+// Une réponse arrivée autrement que par sa question.
+function poserSouvenir(nom, args, valeur) {
+  const cle = nom + JSON.stringify(args);
+  if (souvenirs.get(cle)?.plein) return;
+  const s = souvenirs.get(cle) || nouveau(nom, args);
+  garder(s, valeur);
+  souvenirs.set(cle, s);
+}
+
+// Les résumés de toute une saison, demandés d'un coup : chaque épisode s'ouvre ensuite sans attendre.
+export async function preparerSaison(oeuvreId, saison, numeros) {
+  if (numeros.every((n) => souvenirs.has('unEpisode' + JSON.stringify([oeuvreId, saison, n])))) return;
+  try {
+    for (const e of await donnees.episodesDeSaison(oeuvreId, saison)) poserSouvenir('unEpisode', [oeuvreId, saison, e.numero], e);
+  } catch (erreur) { console.warn('saison', erreur && erreur.message); }
 }
 
 // Après une action, corrige ce qu'on sait déjà sans attendre le serveur.
@@ -137,6 +229,7 @@ export const fichesAValider = retenir('fichesAValider');
 export const combienAValider = retenir('combienAValider');
 export const lesPseudos = retenir('lesPseudos');
 export const lesMembres = retenir('lesMembres');
+export const lesInvitations = retenir('lesInvitations');
 export const publicationsDuFil = retenir('publicationsDuFil');
 export const publicationsDe = retenir('publicationsDe');
 export const unePublication = retenir('unePublication');
@@ -312,6 +405,7 @@ export async function marquerVu(oeuvreId, jusqua) {
 export async function choisirPseudo(pseudo) {
   await donnees.choisirPseudo(pseudo);
   oublier('lesPseudos', 'lesMembres');
+  rangerBientot();
 }
 
 export async function corrigerPseudo(id, pseudo) {
@@ -328,7 +422,7 @@ export async function retirerMembre(id) {
 
 export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
-  compterPublications, rafraichirFiche, inviter, envoyerImage, publierBlocs, modifierBlocs, retrouverLien,
+  compterPublications, rafraichirFiche, inviter, creerInvitation, supprimerInvitation, invitationValable, accepterInvitation, envoyerImage, publierBlocs, modifierBlocs, retrouverLien,
   adressesImages, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
   reglerFavorisVisibles, reglerNotifications, choisirNotification, mettreEnPause, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage

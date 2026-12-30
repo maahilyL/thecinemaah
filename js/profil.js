@@ -3,9 +3,9 @@
 
 import {
   favorisDe, mesRangements, membresAvecFavoris, reglerFavorisVisibles, choisirPseudo,
-  lesMembres, inviter, corrigerPseudo, retirerMembre
+  lesMembres, inviter, corrigerPseudo, retirerMembre, lesInvitations, creerInvitation, supprimerInvitation
 } from './memoire.js';
-import { t, langueActuelle } from './textes.js';
+import { t, langueActuelle, momentLisible } from './textes.js';
 import { sur, introuvable } from './commun.js';
 import { chargerAValider } from './valider.js';
 import { chargerMessages } from './messagerie.js';
@@ -184,9 +184,16 @@ function formulaireDePseudo(place, valeur, garder, annuler, explication) {
 
 export async function ecranInvites(page) {
   if (!page.admin) return introuvable(page);
-  let membres = await lesMembres();
+  let [membres, liens] = await Promise.all([lesMembres(), lesInvitations()]);
   if (!page.montrer(`
     <h1 class="titre-page">${t('invites')}</h1>
+    <section class="liens-invitation">
+      <button type="button" id="creer-lien">${t('creerLien')}</button>
+      <p class="discret">${t('lienPourUnePersonne')}</p>
+      <p class="message" role="status"></p>
+      <ul class="liste" id="liens"></ul>
+    </section>
+    <h2 class="sous-titre">${t('ouAdresse')}</h2>
     <form class="formulaire" id="form-inviter" novalidate>
       <label for="invitee">${t('adresseAInviter')}</label>
       <input id="invitee" type="email" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -195,6 +202,7 @@ export async function ecranInvites(page) {
     </form>
     <ul class="liste" id="membres"></ul>`)) return;
 
+  brancherLiens(liens);
   const liste = document.getElementById('membres');
   const form = document.getElementById('form-inviter');
   const champ = document.getElementById('invitee');
@@ -259,4 +267,60 @@ export async function ecranInvites(page) {
     }
     bouton.disabled = false;
   });
+}
+
+// Les liens qui n'ont pas encore servi : les envoyer, ou les supprimer.
+function brancherLiens(liens) {
+  const zone = document.querySelector('.liens-invitation');
+  const liste = zone.querySelector('#liens');
+  const message = zone.querySelector('.message');
+  const creer = zone.querySelector('#creer-lien');
+
+  const essayer = async (bouton, action) => {
+    bouton.disabled = true;
+    message.textContent = '';
+    try {
+      await action();
+      liens = await lesInvitations();
+      dessiner();
+    } catch (erreur) {
+      console.warn('lien', erreur && erreur.message);
+      message.textContent = t('petitProbleme');
+    }
+    bouton.disabled = false;
+  };
+
+  // La fenêtre d'envoi du téléphone (Messages, WhatsApp…) ; sans elle, le lien est copié.
+  async function envoyer(lien) {
+    message.textContent = '';
+    try {
+      if (navigator.share) await navigator.share({ url: lien });
+      else {
+        await navigator.clipboard.writeText(lien);
+        message.textContent = t('lienCopie');
+      }
+    } catch (erreur) {
+      if (erreur && erreur.name === 'AbortError') return; // fenêtre refermée sans envoyer
+      console.warn('envoi du lien', erreur && erreur.message);
+      message.textContent = t('petitProbleme');
+    }
+  }
+
+  function dessiner() {
+    liste.replaceChildren(...liens.map((lien) => {
+      const element = document.createElement('li');
+      element.className = 'lien-invitation';
+      element.innerHTML = `<p class="discret">${t('lienCree').replace('{quand}', momentLisible(lien.creee_le))}</p>
+        <button type="button" class="envoyer-lien">${t('envoyerLien')}</button>
+        <button type="button" class="lien">${t('supprimerLien')}</button>`;
+      const [partager, supprimer] = element.querySelectorAll('button');
+      partager.addEventListener('click', () => envoyer(new URL('./#/invitation/' + lien.jeton, document.baseURI).href));
+      supprimer.addEventListener('click', () => {
+        if (confirm(t('confirmerSuppressionLien'))) essayer(supprimer, () => supprimerInvitation(lien.id));
+      });
+      return element;
+    }));
+  }
+  creer.addEventListener('click', () => essayer(creer, creerInvitation));
+  dessiner();
 }

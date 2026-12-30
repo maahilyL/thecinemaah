@@ -20,7 +20,7 @@ import webpush from 'npm:web-push@3.6.7';
 const BASE = Deno.env.get('SUPABASE_URL');
 const VAPID_PUBLIQUE = Deno.env.get('VAPID_PUBLIQUE');
 const VAPID_PRIVEE = Deno.env.get('VAPID_PRIVEE');
-const SITE = 'https://maahilyl.github.io/thecinemaah/';
+const SITE = 'https://thisiscinemaah.com/';
 
 // Mêmes outils que dans la fonction « tmdb ».
 function cleSupabase(ancienNom, nouveauNom) {

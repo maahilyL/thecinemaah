@@ -37,9 +37,18 @@ export async function verifierCode(email, code) {
   if (error) throw error;
 }
 
+// Le numéro du compte connecté sur ce téléphone, sans rien demander au serveur, ou null.
+export function compteConnu() {
+  try {
+    const cle = `sb-${new URL(ADRESSE_SUPABASE).hostname.split('.')[0]}-auth-token`;
+    return JSON.parse(localStorage.getItem(cle)).user.id || null;
+  } catch { return null; }
+}
+
 // La connexion en cours, ou null si personne n'est connecté.
 export async function connexionActuelle() {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  if (error && compteConnu()) throw error; // pas de réseau : la personne est toujours connectée
   return data.session;
 }
 
@@ -50,6 +59,12 @@ let suisAdministratrice = false;
 // Le rôle de la dernière visite, en attendant que maFiche() le confirme. Il ne sert qu'à
 // demander le fil plus tôt : ce sont les règles de la base qui décident de ce qu'on a le droit de lire.
 export function supposerRole(role) { suisAdministratrice = role === 'administratrice'; }
+
+// Pareil, avec toute la fiche de la dernière visite.
+export function supposerMoi(fiche) {
+  monId = fiche.id;
+  supposerRole(fiche.role);
+}
 
 // La fiche de la personne connectée dans la table des membres
 // (numéro, adresse mail, rôle, pseudo, langue, réglages), ou null si elle n'y est plus.
@@ -166,11 +181,21 @@ export async function lesEpisodes(oeuvreId) {
   }
 }
 
+const POUR_EPISODE = 'id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, resume_cache, commentaires_masques, date_diffusion, photo';
+
+// Tous les épisodes d'une saison, avec leurs résumés, en une seule demande.
+export async function episodesDeSaison(oeuvreId, saison) {
+  const { data, error } = await supabase
+    .from('episodes').select(POUR_EPISODE).eq('oeuvre_id', oeuvreId).eq('saison', saison).order('numero');
+  if (error) throw error;
+  return data;
+}
+
 // Un seul épisode, avec son résumé, ou null s'il n'existe pas.
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase
     .from('episodes')
-    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, resume_cache, commentaires_masques, date_diffusion, photo')
+    .select(POUR_EPISODE)
     .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
   if (error) throw error;
   return data;
@@ -357,6 +382,40 @@ export async function inviter(email) {
   if (error) throw error;
 }
 
+// --- Les liens d'invitation ---
+
+// Ceux qui n'ont pas encore servi, le dernier créé en premier.
+export async function lesInvitations() {
+  const { data, error } = await supabase
+    .from('invitations').select('id, jeton, creee_le').is('utilisee_le', null).order('id', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function creerInvitation() {
+  const { error } = await supabase.rpc('creer_invitation');
+  if (error) throw error;
+}
+
+export async function supprimerInvitation(id) {
+  const { error } = await supabase.from('invitations').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// Avant la connexion : ce lien peut-il encore servir ?
+export async function invitationValable(jeton) {
+  const { data, error } = await supabase.rpc('invitation_valable', { le_jeton: jeton });
+  if (error) throw error;
+  return data;
+}
+
+// Met cette adresse sur la liste des membres. Répond false si le lien ne peut plus servir.
+export async function accepterInvitation(jeton, adresse) {
+  const { data, error } = await supabase.rpc('accepter_invitation', { le_jeton: jeton, l_adresse: adresse });
+  if (error) throw error;
+  return data;
+}
+
 export async function corrigerPseudo(id, pseudo) {
   const { error } = await supabase.from('membres').update({ pseudo }).eq('id', id);
   if (error) throw error;
@@ -376,7 +435,7 @@ export async function retirerMembre(id) {
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
 const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque,
-  oeuvres(adresse, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
+  oeuvres(id, adresse, categorie, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
 async function lirePublications(requete, combien, avant) {
@@ -530,6 +589,13 @@ export async function retrouverLien(lien) {
 // Les adresses déjà données resservent pendant 50 minutes : la même adresse, c'est une
 // image que le téléphone n'a pas à télécharger une deuxième fois.
 const adressesDonnees = new Map(); // chemin → { adresse, jusqua }
+
+// Pour les garder sur le téléphone avec le reste, et les reprendre à la prochaine ouverture.
+export const adressesGardees = () => [...adressesDonnees];
+export function reprendreAdresses(liste) {
+  for (const [chemin, a] of liste) if (a.jusqua > Date.now()) adressesDonnees.set(chemin, a);
+}
+export const adresseEncoreBonne = (chemin) => adressesDonnees.get(chemin)?.jusqua > Date.now();
 
 export async function adressesImages(chemins) {
   const maintenant = Date.now();

@@ -443,6 +443,53 @@ body.avec-barre .ecran-fil {
   border-bottom: none;
 }
 
+/* les liens d'invitation, et l'arrivée d'une personne invitée */
+.liens-invitation {
+  margin-top: 1rem;
+}
+
+#creer-lien {
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.lien-invitation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.9rem 0;
+}
+
+.lien-invitation p {
+  flex: 1 0 100%;
+}
+
+.envoyer-lien {
+  padding: 0.5rem 1rem;
+  border-radius: 2rem;
+}
+
+.mettre-icone {
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.mettre-icone h2 {
+  font-size: 1.1rem;
+}
+
+.mettre-icone ol {
+  margin: 0.75rem 0 0;
+  padding-left: 1.5rem;
+  line-height: 1.5;
+}
+
+.mettre-icone li + li {
+  margin-top: 0.6rem;
+}
+
 .liens-profil {
   margin-top: 1rem;
 }

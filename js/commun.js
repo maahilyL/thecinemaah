@@ -28,6 +28,11 @@ export function afficheDe(fiche) {
   return affiche(selonLangue(fiche, 'affiche'), selonLangue(fiche, 'titre'));
 }
 
+// Les fiches déjà croisées à l'écran : en connaissant leur numéro, on peut poser toutes les questions
+// de leur page en même temps, au lieu d'attendre d'abord la fiche.
+export const connues = new Map(); // adresse → { id, categorie }
+export const connaitre = (fiches) => fiches.forEach((f) => { if (f?.id) connues.set(f.adresse, { id: f.id, categorie: f.categorie }); });
+
 // Les dessins au trait. Provisoires, comme le reste de l'apparence.
 const TRAITS = {
   sofa: '<path d="M5 11V8.500A3.500 3.500 0 018.500 5h7A3.500 3.500 0 0119 8.500V11"/><path d="M3 13a2 2 0 014 0v2h10v-2a2 2 0 014 0v5H3z"/><path d="M6 18v2M18 18v2"/>',
