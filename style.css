@@ -803,6 +803,36 @@ a.bouton {
   margin: 1.1rem 0 0.4rem;
 }
 
+/* une news ou une alerte, avant l'avant-propos */
+.annonce {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  margin: 1.5rem 0 0;
+  padding: 1rem 1.1rem;
+  border-radius: 1.2rem;
+  background: var(--couleur-champ);
+}
+
+.annonce .dessin {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.annonce p {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.fiche-panneau > .annonce:first-child {
+  margin: 0 0 1.3rem;
+}
+
 /* l'avant-propos */
 .avant-propos .mots {
   margin: 0;
@@ -1216,6 +1246,16 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
 
 .composition textarea::placeholder {
   color: rgb(17 17 17 / 0.55);
+}
+
+.composition-annonce textarea {
+  margin-top: 1.4rem;
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+}
+
+.composition-annonce textarea::placeholder {
+  color: var(--couleur-discrete);
 }
 
 #publications {

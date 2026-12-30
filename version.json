@@ -1,11 +1,12 @@
 {
-  "version": "897e70d40886",
+  "version": "55e7edcfaddf",
   "fichiers": [
     "./",
     "index.html",
     "style.css",
     "manifest.webmanifest",
     "sw.js",
+    "js/annonce.js",
     "js/app.js",
     "js/blocs.js",
     "js/brouillons.js",

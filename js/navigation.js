@@ -86,7 +86,7 @@ export function parentDe(ecran) {
   if (/^(fil|affiche|series|films|autre|watchlist|profil)$/.test(ecran)) return null;
   if (ecran === 'autre/ajouter') return '#/autre';
   if (ecran === 'watchlist/publier') return '#/watchlist';
-  if (/^(publication|oeuvre)\/.+\/(modifier|publier|mise-en-page)$/.test(ecran)) return '#/' + ecran.replace(/\/[\w-]+$/, '');
+  if (/^(publication|oeuvre)\/.+\/(modifier|publier|mise-en-page|annonce)$/.test(ecran)) return '#/' + ecran.replace(/\/[\w-]+$/, '');
   if (ecran.endsWith('/discussion')) return '#/' + ecran.replace('/discussion', '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
@@ -97,6 +97,6 @@ export function parentDe(ecran) {
 }
 
 // Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
-export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|recommander|modifier|ajouter|mise-en-page)$/.test(ecran);
+export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|recommander|modifier|ajouter|mise-en-page|annonce)$/.test(ecran);
 // Un épisode est une feuille : elle monte du bas et laisse voir l'écran de dessous.
 export const estFeuille = (ecran) => /\/episode-\d+$/.test(ecran);

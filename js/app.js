@@ -20,6 +20,7 @@
 //   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
 //   #/oeuvre/the-bear              une fiche
 //   #/oeuvre/l-etranger/modifier   modifier une entrée libre (pour M)
+//   #/oeuvre/the-bear/annonce      une news ou une alerte sur cette fiche (pour M)
 //   #/oeuvre/the-bear/mise-en-page son avant-propos et sa mise en page (pour M)
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
 //   #/oeuvre/the-bear/saison-1/episode-3             un épisode, dans une feuille qui monte du bas
@@ -62,6 +63,7 @@ import { reglerUne } from './une.js';
 import { reglerMasquer } from './masquer.js';
 import { reglerVus, oublierVus } from './vus.js';
 import { chargerMiseEnPage, ecranMises, ecranComposition } from './mise-en-page.js';
+import { ecranAnnonce } from './annonce.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
 import { compter, dessinerCompteur } from './compteur.js';
@@ -392,6 +394,8 @@ function ecranConnecte(page, ecran) {
   if (libre) return ecranEntreeLibre(page, libre[1]);
   const composee = ecran.match(/^oeuvre\/([a-z0-9-]+)\/mise-en-page$/);
   if (composee) return ecranComposition(page, composee[1]);
+  const annoncee = ecran.match(/^oeuvre\/([a-z0-9-]+)\/annonce$/);
+  if (annoncee) return ecranAnnonce(page, annoncee[1]);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+)(\/discussion)?)?)?(\/publier)?$/);
   if (!morceaux) return introuvable(page);
   const [, adresse, saison, episode, discussion, publier] = morceaux;
@@ -494,6 +498,7 @@ function titreFenetre(ecran) {
   if (ecran === 'watchlist/publier') return t('watchlist');
   if (ecran === 'recommander') return t('recommander');
   if (ecran.endsWith('/mise-en-page')) return t('miseEnPage');
+  if (ecran.endsWith('/annonce')) return t('newsOuAlerte');
   return t(ecran.endsWith('/modifier') ? 'modifier' : 'publier');
 }
 

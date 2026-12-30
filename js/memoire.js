@@ -256,6 +256,7 @@ export const modifierFicheLibre = apresFiche('modifierFicheLibre');
 export const proposerFicheLibre = apresFiche('proposerFicheLibre');
 export const ouvrirFiche = apresFiche('ouvrirFiche');
 export const composerFiche = apresFiche('composerFiche');
+export const annoncer = apresFiche('annoncer');
 
 // Un choix de l'administratrice sur une fiche, ou sur un épisode si son numéro est donné.
 const corrigerFiche = (oeuvreId, episodeId, choix) => retoucher(episodeId ? 'unEpisode' : 'uneFiche',

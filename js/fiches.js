@@ -23,6 +23,7 @@ import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
 import { siConnu } from './memoire.js';
+import { blocAnnonce, lienAnnonce } from './annonce.js';
 import { sontMasques, lienMasques, brancherMasques } from './masquer.js';
 import { champNature, brancherNature, nomNature, motsNature } from './nature.js';
 import {
@@ -497,7 +498,7 @@ function pageTexte(m) {
       </div>
       ${image ? `<span class="fiche-vignette">${fondFlou(afficheAdresse(m.fiche))}<img src="${sur(image)}" alt=""></span>` : ''}
     </div>
-    ${m.nouvelles}${m.avantPropos}${m.resume}${m.pourAdmin}
+    ${m.annonce}${m.nouvelles}${m.avantPropos}${m.resume}${m.pourAdmin}
     <div class="fiche-suite">
       ${m.nombre ? `<button type="button" class="vers-posts" id="vers-publications">
         <span class="initiales">${initialesDe(m.auteurs)}</span><strong>${combien(m.nombre, 'publication')}</strong></button>` : ''}
@@ -527,7 +528,7 @@ function pageAffiche(m) {
         <a class="plus" href="#/oeuvre/${sur(m.fiche.adresse)}/publier" aria-label="${t('publier')}">${dessin('ajouter')}</a></div>
     </div>
     <div class="fiche-panneau">
-      ${m.nouvelles}${m.avantPropos}${m.resume}${m.vu}${m.pourAdmin}
+      ${m.annonce}${m.nouvelles}${m.avantPropos}${m.resume}${m.vu}${m.pourAdmin}
       ${estSerie ? `<div class="onglets" role="tablist" data-onglet="${m.onglet}">${onglet('episodes', t('episodesTitre'))}${onglet('posts', posts)}</div>
         ${partie('episodes', m.episodes)}${partie('posts', m.posts)}`
         : `<h2 class="sous-titre">${posts}</h2>${m.posts}`}
@@ -631,11 +632,13 @@ function dessinerFiche(page, fiche, episodes, autour) {
     etoile: `<button type="button" class="etoile" id="favori">${dessin('etoile')}</button>`,
     vu: estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`,
     nouvelles: blocNouvelles(nouvelles),
+    annonce: blocAnnonce(fiche),
     avantPropos: blocAvantPropos(fiche),
     resume: blocResume(fiche, Boolean(laissees && laissees.has('resume')), page.admin),
     pourAdmin: page.admin ? `<p class="fiche-admin">
       ${enAttente ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : boutonUne('oeuvre/' + fiche.id)}
       <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a>
+      ${lienAnnonce(fiche)}
       ${selonLangue(fiche, 'description') ? boutonResume(fiche) : ''}
       ${lienMasques(fiche)}</p>` : '',
     auteurs: auteursDesPosts(ecrits),
