@@ -19,6 +19,7 @@ import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
 import { piluleAudience, choisirAudience } from './fenetre.js';
+import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
 import { poser, apparaitre } from './passage.js';
 import { cartesVides } from './squelette.js';
 import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
@@ -107,6 +108,7 @@ const attente = (p) => audience(p) + (p.en_attente ? `<p class="discret">${t('en
 
 // Seulement ce que tout le monde peut lire va à la une.
 const boutonALaUne = (p) => (p.en_attente || p.prive ? '' : boutonUne('publication/' + p.id));
+const boutonMasquerPost = (p) => (p.en_attente || p.prive ? '' : boutonMasquer('publication', p));
 
 // Dans le fil, le dernier commentaire est montré sous la publication.
 function dernierCommentaire(p) {
@@ -139,6 +141,7 @@ function carte(p, adresses, avecEtiquette) {
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
       ${boutonGarder(p.id)}
       ${boutonALaUne(p)}
+      ${boutonMasquerPost(p)}
     </p>
   </article>`;
 }
@@ -224,15 +227,11 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
 export const boutonPublier = (oeuvre, episode) =>
   `<a class="bouton" href="#/${sur(adresseNiveau(oeuvre, episode))}/publier">${t('publier')}</a>`;
 
-// L'administratrice a masqué les commentaires de l'œuvre entière, ou de cet épisode : la base ne donne
-// plus à chacun que les siens, et tout à elle.
-export const sontMasques = (oeuvre, episode) => Boolean(oeuvre.commentaires_masques || episode?.commentaires_masques);
-
 // La discussion, au bas d'une fiche ou d'un épisode.
 export function blocPublications(oeuvre, episode, admin) {
   const masques = sontMasques(oeuvre, episode);
   return `<section class="publications">
-    ${masques || admin ? `<p class="explication les-masques" ${masques ? '' : 'hidden'}>${t(admin ? 'commentairesMasquesAdmin' : 'commentairesMasques')}</p>` : ''}
+    ${masques || admin ? `<p class="explication les-masques" ${masques ? '' : 'hidden'}>${phraseMasques()}</p>` : ''}
     <div id="publications"></div></section>`;
 }
 
@@ -342,9 +341,10 @@ export async function ecranPublication(page, id) {
     const actions = (quoi, element) => {
       const mien = element.auteur === page.moi.id;
       const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonALaUne(p) : '';
+      const masquer = quoi === 'publication' ? boutonMasquerPost(p) : p.en_attente || p.prive ? '' : boutonMasquer('commentaire', element);
       if (!mien && !page.admin && !garder) return '';
       return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
-        ${garder}
+        ${garder}${masquer}
         ${mien ? `<button type="button" class="lien" data-action="modifier">${t('modifier')}</button>` : ''}
         ${mien || page.admin ? `<button type="button" class="lien" data-action="supprimer">${t('supprimer')}</button>` : ''}</p>`;
     };

@@ -241,6 +241,17 @@ export async function masquerCommentaires(oeuvreId, episodeId, masquer) {
   if (error) throw error;
 }
 
+// Un seul post, un seul commentaire.
+export async function masquerPublication(id, masquer) {
+  const { error } = await supabase.rpc('masquer_publication', { laquelle: id, masquer });
+  if (error) throw error;
+}
+
+export async function masquerCommentaire(id, masquer) {
+  const { error } = await supabase.rpc('masquer_commentaire', { lequel: id, masquer });
+  if (error) throw error;
+}
+
 // --- Les entrées libres (« Autre »), écrites par l'administratrice ---
 
 // Donne l'adresse de la nouvelle fiche.
@@ -356,7 +367,7 @@ export async function retirerMembre(id) {
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive,
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque,
   oeuvres(adresse, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -537,7 +548,7 @@ export async function effacerImages(chemins) {
 
 export async function commentairesDe(publicationId) {
   const { data, error } = await supabase
-    .from('commentaires').select('id, auteur, texte, cree_le, modifie_le')
+    .from('commentaires').select('id, auteur, texte, cree_le, modifie_le, masque')
     .eq('publication_id', publicationId).order('id');
   if (error) throw error;
   return data;

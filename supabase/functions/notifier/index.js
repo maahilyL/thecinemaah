@@ -152,7 +152,7 @@ async function prevenir(moi, quoi, id) {
     verifierRecent(c, moi, c && c.cree_le);
     publicationId = c.publication_id;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,`
     + `oeuvres(categorie,titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   if (p && p.prive && quoi === 'commentaire' && auteur.role === 'administratrice') return prevenirDeLaReponse(auteur, p);
@@ -212,8 +212,8 @@ async function prevenirDeLAvantPropos(moi, auteur, id) {
 async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;
   if (watchlist ? quoi !== 'publication' : p.oeuvres.categorie !== 'series') return { envoyees: 0 };
-  // Les commentaires y sont masqués : personne ne pourrait lire.
-  if (p.oeuvres?.commentaires_masques || p.episodes?.commentaires_masques) return { envoyees: 0 };
+  // C'est masqué : personne ne pourrait lire.
+  if (p.masque || p.oeuvres?.commentaires_masques || p.episodes?.commentaires_masques) return { envoyees: 0 };
 
   const abonnements = watchlist
     ? await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`)

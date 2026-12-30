@@ -7,7 +7,7 @@
 import {
   fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   publicationsDe, chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
-  estFavori, ajouterFavori, retirerFavori, cacherResume, masquerCommentaires,
+  estFavori, ajouterFavori, retirerFavori, cacherResume,
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
@@ -18,11 +18,12 @@ import { reduireImage } from './images.js';
 import { poser, immobile, apparaitre } from './passage.js';
 import { chargerMiseEnPage, miseEnPageDe } from './mise-en-page.js';
 import { fondFlou } from './squelette.js';
-import { blocPublications, sontMasques, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
+import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
 import { siConnu } from './memoire.js';
+import { sontMasques, lienMasques, brancherMasques } from './masquer.js';
 import { champNature, brancherNature, nomNature, motsNature } from './nature.js';
 import {
   chargerVus, episodeVu, oeuvreVue, changerEpisodes, changerOeuvre, avertirSpoiler, poserQuestion, peutLire, diffuse, aujourdhui
@@ -559,35 +560,28 @@ const blocAvantPropos = (fiche) => (fiche.avant_propos ? `<section class="avant-
     <div class="signature"><strong>${nomDe(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
   </section>` : '');
 
-// Ce que l'administratrice peut cacher sur une fiche ou un épisode, le temps d'un challenge.
-//   résumé         les membres n'ont rien à cet endroit ; chez elle il est là, replié, pour revenir d'un geste
-//   commentaires   chacun ne voit que les siens, elle voit tout : c'est la base qui trie
-const CACHER = {
-  resume: { colonne: 'resume_cache', oui: 'montrerResume', non: 'cacherResume', envoyer: cacherResume },
-  commentaires: { colonne: 'commentaires_masques', oui: 'montrerCommentaires', non: 'masquerCommentaires', envoyer: masquerCommentaires }
-};
-const boutonCacher = (sorte, quoi) => `<button type="button" class="lien" data-cacher="${sorte}">${
-  t(CACHER[sorte][quoi[CACHER[sorte].colonne] ? 'oui' : 'non'])}</button>`;
+// Un résumé caché, pour faire regarder à l'aveugle : les membres n'ont rien à cet endroit.
+// Chez l'administratrice il est là, replié, pour revenir d'un geste.
+const boutonResume = (quoi) => `<button type="button" class="lien" data-resume>${t(quoi.resume_cache ? 'montrerResume' : 'cacherResume')}</button>`;
 
-// « quoi » : la fiche ou l'épisode. « montrer(caché) » met le reste de la page d'accord.
-function brancherCacher(sorte, zone, quoi, oeuvreId, episodeId, montrer) {
-  const bouton = zone?.querySelector(`[data-cacher="${sorte}"]`);
+function brancherResume(zone, quoi, oeuvreId, episodeId, montrer) {
+  const bouton = zone?.querySelector('[data-resume]');
   if (!bouton) return;
-  const { colonne, oui, non, envoyer } = CACHER[sorte];
   const mettre = (cache) => {
-    quoi[colonne] = cache;
-    bouton.textContent = t(cache ? oui : non);
-    montrer(cache);
+    quoi.resume_cache = cache;
+    bouton.textContent = t(cache ? 'montrerResume' : 'cacherResume');
+    zone.querySelector('.le-resume').hidden = cache;
+    if (!cache) montrer?.();
   };
   // Il change sous le doigt ; en cas de panne, il revient comme avant.
   let enRoute = false;
   bouton.addEventListener('click', async () => {
     if (enRoute) return;
     enRoute = true;
-    const avant = quoi[colonne];
+    const avant = quoi.resume_cache;
     mettre(!avant);
-    try { await envoyer(oeuvreId, episodeId, !avant); } catch (erreur) {
-      console.warn(sorte, erreur && erreur.message);
+    try { await cacherResume(oeuvreId, episodeId, !avant); } catch (erreur) {
+      console.warn('résumé', erreur && erreur.message);
       mettre(avant);
       alert(t('petitProbleme'));
     }
@@ -642,8 +636,8 @@ function dessinerFiche(page, fiche, episodes, autour) {
     pourAdmin: page.admin ? `<p class="fiche-admin">
       ${enAttente ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : boutonUne('oeuvre/' + fiche.id)}
       <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a>
-      ${selonLangue(fiche, 'description') ? boutonCacher('resume', fiche) : ''}
-      ${boutonCacher('commentaires', fiche)}</p>` : '',
+      ${selonLangue(fiche, 'description') ? boutonResume(fiche) : ''}
+      ${lienMasques(fiche)}</p>` : '',
     auteurs: auteursDesPosts(ecrits),
     nombre: ecrits.length < 20 ? ecrits.length : '20+',
     onglet: onglets.get(fiche.adresse) || 'episodes',
@@ -663,11 +657,8 @@ function dessinerFiche(page, fiche, episodes, autour) {
   brancherSuite('.avant-propos', 'avant-propos/' + fiche.id);
   const mesurer = brancherSuite('.resume', 'resume/' + fiche.id);
   const ecran = document.querySelector('#app > .ecran');
-  brancherCacher('resume', ecran, fiche, fiche.id, null, (cache) => {
-    ecran.querySelector('.le-resume').hidden = cache;
-    if (!cache) mesurer?.();
-  });
-  brancherCacher('commentaires', ecran, fiche, fiche.id, null, (masques) => { ecran.querySelector('.les-masques').hidden = !masques; });
+  brancherResume(ecran, fiche, fiche.id, null, mesurer);
+  brancherMasques(ecran, fiche, fiche.id, null, () => { ecran.querySelector('.les-masques').hidden = !sontMasques(fiche); });
   document.getElementById('vers-publications')?.addEventListener('click', () =>
     document.getElementById('publications').scrollIntoView({ behavior: immobile() ? 'auto' : 'smooth' }));
 
@@ -773,8 +764,8 @@ function pageEpisode(fiche, episodes, episode, nombre, admin) {
     <div class="episode-infos">
       ${resume && (admin || !episode.resume_cache) ? `<p class="le-resume" ${episode.resume_cache ? 'hidden' : ''}>${sur(resume)}</p>` : ''}
       <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
-      ${admin ? `<p class="fiche-admin">${resume ? boutonCacher('resume', episode) : ''}
-        ${fiche.commentaires_masques ? '' : boutonCacher('commentaires', episode)}</p>` : ''}
+      ${admin ? `<p class="fiche-admin">${resume ? boutonResume(episode) : ''}
+        ${sontMasques(fiche) ? '' : lienMasques(episode)}</p>` : ''}
     </div>
     <button type="button" class="vers-discussion">${ceuxQuiOntEcrit(auteursDe.get(episode.id), nombre)}</button>`;
 }
@@ -808,8 +799,8 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   });
 
   const corps = feuille.querySelector('.fenetre-corps:not(.voisine)');
-  brancherCacher('resume', corps, episode, fiche.id, episode.id, (cache) => { corps.querySelector('.le-resume').hidden = cache; });
-  brancherCacher('commentaires', corps, episode, fiche.id, episode.id, () => {});
+  brancherResume(corps, episode, fiche.id, episode.id);
+  brancherMasques(corps, episode, fiche.id, episode.id);
 
   // Le doigt vers la gauche : l'épisode suivant. Vers la droite : celui d'avant.
   autour = {

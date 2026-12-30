@@ -258,12 +258,30 @@ export const ouvrirFiche = apresFiche('ouvrirFiche');
 export const composerFiche = apresFiche('composerFiche');
 
 // Un choix de l'administratrice sur une fiche, ou sur un épisode si son numéro est donné.
-const reglerFiche = (nom, colonne) => async (oeuvreId, episodeId, oui) => {
-  await donnees[nom](oeuvreId, episodeId, oui);
-  retoucher(episodeId ? 'unEpisode' : 'uneFiche', (lu) => (lu && lu.id === (episodeId || oeuvreId) ? { ...lu, [colonne]: oui } : lu));
-};
-export const cacherResume = reglerFiche('cacherResume', 'resume_cache');
-export const masquerCommentaires = reglerFiche('masquerCommentaires', 'commentaires_masques');
+const corrigerFiche = (oeuvreId, episodeId, choix) => retoucher(episodeId ? 'unEpisode' : 'uneFiche',
+  (lu) => (lu && lu.id === (episodeId || oeuvreId) ? { ...lu, ...choix } : lu));
+
+export async function cacherResume(oeuvreId, episodeId, cache) {
+  await donnees.cacherResume(oeuvreId, episodeId, cache);
+  corrigerFiche(oeuvreId, episodeId, { resume_cache: cache });
+}
+
+export async function masquerCommentaires(oeuvreId, episodeId, masquer) {
+  await donnees.masquerCommentaires(oeuvreId, episodeId, masquer);
+  corrigerFiche(oeuvreId, episodeId, { commentaires_masques: masquer });
+}
+
+const masquerDans = (liste, id, masque) => liste.map((x) => (x.id === id ? { ...x, masque } : x));
+export async function masquerPublication(id, masquer) {
+  await donnees.masquerPublication(id, masquer);
+  LISTES.forEach((nom) => retoucher(nom, (liste) => masquerDans(liste, id, masquer)));
+  retoucher('unePublication', (p) => (p && p.id === id ? { ...p, masque: masquer } : p));
+}
+
+export async function masquerCommentaire(id, masquer) {
+  await donnees.masquerCommentaire(id, masquer);
+  retoucher('commentairesDe', (liste) => masquerDans(liste, id, masquer));
+}
 
 export async function reglerMiseEnPage(laquelle) {
   await donnees.reglerMiseEnPage(laquelle);

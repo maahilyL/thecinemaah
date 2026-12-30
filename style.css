@@ -912,6 +912,11 @@ a.bouton {
   text-decoration: underline;
 }
 
+/* un post ou un commentaire masqué aux autres : l'administratrice le voit encore, éteint */
+article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
+  opacity: 0.4;
+}
+
 /* qui a écrit, combien, et Publier */
 .fiche-suite {
   display: flex;

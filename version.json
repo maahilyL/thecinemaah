@@ -1,5 +1,5 @@
 {
-  "version": "034e178853e2",
+  "version": "897e70d40886",
   "fichiers": [
     "./",
     "index.html",
@@ -17,6 +17,7 @@
     "js/fiches.js",
     "js/glisser.js",
     "js/images.js",
+    "js/masquer.js",
     "js/memoire.js",
     "js/messagerie.js",
     "js/mise-a-jour.js",

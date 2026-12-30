@@ -59,6 +59,7 @@ import { changerEcran, poser, apparaitre, adoucirImages } from './passage.js';
 import { squelette, retenirApercu } from './squelette.js';
 import { noterPassage, revenir, parentDe, dansLaFenetre, estFeuille, visiteAvant, gesteNatif } from './navigation.js';
 import { reglerUne } from './une.js';
+import { reglerMasquer } from './masquer.js';
 import { reglerVus, oublierVus } from './vus.js';
 import { chargerMiseEnPage, ecranMises, ecranComposition } from './mise-en-page.js';
 import { ecranAValider, chargerAValider } from './valider.js';
@@ -422,6 +423,7 @@ async function commencer(ecran) {
   }
   moi = fiche;
   reglerUne(moi.role === 'administratrice');
+  reglerMasquer(moi.role === 'administratrice');
   reglerVus(moi.id);
   await accorderLangue();
   if (!categories.length) {
