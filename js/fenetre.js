@@ -195,10 +195,10 @@ export function ouvrirPres(bouton, titre, contenu) {
   return volet;
 }
 
-// Une liste de choix : [{ cle, nom, icone }].
+// Une liste de choix : [{ cle, nom, detail, icone }].
 const listeChoix = (choix, actuel) => `<ul class="volet-choix">${choix.map((c) => `
     <li><button type="button" data-cle="${sur(c.cle)}" ${c.cle === actuel ? 'aria-current="true"' : ''}>
-      ${c.icone ? dessin(c.icone) : ''}<span>${sur(c.nom)}</span></button></li>`).join('')}</ul>`;
+      ${c.icone ? dessin(c.icone) : ''}<span>${sur(c.nom)}${c.detail ? `<small class="discret">${sur(c.detail)}</small>` : ''}</span></button></li>`).join('')}</ul>`;
 
 function auChoix(volet, choisi) {
   volet.zone.addEventListener('click', (e) => {

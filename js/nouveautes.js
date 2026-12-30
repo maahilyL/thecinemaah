@@ -1,6 +1,6 @@
-// Ce que l'administratrice a écrit de nouveau sur les fiches mises en favori, selon ce que la personne
-// a choisi : c'est ce qui allume le point sur la fiche. Et la cloche, en haut à droite, qui
-// garde la liste de tout ce dont on a été prévenu.
+// Ce que l'administratrice a écrit de nouveau sur les fiches mises en favori : c'est ce qui allume le
+// point sur la fiche. Et la cloche, en haut à droite, qui garde tout, même ce qui ne sonne pas sur
+// le téléphone.
 
 import { mesNouveautes, marquerVu, mesNotifications, voirNotifications } from './memoire.js';
 import { t, momentLisible } from './textes.js';
@@ -45,7 +45,7 @@ function uneNotification(n) {
     ? [t('watchlist'), n.titre]
     : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.quoi === 'annonce' ? n.titre : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste || n.quoi !== 'serie' ? '' : t('surLaSerie')];
   // Qui a fait quoi, au-dessus de l'endroit.
-  const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
+  const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente', mention: 'aMentionne' }[n.geste]);
   return `<li><a class="ligne-membre" href="#/${n.adresse ? `oeuvre/${sur(n.adresse)}` : n.conversation ? `messages/${n.conversation}` : n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
     ${neuvesIci.has(cleDe(n)) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${geste ? `${sur(geste.replace('{nom}', () => n.qui || ''))}<br>` : ''}<strong>${sur(ou[0])}</strong>${ou[1] ? ` · ${sur(ou[1])}` : ''}
     <span class="discret">${momentLisible(n.quand)}</span></a></li>`;

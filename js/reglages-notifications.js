@@ -1,11 +1,10 @@
 // Les réglages des notifications : ce téléphone, la pause, et ce dont on veut être prévenu.
-// Les choix valent pour la cloche et le téléphone ; la pause, seulement pour le téléphone.
+// Tout se règle pour le téléphone seulement : la cloche, dans l'appli, garde tout.
 
 import { essayerNotification, reglerNotifications, choisirNotification, mettreEnPause } from './memoire.js';
 import { t, heureLisible } from './textes.js';
 import { sur, dessin } from './commun.js';
 import { choisirDans } from './fenetre.js';
-import { chargerNouveautes } from './nouveautes.js';
 import { etatNotifications, activerNotifications, desactiverNotifications } from './notifications.js';
 
 // L'administratrice : oui ou non.
@@ -16,14 +15,17 @@ const POUR_ELLE = [
   ['messages', 'notif_messages', 'notifMessages']
 ];
 
-// Un membre : de quelles fiches, ou de qui.
-const FICHES = [['tous', 'toutesLesFiches'], ['favoris', 'mesFavoris'], ['non', 'non']];
+// Un membre : la fréquence, sujet par sujet. Les plus importants : ses favoris, ou ce qui vient de Maah.
+const frequence = (tous, importants, cle, detail) =>
+  [['tous', tous], ...(importants ? [[cle, importants, detail]] : []), ['non', 'jamais']];
+const DE_MAAH = frequence('toutes', 'plusImportantes', 'maah', 'cellesDeMaah');
 const POUR_UN_MEMBRE = [
-  ['reponses', 'reponsesAMesPosts', [['tous', 'toutLeMonde'], ['maah', 'seulementMaah'], ['non', 'non']]],
-  ['maah_posts', 'postsDeMaah', FICHES],
-  ['maah_commentaires', 'commentairesDeMaah', FICHES],
-  ['news', 'lesNews', FICHES],
-  ['waatchlist', 'watchlist', null] // un interrupteur
+  ['reponses', 'reponsesAMesPosts', DE_MAAH],
+  ['mentions', 'lesMentions', DE_MAAH],
+  ['maah_posts', 'postsDeMaah', frequence('tous', 'plusImportants', 'favoris', 'surMesFavoris')],
+  ['maah_commentaires', 'commentairesDeMaah', frequence('tous', 'plusImportants', 'favoris', 'surMesFavoris')],
+  ['news', 'lesNews', frequence('toutes', 'plusImportantes', 'favoris', 'surMesFavoris')],
+  ['waatchlist', 'postsWaatchlist', frequence('tous')]
 ];
 
 const PAUSES = [['', 'non'], ['1', 'pause1h'], ['4', 'pause4h'], ['8', 'pause8h'], ['infinity', 'pauseSansFin']];
@@ -48,9 +50,9 @@ export async function ecranReglagesNotifications(page) {
     <div id="choix-notif">
       ${aChoisir('pause', 'pauseTelephone', finDePause(moi) || t('non'))}
       <h2 class="sous-titre">${t('mePrevenirPour')}</h2>
-      ${page.admin ? POUR_ELLE.map(([nom, colonne, texte]) => interrupteur(nom, texte, moi[colonne])).join('')
-        : POUR_UN_MEMBRE.map(([nom, texte, choix]) => (choix ? aChoisir(nom, texte, nomDuChoix(nom, choix))
-          : interrupteur(nom, texte, moi['notif_' + nom] !== 'non'))).join('')}
+      ${page.admin ? interrupteur('mentions', 'lesMentions', moi.notif_mentions !== 'non')
+        + POUR_ELLE.map(([nom, colonne, texte]) => interrupteur(nom, texte, moi[colonne])).join('')
+        : POUR_UN_MEMBRE.map(([nom, texte, choix]) => aChoisir(nom, texte, nomDuChoix(nom, choix))).join('')}
       <p class="message" role="status"></p>
     </div>`)) return;
   dessinerTelephone(document.getElementById('notifications'), page, etat);
@@ -63,7 +65,6 @@ export async function ecranReglagesNotifications(page) {
     message.textContent = '';
     try {
       await envoyer();
-      chargerNouveautes();
     } catch (erreur) {
       console.warn('choix des notifications', erreur && erreur.message);
       revenir();
@@ -71,16 +72,17 @@ export async function ecranReglagesNotifications(page) {
     }
   }
 
+  // Les interrupteurs de l'administratrice.
   zone.addEventListener('change', (e) => {
     const { choix: nom } = e.target.dataset;
     const oui = e.target.checked;
-    const colonne = page.admin ? POUR_ELLE.find(([cle]) => cle === nom)[1] : 'notif_' + nom;
+    const colonne = nom === 'mentions' ? 'notif_mentions' : POUR_ELLE.find(([cle]) => cle === nom)[1];
     enregistrer(() => {
       const avant = moi[colonne];
-      moi[colonne] = page.admin ? oui : oui ? 'tous' : 'non';
+      moi[colonne] = nom !== 'mentions' ? oui : oui ? 'tous' : 'non';
       return () => { moi[colonne] = avant; e.target.checked = !oui; };
-    }, () => (page.admin ? reglerNotifications(Object.fromEntries(POUR_ELLE.map(([cle, col]) => [cle, moi[col]])))
-      : choisirNotification(nom, moi[colonne])));
+    }, () => (nom === 'mentions' ? choisirNotification(nom, moi[colonne])
+      : reglerNotifications(Object.fromEntries(POUR_ELLE.map(([cle, col]) => [cle, moi[col]])))));
   });
 
   zone.addEventListener('click', (e) => {
@@ -93,7 +95,7 @@ export async function ecranReglagesNotifications(page) {
     const actuel = enPause ? (finDePause(moi) ? (moi.notif_pause === 'infinity' ? 'infinity' : null) : '') : moi[colonne];
     const valeur = bouton.querySelector('.reglage-valeur span');
     choisirDans(bouton.querySelector('.reglage-valeur'), t(enPause ? 'pauseTelephone' : POUR_UN_MEMBRE.find(([cle]) => cle === nom)[1]),
-      choix.map(([cle, texte]) => ({ cle, nom: t(texte) })), actuel, (cle) => {
+      choix.map(([cle, texte, detail]) => ({ cle, nom: t(texte), detail: detail && t(detail) })), actuel, (cle) => {
         if (cle === actuel) return;
         enregistrer(() => {
           const avant = [moi[colonne], valeur.textContent];

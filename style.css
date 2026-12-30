@@ -1885,6 +1885,36 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   outline-offset: 2px;
 }
 
+/* les pseudos proposés quand on tape @ */
+.mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.mentions[hidden] {
+  display: none;
+}
+
+.mentions button {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 2rem;
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+/* ce que veut dire un choix, juste dessous */
+.volet-choix small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
 /* une ligne de réglage : le sujet à gauche, le choix à droite */
 .reglage-large {
   justify-content: space-between;

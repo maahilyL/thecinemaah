@@ -1,5 +1,5 @@
 {
-  "version": "b05aa8cd3a2a",
+  "version": "1ed70aa4db4b",
   "fichiers": [
     "./",
     "index.html",
@@ -20,6 +20,7 @@
     "js/images.js",
     "js/masquer.js",
     "js/memoire.js",
+    "js/mentions.js",
     "js/messagerie.js",
     "js/mise-a-jour.js",
     "js/mise-en-page.js",

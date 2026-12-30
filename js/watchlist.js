@@ -8,6 +8,7 @@ import {
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, selonLangue, introuvable, affiche } from './commun.js';
+import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
 import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo } from './blocs.js';
@@ -206,7 +207,10 @@ export async function ecranComposer(page, id) {
       const c = place.lastElementChild;
       c.value = bloc[cas] || '';
       c.addEventListener('input', () => { bloc[cas] = c.value; noter(); });
-      if (lignes) suivreHauteur(c);
+      if (lignes) {
+        suivreHauteur(c);
+        brancherMentions(c, () => page.moi.id);
+      }
       return c;
     }
 

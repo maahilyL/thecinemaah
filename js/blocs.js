@@ -5,6 +5,7 @@
 import { lesFiches, lesquellesFavorites, ajouterFavori, retirerFavori } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, affiche } from './commun.js';
+import { avecMentions } from './mentions.js';
 
 // --- Les images ---
 
@@ -163,7 +164,7 @@ function unTitre(x, adresses, avecFavoris) {
 // « court » : dans le fil et les listes. Les longs textes y sont coupés, et une
 // vidéo est annoncée sans être chargée.
 export function dessinerBlocs(blocs, adresses, court) {
-  const texte = (contenu) => `<p class="texte${court ? ' texte-court' : ''}">${sur(contenu)}</p>`;
+  const texte = (contenu) => `<p class="texte${court ? ' texte-court' : ''}">${avecMentions(contenu)}</p>`;
   return blocs.map((b) => {
     if (b.type === 'texte') return texte(b.texte);
     if (b.type === 'extrait') {

@@ -20,6 +20,7 @@ import {
 } from './blocs.js';
 import { piluleAudience, choisirAudience } from './fenetre.js';
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
+import { connaitrePseudos, avecMentions, brancherMentions } from './mentions.js';
 import { poser, apparaitre } from './passage.js';
 import { cartesVides } from './squelette.js';
 import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
@@ -32,6 +33,7 @@ let pseudos = new Map();
 export async function chargerPseudos(auteurs) {
   if (auteurs.every((a) => !a || pseudos.has(a))) return;
   pseudos = new Map((await lesPseudos()).map((p) => [p.id, p.pseudo]));
+  connaitrePseudos(pseudos.values());
 }
 
 export const connu = (membre) => pseudos.has(membre);
@@ -116,7 +118,7 @@ function dernierCommentaire(p) {
   if (!c) return '';
   return `<a class="dernier-commentaire" href="#/publication/${p.id}">
     <strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
-    <span class="texte texte-court">${sur(c.texte)}</span></a>`;
+    <span class="texte texte-court">${avecMentions(c.texte)}</span></a>`;
 }
 
 // Sur un épisode que la personne n'a pas vu : qui a écrit et où, jamais quoi.
@@ -134,7 +136,7 @@ function carte(p, adresses, avecEtiquette) {
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses) : ''}
-    ${p.texte ? `<p class="texte texte-court">${sur(p.texte)}</p>` : ''}
+    ${p.texte ? `<p class="texte texte-court">${avecMentions(p.texte)}</p>` : ''}
     ${lesImages(p.images, adresses)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
@@ -342,8 +344,10 @@ export async function ecranPublication(page, id) {
       const mien = element.auteur === page.moi.id;
       const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonALaUne(p) : '';
       const masquer = quoi === 'publication' ? boutonMasquerPost(p) : p.en_attente || p.prive ? '' : boutonMasquer('commentaire', element);
-      if (!mien && !page.admin && !garder) return '';
+      const repondre = quoi === 'commentaire' && !mien && !p.prive && connu(element.auteur);
+      if (!mien && !page.admin && !garder && !repondre) return '';
       return `<p class="actions" data-quoi="${quoi}" data-id="${element.id}">
+        ${repondre ? `<button type="button" class="lien" data-action="repondre">${t('repondre')}</button>` : ''}
         ${garder}${masquer}
         ${mien ? `<button type="button" class="lien" data-action="modifier">${t('modifier')}</button>` : ''}
         ${mien || page.admin ? `<button type="button" class="lien" data-action="supprimer">${t('supprimer')}</button>` : ''}</p>`;
@@ -356,7 +360,7 @@ export async function ecranPublication(page, id) {
           ${signature(p, p.creee_le, p.modifiee_le, p.lue)}${attente(p)}
           ${p.blocs
             ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
-            : `<p class="texte">${sur(p.texte)}</p>${lesImages(p.images, adresses)}`}
+            : `<p class="texte">${avecMentions(p.texte)}</p>${lesImages(p.images, adresses)}`}
           ${actions('publication', p)}
         </article>
         <h2 class="sous-titre">${t('commentaires')}</h2>
@@ -372,7 +376,7 @@ export async function ecranPublication(page, id) {
       poser(liste, commentaires.length ? commentaires.map((c) => `
         <article class="commentaire" data-bloc>
           ${signature(c, c.cree_le, c.modifie_le, c.lu)}
-          <p class="texte">${sur(c.texte)}</p>
+          <p class="texte">${avecMentions(c.texte)}</p>
           ${actions('commentaire', c)}
         </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`);
     }
@@ -414,6 +418,7 @@ export async function ecranPublication(page, id) {
         avant: choixAudience ? `<div class="pilules">${piluleAudience(enPrive)}</div>` : '',
         etiquetteChamp: t(enPrive ? 'tonMessage' : 'tonCommentaire'), bouton: t('envoyer'), max: 2000, lignes: 3,
         valeur: brouillon,
+        mentions: () => (enPrive || p.prive ? null : page.moi.id),
         frappe: (v) => { brouillon = v; noterBrouillon(cle, v); },
         action: async (texte) => {
           if (enPrive) {
@@ -436,6 +441,23 @@ export async function ecranPublication(page, id) {
         if (brouillon) noterBrouillon(enPrive ? clePrivee : cleBrouillon, brouillon);
         formulaireCommenter();
       }));
+    }
+
+    // Répondre à quelqu'un : son nom est déjà écrit, et il sera prévenu.
+    function repondre(commentaire) {
+      const nom = `@${nomBrut(commentaire.auteur)} `;
+      if (enPrive) { // la réponse que seule l'administratrice lira reste dans son brouillon
+        enPrive = false;
+        brouillon = '';
+      }
+      if (!brouillon.startsWith(nom)) brouillon = nom + brouillon;
+      noterBrouillon(cleBrouillon, brouillon);
+      if (!page.moi.pseudo) { document.getElementById('commencer')?.click(); return; }
+      formulaireCommenter();
+      const champ = zone.querySelector('textarea');
+      champ.focus({ preventScroll: true });
+      champ.setSelectionRange(champ.value.length, champ.value.length);
+      champ.scrollIntoView({ block: 'center' });
     }
 
     async function supprimer(bouton, estPublication, cible) {
@@ -470,6 +492,7 @@ export async function ecranPublication(page, id) {
       formulaireTexte(bloc.querySelector('.texte'), {
         etiquetteChamp: t(estPublication ? 'tonTexte' : 'tonCommentaire'), bouton: t('enregistrer'),
         max: estPublication ? 5000 : 2000, lignes: 5, valeur: element.texte,
+        mentions: () => (p.prive ? null : page.moi.id),
         videPermis: estPublication && p.images.length > 0 && !p.recommandation,
         annuler: recharger,
         action: async (texte) => {
@@ -487,7 +510,8 @@ export async function ecranPublication(page, id) {
       const bouton = e.target.closest('[data-action]');
       if (!bouton) return;
       const { quoi, id: numero } = bouton.parentElement.dataset;
-      if (bouton.dataset.action === 'supprimer') supprimer(bouton, quoi === 'publication', Number(numero));
+      if (bouton.dataset.action === 'repondre') repondre(commentaires.find((c) => c.id === Number(numero)));
+      else if (bouton.dataset.action === 'supprimer') supprimer(bouton, quoi === 'publication', Number(numero));
       else if (quoi === 'publication' && p.blocs) location.hash = `#/publication/${id}/modifier`;
       else modifier(bouton.closest('[data-bloc]'), quoi === 'publication', Number(numero));
     });
@@ -518,6 +542,7 @@ export function formulaireTexte(place, options) {
   // « images » : la liste où ranger celles que la personne choisit.
   const preparation = options.images && brancherImages(form, options.images);
   if (options.frappe) champ.addEventListener('input', () => options.frappe(champ.value));
+  if (options.mentions) brancherMentions(champ, options.mentions, true);
   form.querySelector('button.lien')?.addEventListener('click', options.annuler);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

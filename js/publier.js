@@ -7,6 +7,7 @@ import {
 } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable } from './commun.js';
+import { brancherMentions } from './mentions.js';
 import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
@@ -128,6 +129,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
 
     texte.value = etat.texte;
     texte.addEventListener('input', () => { noter(); regler(); ajuster(); });
+    brancherMentions(texte, () => (prive ? null : page.moi.id));
     dessinerChoix();
     ajuster();
 
