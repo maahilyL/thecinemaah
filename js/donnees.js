@@ -170,7 +170,7 @@ export async function lesEpisodes(oeuvreId) {
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase
     .from('episodes')
-    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, date_diffusion, photo')
+    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, resume_cache, date_diffusion, photo')
     .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
   if (error) throw error;
   return data;
@@ -227,6 +227,12 @@ export async function composerFiche(id, texte, miseEnPage) {
   const { data, error } = await supabase.rpc('composer_fiche', { fiche: id, le_texte: texte, la_mise_en_page: miseEnPage });
   if (error) throw error;
   return data;
+}
+
+// Cache ou montre le résumé d'une œuvre, ou celui d'un épisode si son numéro est donné.
+export async function cacherResume(oeuvreId, episodeId, cache) {
+  const { error } = await supabase.rpc('cacher_resume', { fiche: oeuvreId, l_episode: episodeId, cache });
+  if (error) throw error;
 }
 
 // --- Les entrées libres (« Autre »), écrites par l'administratrice ---

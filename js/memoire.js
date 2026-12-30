@@ -257,6 +257,11 @@ export const proposerFicheLibre = apresFiche('proposerFicheLibre');
 export const ouvrirFiche = apresFiche('ouvrirFiche');
 export const composerFiche = apresFiche('composerFiche');
 
+export async function cacherResume(oeuvreId, episodeId, cache) {
+  await donnees.cacherResume(oeuvreId, episodeId, cache);
+  retoucher(episodeId ? 'unEpisode' : 'uneFiche', (lu) => (lu && lu.id === (episodeId || oeuvreId) ? { ...lu, resume_cache: cache } : lu));
+}
+
 export async function reglerMiseEnPage(laquelle) {
   await donnees.reglerMiseEnPage(laquelle);
   retoucher('lesReglages', (reglages) => ({ ...reglages, mise_en_page: laquelle }));

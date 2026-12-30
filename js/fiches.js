@@ -7,7 +7,7 @@
 import {
   fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   publicationsDe, chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
-  estFavori, ajouterFavori, retirerFavori,
+  estFavori, ajouterFavori, retirerFavori, cacherResume,
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
@@ -559,15 +559,45 @@ const blocAvantPropos = (fiche) => (fiche.avant_propos ? `<section class="avant-
     <div class="signature"><strong>${nomDe(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
   </section>` : '');
 
+// Un résumé caché, pour faire regarder à l'aveugle : les membres n'ont rien à cet endroit.
+// Chez l'administratrice il est là, replié, pour revenir d'un geste.
+const boutonResume = (quoi) => `<button type="button" class="lien" data-resume>${t(quoi.resume_cache ? 'montrerResume' : 'cacherResume')}</button>`;
+
+function brancherResume(zone, quoi, oeuvreId, episodeId, montrer) {
+  const bouton = zone?.querySelector('[data-resume]');
+  if (!bouton) return;
+  const mettre = (cache) => {
+    quoi.resume_cache = cache;
+    bouton.textContent = t(cache ? 'montrerResume' : 'cacherResume');
+    zone.querySelector('.le-resume').hidden = cache;
+    if (!cache) montrer?.();
+  };
+  // Il change sous le doigt ; en cas de panne, il revient comme avant.
+  let enRoute = false;
+  bouton.addEventListener('click', async () => {
+    if (enRoute) return;
+    enRoute = true;
+    const avant = quoi.resume_cache;
+    mettre(!avant);
+    try { await cacherResume(oeuvreId, episodeId, !avant); } catch (erreur) {
+      console.warn('résumé', erreur && erreur.message);
+      mettre(avant);
+      alert(t('petitProbleme'));
+    }
+    enRoute = false;
+  });
+}
+
 // Le résumé : une ligne fermée sous l'avant-propos ; sans avant-propos, ses premières lignes, à sa place.
-function blocResume(fiche, ouvert) {
+function blocResume(fiche, ouvert, admin) {
   const description = selonLangue(fiche, 'description');
-  if (!description) return '';
+  if (!description || (fiche.resume_cache && !admin)) return '';
+  const cache = fiche.resume_cache ? 'hidden' : '';
   if (fiche.avant_propos) {
-    return `<details class="resume-ferme" id="resume" ${ouvert ? 'open' : ''}><summary>${t('resume')}${dessin('bas')}</summary>
+    return `<details class="resume-ferme le-resume" id="resume" ${ouvert ? 'open' : ''} ${cache}><summary>${t('resume')}${dessin('bas')}</summary>
       <p class="description">${sur(description)}</p></details>`;
   }
-  return `<div class="resume ${deplies.has('resume/' + fiche.id) ? 'entier' : ''}"><p class="mots">${sur(description)}</p>
+  return `<div class="resume le-resume ${deplies.has('resume/' + fiche.id) ? 'entier' : ''}" ${cache}><p class="mots">${sur(description)}</p>
     <button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>`;
 }
 
@@ -601,10 +631,11 @@ function dessinerFiche(page, fiche, episodes, autour) {
     vu: estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`,
     nouvelles: blocNouvelles(nouvelles),
     avantPropos: blocAvantPropos(fiche),
-    resume: blocResume(fiche, Boolean(laissees && laissees.has('resume'))),
+    resume: blocResume(fiche, Boolean(laissees && laissees.has('resume')), page.admin),
     pourAdmin: page.admin ? `<p class="fiche-admin">
       ${enAttente ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : boutonUne('oeuvre/' + fiche.id)}
-      <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a></p>` : '',
+      <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a>
+      ${selonLangue(fiche, 'description') ? boutonResume(fiche) : ''}</p>` : '',
     auteurs: auteursDesPosts(ecrits),
     nombre: ecrits.length < 20 ? ecrits.length : '20+',
     onglet: onglets.get(fiche.adresse) || 'episodes',
@@ -622,7 +653,8 @@ function dessinerFiche(page, fiche, episodes, autour) {
   brancherEpisodes(fiche, saisons);
   brancherOnglets(fiche);
   brancherSuite('.avant-propos', 'avant-propos/' + fiche.id);
-  brancherSuite('.resume', 'resume/' + fiche.id);
+  const mesurer = brancherSuite('.resume', 'resume/' + fiche.id);
+  brancherResume(document.querySelector('#app > .ecran'), fiche, fiche.id, null, mesurer);
   document.getElementById('vers-publications')?.addEventListener('click', () =>
     document.getElementById('publications').scrollIntoView({ behavior: immobile() ? 'auto' : 'smooth' }));
 
@@ -645,14 +677,16 @@ function dessinerFiche(page, fiche, episodes, autour) {
 const deplies = new Set();
 function brancherSuite(classe, cle) {
   const zone = document.querySelector('#app > .ecran ' + classe);
-  if (!zone) return;
+  if (!zone) return null;
   const [texte, bouton] = [zone.querySelector('.mots'), zone.querySelector('.lien')];
-  bouton.hidden = zone.classList.contains('entier') || texte.scrollHeight < texte.clientHeight + 4;
+  const mesurer = () => { bouton.hidden = zone.classList.contains('entier') || texte.scrollHeight < texte.clientHeight + 4; };
+  mesurer();
   bouton.addEventListener('click', () => {
     deplies.add(cle);
     zone.classList.add('entier');
     bouton.hidden = true;
   });
+  return mesurer; // à refaire quand un texte caché revient
 }
 
 function brancherFavori(fiche, autour) {
@@ -703,7 +737,7 @@ const motVu = (episode) => t(episodeVu(episode.id) ? 'vu' : 'jeLaiVu');
 const adresseEpisode = (fiche, e) => `#/oeuvre/${sur(fiche.adresse)}/saison-${e.saison}/episode-${e.numero}`;
 
 // La page d'un épisode : la photo d'un bord à l'autre, puis tout s'organise autour du titre.
-function pageEpisode(fiche, episodes, episode, nombre) {
+function pageEpisode(fiche, episodes, episode, nombre, admin) {
   const rang = episodes.findIndex((e) => e.id === episode.id);
   const voisin = (e, classe, nom) => `<button type="button" class="voisin ${classe}" aria-label="${t(nom)}"
     ${e ? `data-voisin="${adresseEpisode(fiche, e)}"` : 'disabled'}>${dessin('bas')}</button>`;
@@ -724,8 +758,9 @@ function pageEpisode(fiche, episodes, episode, nombre) {
     </div>
     ${diffuse(episode) ? `<button type="button" class="marquer" aria-pressed="${episodeVu(episode.id)}">${ROND}<span class="marquer-mot">${motVu(episode)}</span></button>` : ''}
     <div class="episode-infos">
-      ${resume ? `<p>${sur(resume)}</p>` : ''}
+      ${resume && (admin || !episode.resume_cache) ? `<p class="le-resume" ${episode.resume_cache ? 'hidden' : ''}>${sur(resume)}</p>` : ''}
       <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
+      ${resume && admin ? `<p class="fiche-admin">${boutonResume(episode)}</p>` : ''}
     </div>
     <button type="button" class="vers-discussion">${ceuxQuiOntEcrit(auteursDe.get(episode.id), nombre)}</button>`;
 }
@@ -742,7 +777,7 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   const rang = episodes.findIndex((e) => e.id === episode.id);
   const niveau = (e) => adresseEpisode(fiche, e);
   const nombre = nombres.get(episode.id) || 0;
-  if (!page.montrer(pageEpisode(fiche, episodes, episode, nombre))) return;
+  if (!page.montrer(pageEpisode(fiche, episodes, episode, nombre, page.admin))) return;
 
   const feuille = document.querySelector('.feuille:not(.part)');
   const bouton = feuille.querySelector('.marquer');
@@ -758,11 +793,13 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     else marquerEtDemander(episodes.filter(diffuse), [episode], 'nonSeulement');
   });
 
+  brancherResume(feuille.querySelector('.fenetre-corps:not(.voisine)'), episode, fiche.id, episode.id);
+
   // Le doigt vers la gauche : l'épisode suivant. Vers la droite : celui d'avant.
   autour = {
     voisine(sens) {
       const e = episodes[rang - sens];
-      return e ? poserVoisine(pageEpisode(fiche, episodes, connus.get(e.id) || e, nombres.get(e.id) || 0)) : null;
+      return e ? poserVoisine(pageEpisode(fiche, episodes, connus.get(e.id) || e, nombres.get(e.id) || 0, page.admin)) : null;
     },
     aller: (sens) => changerSurPlace(niveau(episodes[rang - sens]))
   };
