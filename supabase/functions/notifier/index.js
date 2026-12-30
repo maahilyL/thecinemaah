@@ -79,7 +79,6 @@ const TEXTES = {
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
     avant_propos: 'Avant-propos',
-    annonce: 'News ou alerte',
     general: 'Touche pour lire.',
     publication: (nom) => `${nom} a publié`,
     recommandation: (nom) => `${nom} recommande`,
@@ -95,7 +94,6 @@ const TEXTES = {
     episode: (s, n) => `Season ${s}, episode ${n}`,
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
     avant_propos: 'Foreword',
-    annonce: 'News or alert',
     general: 'Tap to read.',
     publication: (nom) => `${nom} posted`,
     recommandation: (nom) => `${nom} recommends`,
@@ -201,17 +199,21 @@ async function quiLaSuit(moi, oeuvreId) {
     + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
 }
 
-// Un avant-propos, pour une série. Une news ou une alerte, pour toutes les fiches.
+// Un avant-propos, pour une série. Une news ou une alerte, pour toutes les fiches : elle ne contient
+// jamais de spoiler, on la montre.
 async function prevenirDeLaFiche(moi, auteur, quoi, id) {
-  const champ = quoi === 'annonce' ? 'annonce' : 'avant_propos';
+  const news = quoi === 'annonce';
+  const champ = news ? 'annonce' : 'avant_propos';
   if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
-  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,auteur:${champ}_de,le:${champ}_le&id=eq.${id}`);
+  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,annonce,auteur:${champ}_de,le:${champ}_le&id=eq.${id}`);
   verifierRecent(o, moi, o && o.le);
-  if ((quoi === 'avant-propos' && o.categorie !== 'series') || o.etat !== 'validee') return { envoyees: 0 };
+  if ((!news && o.categorie !== 'series') || o.etat !== 'validee') return { envoyees: 0 };
   return envoyerATous(await quiLaSuit(moi, id), (mots, langue) => ({
-    titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: mots[champ], adresse: '#/oeuvre/' + o.adresse
+    titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: news ? abrege(o.annonce) : mots.avant_propos, adresse: '#/oeuvre/' + o.adresse
   }));
 }
+
+const abrege = (texte) => (texte.length > 200 ? texte.slice(0, 199) + '…' : texte);
 
 async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;

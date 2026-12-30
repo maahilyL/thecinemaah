@@ -43,7 +43,7 @@ export async function chargerNouveautes() {
 function uneNotification(n) {
   const ou = n.quoi === 'message' ? [t('messagerie')] : n.quoi === 'watchlist'
     ? [t('watchlist'), n.titre]
-    : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.quoi === 'annonce' ? t('newsOuAlerte') : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
+    : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.quoi === 'annonce' ? n.titre : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste ? '' : t('surLaSerie')];
   // Pour l'administratrice : qui a fait quoi, au-dessus de l'endroit.
   const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente' }[n.geste]);
   return `<li><a class="ligne-membre" href="#/${n.adresse ? `oeuvre/${sur(n.adresse)}` : n.conversation ? `messages/${n.conversation}` : n.geste === 'a_valider' ? 'a-valider' : `publication/${n.publication_id}`}">
