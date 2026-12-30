@@ -794,8 +794,9 @@ export async function essayerNotification(endpoint) {
 // quoi : 'publication', 'commentaire', 'avant-propos'…, que la personne connectée vient d'écrire.
 // C'est la fonction « notifier » qui décide qui prévenir.
 // Un échec n'empêche pas de publier : le point dans l'appli reste là.
-export async function prevenir(quoi, id) {
-  try { await notifier({ action: quoi, id }); } catch (erreur) {
+// « important » : l'administratrice prévient tout le monde, quels que soient les choix de chacun.
+export async function prevenir(quoi, id, important = false) {
+  try { await notifier({ action: quoi, id, important }); } catch (erreur) {
     console.warn('notifications pas envoyées', erreur && erreur.message);
   }
 }

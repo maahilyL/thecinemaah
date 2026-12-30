@@ -7,7 +7,7 @@ import {
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
-import { sur, selonLangue, introuvable, affiche } from './commun.js';
+import { sur, selonLangue, introuvable, affiche, interrupteurImportant } from './commun.js';
 import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
@@ -91,6 +91,7 @@ export async function ecranComposer(page, id) {
       <p class="sortes">${Object.entries(SORTES).map(([type, { nom }]) =>
         `<button type="button" class="secondaire" data-sorte="${type}">${t(nom)}</button>`).join('')}</p>
       <div class="formulaire">
+        ${id ? '' : interrupteurImportant(etat.important)}
         <button type="button" id="envoyer">${t(id ? 'enregistrer' : 'publier')}</button>
         ${id ? `<button type="button" class="lien" id="abandonner">${t('annuler')}</button>` : ''}
         <p class="message" id="message" role="status"></p>
@@ -107,6 +108,7 @@ export async function ecranComposer(page, id) {
       modifie = true;
       noterBrouillon(cle, etat.titre.trim() || etat.blocs.length || id ? JSON.stringify(etat) : '');
     };
+    document.getElementById('important')?.addEventListener('change', (e) => { etat.important = e.target.checked; noter(); });
     titre.value = etat.titre;
     titre.addEventListener('input', () => { etat.titre = titre.value; noter(); });
 
@@ -478,7 +480,7 @@ export async function ecranComposer(page, id) {
           const gardees = new Set(imagesDesBlocs(blocs));
           const retirees = [...enLigne].filter((c) => !gardees.has(c));
           if (retirees.length) effacerImages(retirees).catch((erreur) => console.warn('image', erreur && erreur.message));
-        } else prevenir('publication', numero);
+        } else prevenir('publication', numero, Boolean(etat.important));
         // « replace » : revenir en arrière ne ramène pas sur l'écran pour composer.
         if (zone.isConnected) remplacer('#/publication/' + numero);
       } catch (erreur) {

@@ -142,7 +142,8 @@ async function essai(moi, endpoint) {
   return { envoyees: await envoyer(abonnement, { titre, texte, adresse: '#/notifications' }) ? 1 : 0 };
 }
 
-async function prevenir(moi, quoi, id) {
+// « important » : l'administratrice passe outre les choix de chacun pour ce post.
+async function prevenir(moi, quoi, id, important) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
   if (!auteur) throw new Refus('interdit', 403);
   if (quoi === 'message') return prevenirDuMessage(moi, auteur, id);
@@ -156,13 +157,13 @@ async function prevenir(moi, quoi, id) {
     publicationId = c.publication_id;
     mentions = c.mentions;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,mentions,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,mentions,blocs,`
     + `oeuvres(titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   if (p && p.prive && quoi === 'commentaire' && auteur.role === 'administratrice') return prevenirDeLaReponse(auteur, p);
   // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
   if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
-  return prevenirDeLEcrit(moi, auteur, p, quoi, mentions || p.mentions);
+  return prevenirDeLEcrit(moi, auteur, p, quoi, mentions || p.mentions, important);
 }
 
 // La messagerie : le membre à qui elle écrit, ou l'administratrice, si elle veut être prévenue.
@@ -228,7 +229,7 @@ const estMasque = (p) => Boolean(p.masque || p.oeuvres?.commentaires_masques || 
 const veut = (choix, important) => choix === 'tous' || (choix !== 'non' && important);
 
 // Pourquoi le téléphone de cette personne sonne, ou rien. Une seule raison, la plus personnelle.
-function raison(m, { elle, p, publiee, mentions, favoris }) {
+function raison(m, { elle, p, publiee, mentions, favoris, important }) {
   const mentionnee = mentions.includes(m.id) && !p.prive && !p.en_attente;
   if (m.role === 'administratrice') {
     if (mentionnee && m.notif_mentions !== 'non') return 'mention';
@@ -240,19 +241,24 @@ function raison(m, { elle, p, publiee, mentions, favoris }) {
   if (mentionnee && veut(m.notif_mentions, elle)) return 'mention';
   if (p.auteur === m.id) return veut(m.notif_reponses, elle) && 'commentaire_mien';
   if (!elle) return null;
-  if (!p.oeuvres) return publiee && m.notif_waatchlist !== 'non' && 'watchlist';
-  return veut(publiee ? m.notif_maah_posts : m.notif_maah_commentaires, favoris.has(m.id)) && 'titre';
+  if (!p.oeuvres) return publiee && (important || veut(m.notif_waatchlist, favoris.has(m.id))) && 'watchlist';
+  return (important || veut(publiee ? m.notif_maah_posts : m.notif_maah_commentaires, favoris.has(m.id))) && 'titre';
 }
 
-async function prevenirDeLEcrit(moi, auteur, p, quoi, mentions) {
+// Les fiches dont parle ce texte : la sienne, ou celles des titres d'une publication de la Waatchlist.
+const fichesDe = (p) => (p.oeuvre_id ? [p.oeuvre_id]
+  : (p.blocs || []).flatMap((b) => b.titres || []).map((x) => x.oeuvre_id).filter(estNumero));
+
+async function prevenirDeLEcrit(moi, auteur, p, quoi, mentions, important) {
+  const fiches = fichesDe(p);
   const [membres, favoris] = await Promise.all([
     base('membres?select=id,role,notif_publications,notif_commentaires_miens,notif_commentaires_autres,'
       + `notif_maah_posts,notif_maah_commentaires,notif_waatchlist,notif_reponses,notif_mentions&id=neq.${moi}`),
-    p.oeuvre_id ? base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}`) : []
+    fiches.length ? base(`favoris?select=membre&oeuvre_id=in.(${fiches.join(',')})`) : []
   ]);
   const ecrit = {
     elle: auteur.role === 'administratrice', p, publiee: quoi === 'publication', mentions,
-    favoris: new Set(favoris.map((f) => f.membre))
+    favoris: new Set(favoris.map((f) => f.membre)), important: important && quoi === 'publication'
   };
   const gestes = new Map(membres.map((m) => [m.id, raison(m, ecrit)]).filter(([, geste]) => geste));
   return envoyerATous(await telephonesDe([...gestes.keys()]), (mots, langue, membre) => {
@@ -301,7 +307,7 @@ export async function traiter(requete) {
       return repondre(await essai(moi, demande.endpoint));
     }
     if (['publication', 'commentaire', 'avant-propos', 'annonce', 'message'].includes(demande.action) && estNumero(demande.id)) {
-      return repondre(await prevenir(moi, demande.action, demande.id));
+      return repondre(await prevenir(moi, demande.action, demande.id, demande.important === true));
     }
     throw new Refus('demande_invalide', 400);
   } catch (erreur) {

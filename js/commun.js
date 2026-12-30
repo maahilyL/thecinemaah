@@ -55,6 +55,10 @@ export const dessin = (nom) => `<svg class="dessin" viewBox="0 0 24 24" aria-hid
 // « S01 EP 1 » : où l'on en est.
 export const repere = (saison, numero) => `S${String(saison).padStart(2, '0')} EP ${numero}`;
 
+// L'interrupteur du post important, pour l'administratrice.
+export const interrupteurImportant = (oui) => `<label class="reglage"><input type="checkbox" role="switch" id="important" ${oui ? 'checked' : ''}>
+  <span>${t('postImportant')}</span></label>`;
+
 export function introuvable(page, phrase = 'ficheIntrouvable') {
   page.montrer(`<p class="explication">${t(phrase)}</p>`);
 }

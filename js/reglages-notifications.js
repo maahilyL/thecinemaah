@@ -17,7 +17,7 @@ const POUR_ELLE = [
 
 // Un membre : la fréquence, sujet par sujet. Les plus importants : ses favoris, ou ce qui vient de Maah.
 const frequence = (tous, importants, cle, detail) =>
-  [['tous', tous], ...(importants ? [[cle, importants, detail]] : []), ['non', 'jamais']];
+  [['tous', tous], [cle, importants, detail], ['non', 'jamais']];
 const DE_MAAH = frequence('toutes', 'plusImportantes', 'maah', 'cellesDeMaah');
 const POUR_UN_MEMBRE = [
   ['reponses', 'reponsesAMesPosts', DE_MAAH],
@@ -25,7 +25,7 @@ const POUR_UN_MEMBRE = [
   ['maah_posts', 'postsDeMaah', frequence('tous', 'plusImportants', 'favoris', 'surMesFavoris')],
   ['maah_commentaires', 'commentairesDeMaah', frequence('tous', 'plusImportants', 'favoris', 'surMesFavoris')],
   ['news', 'lesNews', frequence('toutes', 'plusImportantes', 'favoris', 'surMesFavoris')],
-  ['waatchlist', 'postsWaatchlist', frequence('tous')]
+  ['waatchlist', 'postsWaatchlist', frequence('tous', 'plusImportants', 'favoris', 'surMesFavoris')]
 ];
 
 const PAUSES = [['', 'non'], ['1', 'pause1h'], ['4', 'pause4h'], ['8', 'pause8h'], ['infinity', 'pauseSansFin']];

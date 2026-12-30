@@ -6,7 +6,7 @@ import {
   uneFiche, unEpisode, lesEpisodes, dernieresFiches, siConnu, publier, prevenir, creerFicheLibre, proposerFicheLibre
 } from './memoire.js';
 import { t } from './textes.js';
-import { sur, selonLangue, introuvable } from './commun.js';
+import { sur, selonLangue, introuvable, interrupteurImportant } from './commun.js';
 import { brancherMentions } from './mentions.js';
 import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
@@ -71,6 +71,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
   if (recommande) episode = null;
   // L'administratrice écrit toujours pour tout le monde.
   let prive = !page.admin && Boolean(etat.prive);
+  let important = page.admin && Boolean(etat.important);
 
   if (!page.montrer('<div id="zone-publier"></div>')) return;
   const zone = document.getElementById('zone-publier');
@@ -84,6 +85,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
         <div class="pilules"></div>
         <textarea id="texte" rows="6" maxlength="5000"></textarea>
         ${champImages()}
+        ${page.admin ? interrupteurImportant(important) : ''}
         <p class="message" role="status"></p>
         <button type="submit" form="form-publier" data-action-fenetre>${t('envoyer')}</button>
       </form>`);
@@ -99,7 +101,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     function noter() {
       const vide = !texte.value.trim();
       noterBrouillon(cle, vide ? '' : JSON.stringify({
-        texte: texte.value, prive,
+        texte: texte.value, prive, important,
         ...(oeuvre && { adresse: oeuvre.adresse }), ...(episode && { saison: episode.saison, numero: episode.numero })
       }));
     }
@@ -130,6 +132,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     texte.value = etat.texte;
     texte.addEventListener('input', () => { noter(); regler(); ajuster(); });
     brancherMentions(texte, () => (prive ? null : page.moi.id));
+    form.querySelector('#important')?.addEventListener('change', (e) => { important = e.target.checked; noter(); });
     dessinerChoix();
     ajuster();
 
@@ -176,7 +179,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
         });
         finirBrouillon(cle);
         oublierImages(cle);
-        prevenir('publication', nouvelle);
+        prevenir('publication', nouvelle, important);
         if (!episode) montrerPosts(oeuvre.adresse); // le post qu'on vient d'écrire se voit tout de suite
         if (form.isConnected) remplacer('#/' + adresseDiscussion(oeuvre, episode));
       } catch (erreur) {
