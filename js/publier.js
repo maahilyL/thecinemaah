@@ -11,7 +11,7 @@ import { imagesEnCours, oublierImages, champImages, brancherImages } from './ima
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau, adresseDiscussion } from './publications.js';
-import { grille, parSaison, champRecherche, brancherRecherche } from './fiches.js';
+import { grille, montrerPosts, parSaison, champRecherche, brancherRecherche } from './fiches.js';
 import { champNature, brancherNature } from './nature.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
@@ -175,6 +175,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
         finirBrouillon(cle);
         oublierImages(cle);
         prevenir('publication', nouvelle);
+        if (!episode) montrerPosts(oeuvre.adresse); // le post qu'on vient d'écrire se voit tout de suite
         if (form.isConnected) remplacer('#/' + adresseDiscussion(oeuvre, episode));
       } catch (erreur) {
         console.warn('publier', erreur && erreur.message);

@@ -7,6 +7,7 @@ import { sur, selonLangue } from './commun.js';
 import { imagesDe } from './blocs.js';
 import { nomNature } from './nature.js';
 import { poser } from './passage.js';
+import { miseEnPageDe } from './mise-en-page.js';
 import { lienAvecRisque } from './vus.js';
 
 // --- Le bouton, pour l'administratrice seulement ---
@@ -98,7 +99,7 @@ function contenuDe(u, adresses, nomDe) {
 
 function carte(u, adresses, nomDe) {
   const c = contenuDe(u, adresses, nomDe);
-  return `<a class="une-carte" href="#/${sur(c.lien)}" ${c.risque || ''}>
+  return `<a class="une-carte" href="#/${sur(c.lien)}" ${u.oeuvres ? `data-mise="${miseEnPageDe(u.oeuvres)}"` : ''} ${c.risque || ''}>
     ${c.image ? `<img src="${sur(c.image)}" alt="">` : ''}
     ${c.dessus ? `<span class="discret">${sur(c.dessus)}</span>` : ''}
     ${c.titre ? `<strong class="une-titre">${sur(c.titre)}</strong>` : ''}

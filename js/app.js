@@ -13,12 +13,14 @@
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/messages, #/messages/…       la messagerie : une conversation par membre
 //   #/invites                      les invités et leurs pseudos (pour M)
+//   #/mises-en-page                la mise en page des fiches (pour M)
 //   #/publication/12               une publication et ses commentaires
 //   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
 //   #/watchlist, #/watchlist/publier   la Watchlist / Reco, et l'écran pour composer (pour M)
 //   #/oeuvre/…/publier             publier sur une œuvre ou un épisode
 //   #/oeuvre/the-bear              une fiche
 //   #/oeuvre/l-etranger/modifier   modifier une entrée libre (pour M)
+//   #/oeuvre/the-bear/mise-en-page son avant-propos et sa mise en page (pour M)
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
 //   #/oeuvre/the-bear/saison-1/episode-3             un épisode, dans une feuille qui monte du bas
 //   #/oeuvre/the-bear/saison-1/episode-3/discussion  ses publications
@@ -34,7 +36,7 @@
 
 import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
-  enregistrerLangue, lesCategories, laUne, publicationsDuFil, supposerRole,
+  enregistrerLangue, lesCategories, lesReglages, laUne, publicationsDuFil, supposerRole,
   fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, mesVus, mesRangements, lireBrouillon, dernieresFiches,
   ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout
 } from './memoire.js';
@@ -58,6 +60,7 @@ import { squelette, retenirApercu } from './squelette.js';
 import { noterPassage, revenir, parentDe, dansLaFenetre, estFeuille, visiteAvant, gesteNatif } from './navigation.js';
 import { reglerUne } from './une.js';
 import { reglerVus, oublierVus } from './vus.js';
+import { chargerMiseEnPage, ecranMises, ecranComposition } from './mise-en-page.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
 import { compter, dessinerCompteur } from './compteur.js';
@@ -241,7 +244,7 @@ function ongletDe(ecran) {
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
   if (/^(rechercher|notifications)$/.test(ecran)) return '';
-  if (/^(profil|messages|reglages|invites|a-valider|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
+  if (/^(profil|messages|reglages|invites|a-valider|mises-en-page|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
   return 'home';
 }
 
@@ -373,6 +376,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'profil') return ecranProfil(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
   if (ecran === 'invites') return ecranInvites(page);
+  if (ecran === 'mises-en-page') return ecranMises(page);
   if (ecran === 'watchlist') return ecranWatchlist(page);
   if (ecran === 'watchlist/publier') return ecranComposer(page);
   if (ecran === 'a-propos') return ecranAPropos(page);
@@ -385,6 +389,8 @@ function ecranConnecte(page, ecran) {
   if (categories.some((c) => c.cle === ecran)) return ecranCategorie(page, ecran);
   const libre = ecran.match(/^oeuvre\/([a-z0-9-]+)\/modifier$/);
   if (libre) return ecranEntreeLibre(page, libre[1]);
+  const composee = ecran.match(/^oeuvre\/([a-z0-9-]+)\/mise-en-page$/);
+  if (composee) return ecranComposition(page, composee[1]);
   const morceaux = ecran.match(/^oeuvre\/([a-z0-9-]+)(?:\/saison-(\d+)(?:\/episode-(\d+)(\/discussion)?)?)?(\/publier)?$/);
   if (!morceaux) return introuvable(page);
   const [, adresse, saison, episode, discussion, publier] = morceaux;
@@ -406,7 +412,7 @@ async function commencer(ecran) {
   const role = localStorage.getItem(ROLE);
   supposerRole(role);
   // Tout part en même temps, au lieu de se suivre.
-  preparer(lesCategories);
+  preparer(lesCategories, lesReglages);
   if (role && ecran === 'fil') preparer(laUne, () => publicationsDuFil(20), mesVus);
   const fiche = await maFiche();
   if (!fiche) return false;
@@ -420,7 +426,7 @@ async function commencer(ecran) {
   await accorderLangue();
   if (!categories.length) {
     ouvrirCarnet(); // pour attendre la question déjà partie
-    categories = await lesCategories();
+    [categories] = await Promise.all([lesCategories(), chargerMiseEnPage()]);
   }
   return true;
 }
@@ -485,6 +491,7 @@ function titreFenetre(ecran) {
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');
   if (ecran === 'recommander') return t('recommander');
+  if (ecran.endsWith('/mise-en-page')) return t('miseEnPage');
   return t(ecran.endsWith('/modifier') ? 'modifier' : 'publier');
 }
 
@@ -502,7 +509,7 @@ function dessinerEcran(ecran, contenu, sens, forme = false) {
     const hauteur = window.scrollY;
     const avant = section.querySelector('#publications');
     poser(section, contenu);
-    if (enForme) apparaitre(section.children, '.fiche-image, .fiche-haut, .titre-page, .form-recherche, .publication-seule');
+    if (enForme) apparaitre(section.children, '.fiche-image, .fiche-haut, .fiche-panneau, .titre-page, .form-recherche, .publication-seule');
     else {
       // La liste d'avant reste en attendant la nouvelle.
       const apres = section.querySelector('#publications');

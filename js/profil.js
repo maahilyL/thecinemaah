@@ -38,6 +38,7 @@ export async function ecranProfil(page) {
     ${page.admin ? `<section class="toi-seule">
       <h2>${t('toiSeule')}</h2>
       <ul class="liste">${ligne('a-valider', avecNombre('aValider'))}
+        ${ligne('mises-en-page', t('miseEnPage'))}
         ${ligne('invites', t('invites'))}</ul>
     </section>` : ''}
     <ul class="liste liens-profil">

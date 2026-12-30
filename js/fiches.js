@@ -15,7 +15,8 @@ import { sur, selonLangue, introuvable, affiche, afficheDe, afficheAdresse, dess
 import { remplacer, changerSurPlace } from './navigation.js';
 import { chargerBoutonsUne, boutonUne } from './une.js';
 import { reduireImage } from './images.js';
-import { poser, immobile } from './passage.js';
+import { poser, immobile, apparaitre } from './passage.js';
+import { chargerMiseEnPage, miseEnPageDe } from './mise-en-page.js';
 import { fondFlou } from './squelette.js';
 import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
@@ -46,7 +47,7 @@ export function grille(fiches, signalees = new Set()) {
   fiches.forEach((f) => connues.set(f.adresse, f));
   return `<ul class="grille">${fiches.map((f) => {
     const titre = selonLangue(f, 'titre');
-    return `<li><a href="#/oeuvre/${sur(f.adresse)}" data-adresse="${sur(f.adresse)}">
+    return `<li><a href="#/oeuvre/${sur(f.adresse)}" data-adresse="${sur(f.adresse)}" data-mise="${miseEnPageDe(f)}">
       ${afficheDe(f)}
       <span class="grille-titre">${signalees.has(f.id) ? `<span class="point" role="img" aria-label="${t('duNouveau')}"></span> ` : ''}${sur(titre)}</span>
       <span class="discret">${sur(nomNature(f.genre) || annee(f.date_sortie))}</span>
@@ -320,13 +321,14 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
     estFavori(fiche.id),
     estSerie ? lesEpisodes(fiche.id) : [],
     estSerie ? publicationsParEpisode(fiche.id) : new Map(),
-    estSerie ? nouveautesDeLaFiche(fiche.id) : [],
-    // Sous les épisodes, on ne voit pas qu'il y a des publications : un bloc en haut y mène.
-    estSerie ? publicationsDe(fiche.id, null, 20).catch(() => []) : [],
+    estSerie ? nouveautesDeLaFiche(fiche) : [],
+    // Combien de posts, et de qui : c'est dit en haut de la page.
+    publicationsDe(fiche.id, null, 20).catch(() => []),
     chargerBoutonsUne(),
+    chargerMiseEnPage(),
     chargerVus()
   ]);
-  await chargerPseudos(auteursDesPosts(ecrits));
+  await chargerPseudos([...auteursDesPosts(ecrits), fiche.avant_propos_de]);
   const publications = dessinerFiche(page, fiche, episodes, { favori, nombres, nouvelles, saisonOuverte, ecrits });
   if (!publications) return;
   await publications;
@@ -339,7 +341,8 @@ export async function ecranFiche(page, adresse, saisonOuverte) {
 }
 
 // Où l'administratrice a écrit du nouveau, sans montrer quoi (contre les spoilers).
-function blocNouvelles(nouvelles) {
+function blocNouvelles(toutes) {
+  const nouvelles = toutes.filter((n) => n.publication_id); // l'avant-propos se lit juste dessous
   if (!nouvelles.length) return '';
   return `<section class="nouvelles">
     <h2 class="sous-titre"><span class="point"></span> ${t('duNouveau')}</h2>
@@ -468,6 +471,106 @@ function brancherEpisodes(fiche, saisons) {
   app.querySelectorAll('details[id]').forEach((d) => d.addEventListener('toggle', retenir));
 }
 
+// --- Les deux mises en page d'une fiche (voir js/mise-en-page.js) ---
+
+const deTmdb = (chemin, taille) => chemin && `https://image.tmdb.org/t/p/${taille}${chemin}`;
+
+// L'affiche ; sans affiche, la photo.
+const grandeAffiche = (fiche, taille) => fiche.image_url || deTmdb(selonLangue(fiche, 'affiche'), taille) || deTmdb(fiche.photo, 'w1280');
+
+// Le plus long mot du titre règle la taille des lettres : il doit tenir sur une ligne.
+const plusLongMot = (titre) => Math.max(...titre.split(/[\s-]+/).map((mot) => mot.length));
+
+const titreDeFiche = (m) => `<h1 style="--mot: ${plusLongMot(m.titre)}">${sur(m.titre)}</h1>
+  ${m.original ? `<p class="discret">${sur(m.original)}</p>` : ''}`;
+
+// Son avant-propos en avant : le titre à côté de l'affiche, puis ses mots dans le seul bloc clair de la page.
+function pageTexte(m) {
+  const image = grandeAffiche(m.fiche, 'w500');
+  return `
+    <div class="fiche-haut fiche-cote">
+      <div>
+        ${titreDeFiche(m)}
+        <p class="discret">${m.infos.map(sur).join('<br>')}</p>
+        <div class="fiche-gestes">${m.etoile}${m.vu}</div>
+      </div>
+      ${image ? `<span class="fiche-vignette">${fondFlou(afficheAdresse(m.fiche))}<img src="${sur(image)}" alt=""></span>` : ''}
+    </div>
+    ${m.nouvelles}${m.avantPropos}${m.resume}${m.pourAdmin}
+    <div class="fiche-suite">
+      ${m.nombre ? `<button type="button" class="vers-posts" id="vers-publications">
+        <span class="initiales">${initialesDe(m.auteurs)}</span><strong>${combien(m.nombre, 'publication')}</strong></button>` : ''}
+      ${boutonPublier(m.fiche)}
+    </div>
+    ${m.episodes}
+    ${blocPublications()}
+    ${m.fin}`;
+}
+
+// L'affiche en grand : elle remplit le haut de l'écran, et le reste monte dessus.
+function pageAffiche(m) {
+  const image = grandeAffiche(m.fiche, 'w780');
+  const estSerie = m.fiche.categorie === 'series';
+  const onglet = (cle, nom) => `<button type="button" role="tab" id="onglet-${cle}" aria-controls="partie-${cle}"
+    aria-selected="${m.onglet === cle}">${nom}</button>`;
+  const partie = (cle, contenu) => `<div role="tabpanel" id="partie-${cle}" aria-labelledby="onglet-${cle}" ${m.onglet === cle ? '' : 'hidden'}>${contenu}</div>`;
+  const posts = t('posts') + (m.nombre ? ` · ${m.nombre}` : '');
+  return `
+    ${image ? `<div class="fiche-image">${fondFlou(afficheAdresse(m.fiche))}<img src="${sur(image)}" alt=""></div>` : ''}
+    <div class="fiche-haut fiche-dessus">
+      <div>
+        ${titreDeFiche(m)}
+        <p>${m.infos.map(sur).join(' · ')}</p>
+      </div>
+      <div class="fiche-gestes">${m.etoile}
+        <a class="plus" href="#/oeuvre/${sur(m.fiche.adresse)}/publier" aria-label="${t('publier')}">${dessin('ajouter')}</a></div>
+    </div>
+    <div class="fiche-panneau">
+      ${m.nouvelles}${m.avantPropos}${m.resume}${m.vu}${m.pourAdmin}
+      ${estSerie ? `<div class="onglets" role="tablist" data-onglet="${m.onglet}">${onglet('episodes', t('episodesTitre'))}${onglet('posts', posts)}</div>
+        ${partie('episodes', m.episodes)}${partie('posts', blocPublications())}`
+        : `<h2 class="sous-titre">${posts}</h2>${blocPublications()}`}
+      ${m.fin}
+    </div>`;
+}
+
+// « Épisodes » ou « Posts », pour chaque série : on retrouve celui qu'on lisait.
+const onglets = new Map();
+export const montrerPosts = (adresse) => onglets.set(adresse, 'posts');
+
+function brancherOnglets(fiche) {
+  const barre = document.querySelector('#app > .ecran .onglets');
+  barre?.addEventListener('click', (e) => {
+    const touche = e.target.closest('[role=tab]');
+    if (!touche) return;
+    const choisi = touche.id.replace('onglet-', '');
+    if (choisi === barre.dataset.onglet) return;
+    onglets.set(fiche.adresse, choisi);
+    barre.dataset.onglet = choisi;
+    barre.querySelectorAll('[role=tab]').forEach((o) => o.setAttribute('aria-selected', o === touche));
+    for (const cle of ['episodes', 'posts']) document.getElementById('partie-' + cle).hidden = cle !== choisi;
+    apparaitre([document.getElementById('partie-' + choisi)]);
+  });
+}
+
+// L'avant-propos de l'administratrice. Rien d'écrit : rien à cet endroit.
+const blocAvantPropos = (fiche) => (fiche.avant_propos ? `<section class="avant-propos ${deplies.has('avant-propos/' + fiche.id) ? 'entier' : ''}" aria-label="${t('avantPropos')}">
+    <p class="mots">${sur(fiche.avant_propos)}</p>
+    <div class="signature"><strong>${nomDe(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
+  </section>` : '');
+
+// Le résumé : une ligne fermée sous l'avant-propos ; sans avant-propos, ses premières lignes, à sa place.
+function blocResume(fiche, ouvert) {
+  const description = selonLangue(fiche, 'description');
+  if (!description) return '';
+  if (fiche.avant_propos) {
+    return `<details class="resume-ferme" id="resume" ${ouvert ? 'open' : ''}><summary>${t('resume')}${dessin('bas')}</summary>
+      <p class="description">${sur(description)}</p></details>`;
+  }
+  return `<div class="resume ${deplies.has('resume/' + fiche.id) ? 'entier' : ''}"><p class="mots">${sur(description)}</p>
+    <button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>`;
+}
+
 // Donne la suite (la discussion qui se charge), ou null si la personne est déjà partie ailleurs.
 function dessinerFiche(page, fiche, episodes, autour) {
   const { nombres, nouvelles, saisonOuverte, ecrits } = autour;
@@ -481,47 +584,45 @@ function dessinerFiche(page, fiche, episodes, autour) {
     pasSorti && t('pasEncoreSorti'),
     estSerie && !pasSorti ? annee(fiche.date_sortie) : datePrevue(fiche.date_sortie, 'sortieLe'),
     saisons.size > 0 && combien(saisons.size, 'saisons'),
-    episodes.length > 0 && combien(episodes.length, 'episodes')
+    episodes.length > 0 && combien(episodes.length, 'episodes'),
+    enAttente && t('enAttente')
   ].filter(Boolean);
-  const description = selonLangue(fiche, 'description');
   // La saison demandée, sinon celle où l'on s'est arrêté, sinon la première.
   const reste = episodes.some((e) => episodeVu(e.id)) && episodes.find((e) => diffuse(e) && !episodeVu(e.id));
   const ouverte = saisonOuverte || (reste ? reste.saison : saisons.keys().next().value);
   const laissees = page.retour && depliees.get(fiche.adresse);
   const estOuverte = (id) => (laissees ? laissees.has(id) : id === 'saison-' + ouverte);
+  if (saisonOuverte && !page.redessine && !page.retour) onglets.delete(fiche.adresse);
 
-  const affichee = page.montrer(`
-    ${grandeImage(fiche)}
-    <div class="fiche-haut">
-      <h1>${sur(titre)}</h1>
-      ${fiche.titre_original && fiche.titre_original !== titre ? `<p class="discret">${sur(fiche.titre_original)}</p>` : ''}
-      <p class="discret">${infos.map(sur).join(' · ')}</p>
-      ${enAttente ? `<p class="discret">${t('enAttente')}</p>` : ''}
-      <div class="fiche-actions">
-        <button type="button" class="etoile" id="favori">${dessin('etoile')}</button>
-        ${estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`}
-        ${boutonPublier(fiche)}
-      </div>
-      ${enAttente ? '' : boutonUne('oeuvre/' + fiche.id)}
-      ${enAttente && page.admin ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : ''}
-    </div>
-    ${blocNouvelles(nouvelles)}
-    ${description ? `<div class="resume ${deplies.has(fiche.id) ? 'entier' : ''}"><p class="description">${sur(description)}</p>
-      <button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>` : ''}
-    ${ecrits.length ? `<button type="button" class="vers-discussion" id="vers-publications">
-      ${ceuxQuiOntEcrit(auteursDesPosts(ecrits), ecrits.length < 20 ? ecrits.length : '20+')}</button>` : ''}
-    ${[...saisons].map(([numero, liste]) => dessinerSaison(fiche, numero, liste, nombres, estOuverte)).join('')}
-    ${estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''}
-    ${blocPublications()}
-    ${page.admin && fiche.origine === 'main' ? `<p><a class="retour" href="#/oeuvre/${sur(fiche.adresse)}/modifier">${t('modifier')}</a></p>` : ''}
-    ${page.admin ? `<p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
-      <p class="message" id="message" role="status"></p>` : ''}`);
-  if (!affichee) return null;
+  const morceaux = {
+    fiche, titre, infos,
+    original: fiche.titre_original !== titre && fiche.titre_original,
+    etoile: `<button type="button" class="etoile" id="favori">${dessin('etoile')}</button>`,
+    vu: estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`,
+    nouvelles: blocNouvelles(nouvelles),
+    avantPropos: blocAvantPropos(fiche),
+    resume: blocResume(fiche, Boolean(laissees && laissees.has('resume'))),
+    pourAdmin: page.admin ? `<p class="fiche-admin">
+      ${enAttente ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : boutonUne('oeuvre/' + fiche.id)}
+      <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a></p>` : '',
+    auteurs: auteursDesPosts(ecrits),
+    nombre: ecrits.length < 20 ? ecrits.length : '20+',
+    onglet: onglets.get(fiche.adresse) || 'episodes',
+    episodes: [...saisons].map(([numero, liste]) => dessinerSaison(fiche, numero, liste, nombres, estOuverte)).join('')
+      + (estSerie && !episodes.length ? `<p class="explication">${t('episodesAucun')}</p>` : ''),
+    fin: page.admin ? `
+      ${fiche.origine === 'main' ? `<p><a class="retour" href="#/oeuvre/${sur(fiche.adresse)}/modifier">${t('modifier')}</a></p>` : ''}
+      <p><button type="button" class="lien" id="retirer">${t('retirerFiche')}</button></p>
+      <p class="message" id="message" role="status"></p>` : ''
+  };
+  if (!page.montrer((miseEnPageDe(fiche) === 'affiche' ? pageAffiche : pageTexte)(morceaux))) return null;
   const publications = remplirPublications(fiche);
   brancherFavori(fiche, autour);
   brancherVu(fiche);
   brancherEpisodes(fiche, saisons);
-  brancherResume(fiche);
+  brancherOnglets(fiche);
+  brancherSuite('.avant-propos', 'avant-propos/' + fiche.id);
+  brancherSuite('.resume', 'resume/' + fiche.id);
   document.getElementById('vers-publications')?.addEventListener('click', () =>
     document.getElementById('publications').scrollIntoView({ behavior: immobile() ? 'auto' : 'smooth' }));
 
@@ -540,23 +641,15 @@ function dessinerFiche(page, fiche, episodes, autour) {
   return publications;
 }
 
-// En haut d'une fiche, d'un bord à l'autre de l'écran : la photo, sinon l'affiche. L'affiche, très
-// floue, donne la couleur en attendant.
-function grandeImage(fiche) {
-  const attente = afficheAdresse(fiche);
-  const image = fiche.photo ? `https://image.tmdb.org/t/p/w1280${fiche.photo}` : attente;
-  return image ? `<div class="fiche-image">${fondFlou(attente)}<img src="${sur(image)}" alt=""></div>` : '';
-}
-
-// Un long résumé s'arrête à quelques lignes ; « Lire la suite » le montre en entier.
+// Un long texte s'arrête à quelques lignes ; « Lire la suite » le montre en entier.
 const deplies = new Set();
-function brancherResume(fiche) {
-  const zone = document.querySelector('#app > .ecran .resume');
+function brancherSuite(classe, cle) {
+  const zone = document.querySelector('#app > .ecran ' + classe);
   if (!zone) return;
-  const [texte, bouton] = zone.children;
+  const [texte, bouton] = [zone.querySelector('.mots'), zone.querySelector('.lien')];
   bouton.hidden = zone.classList.contains('entier') || texte.scrollHeight < texte.clientHeight + 4;
   bouton.addEventListener('click', () => {
-    deplies.add(fiche.id);
+    deplies.add(cle);
     zone.classList.add('entier');
     bouton.hidden = true;
   });
@@ -708,12 +801,13 @@ async function trouverAuteurs(fiche, episode) {
   await chargerPseudos(auteurs);
   auteursDe.set(episode.id, auteurs);
 }
+const initialesDe = (auteurs) => auteurs.slice(0, 3)
+  .map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('');
 const auteursDesPosts = (posts) => [...new Set(posts.map((p) => p.auteur))];
 
 // Leurs initiales, leurs noms, et combien ; jamais leurs mots. « auteurs » : pas encore connus, peut-être.
 function ceuxQuiOntEcrit(auteurs = [], nombre) {
-  const initiales = auteurs.slice(0, 3).map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('');
-  return `${nombre ? `<span class="initiales">${initiales || '<span></span>'}</span>` : ''}
+  return `${nombre ? `<span class="initiales">${initialesDe(auteurs) || '<span></span>'}</span>` : ''}
     <span class="ligne-texte"><strong>${(nombre && auteurs.map(nomDe).join(', ')) || t('publications')}</strong>
       ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}`;
 }

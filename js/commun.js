@@ -32,6 +32,7 @@ export function afficheDe(fiche) {
 const TRAITS = {
   sofa: '<path d="M5 11V8.500A3.500 3.500 0 018.500 5h7A3.500 3.500 0 0119 8.500V11"/><path d="M3 13a2 2 0 014 0v2h10v-2a2 2 0 014 0v5H3z"/><path d="M6 18v2M18 18v2"/>',
   clap: '<path d="M4 9h16v11H4zM4 9l1-4 15-1v5M9 4.700l-1 4.300M14 4.400l-1 4.600"/>',
+  ajouter: '<path d="M12 5v14M5 12h14"/>',
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   pile: '<path d="M8.500 3.500h7M6 6.500h12"/><rect x="3.500" y="9.500" width="17" height="11" rx="2"/><path d="M10.500 12.500v5l4-2.500z"/>',
   profil: '<circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-5 8-5s7 1 8 5"/>',

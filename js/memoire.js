@@ -161,6 +161,8 @@ export const messagesNonLus = retenir('messagesNonLus');
 export const lusPar = retenir('lusPar');
 export const lireBrouillon = retenir('lireBrouillon');
 export const telephoneAbonne = retenir('telephoneAbonne');
+export const lesReglages = retenir('lesReglages');
+export const fichesComposees = retenir('fichesComposees');
 export const chercherFiches = retenir('chercherFiches');
 export const chercherSurTmdb = retenir('chercherSurTmdb');
 
@@ -237,7 +239,7 @@ export async function modifierPublication(id, texte) {
 
 export async function retirerFiche(fiche) {
   await donnees.retirerFiche(fiche);
-  ['fichesDeCategorie', 'dernieresFiches', 'favorisDe', 'fichesAValider', 'chercherFiches'].forEach((nom) =>
+  ['fichesDeCategorie', 'dernieresFiches', 'fichesComposees', 'favorisDe', 'fichesAValider', 'chercherFiches'].forEach((nom) =>
     retoucher(nom, (liste) => liste.filter((f) => f.id !== fiche.id)));
   oublier('uneFiche', 'laUne', ...LISTES);
 }
@@ -245,7 +247,7 @@ export async function retirerFiche(fiche) {
 // Une fiche de plus, ou une fiche changée : les recherches et sa page sont à refaire.
 const apresFiche = (nom) => async (...args) => {
   const reponse = await donnees[nom](...args);
-  oublier('uneFiche', 'chercherFiches', 'dernieresFiches', 'fichesDeCategorie', 'fichesDesTitres');
+  oublier('uneFiche', 'chercherFiches', 'dernieresFiches', 'fichesDeCategorie', 'fichesDesTitres', 'fichesComposees');
   return reponse;
 };
 export const ajouterFiche = apresFiche('ajouterFiche');
@@ -253,6 +255,12 @@ export const creerFicheLibre = apresFiche('creerFicheLibre');
 export const modifierFicheLibre = apresFiche('modifierFicheLibre');
 export const proposerFicheLibre = apresFiche('proposerFicheLibre');
 export const ouvrirFiche = apresFiche('ouvrirFiche');
+export const composerFiche = apresFiche('composerFiche');
+
+export async function reglerMiseEnPage(laquelle) {
+  await donnees.reglerMiseEnPage(laquelle);
+  retoucher('lesReglages', (reglages) => ({ ...reglages, mise_en_page: laquelle }));
+}
 
 export async function garderBrouillon(cle, texte) {
   await donnees.garderBrouillon(cle, texte);

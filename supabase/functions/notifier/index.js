@@ -3,6 +3,7 @@
 //   { action: 'essai', endpoint }          un membre vérifie que son téléphone reçoit bien
 //   { action: 'publication', id }          la personne connectée vient de publier
 //   { action: 'commentaire', id }          la personne connectée vient de commenter
+//   { action: 'avant-propos', id }         l'administratrice vient d'écrire l'avant-propos de cette fiche
 //   { action: 'message', id }              la personne connectée vient d'envoyer un message privé
 //
 // La notification dit où on a écrit, jamais quoi (contre les spoilers).
@@ -77,6 +78,7 @@ const TEXTES = {
     titre: (nom, oeuvre) => `${nom} a écrit sur ${oeuvre}`,
     episode: (s, n) => `Saison ${s}, épisode ${n}`,
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
+    avant_propos: 'Avant-propos',
     general: 'Touche pour lire.',
     publication: (nom) => `${nom} a publié`,
     recommandation: (nom) => `${nom} recommande`,
@@ -91,6 +93,7 @@ const TEXTES = {
     titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
     episode: (s, n) => `Season ${s}, episode ${n}`,
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
+    avant_propos: 'Foreword',
     general: 'Tap to read.',
     publication: (nom) => `${nom} posted`,
     recommandation: (nom) => `${nom} recommends`,
@@ -141,6 +144,7 @@ async function prevenir(moi, quoi, id) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
   if (!auteur) throw new Refus('interdit', 403);
   if (quoi === 'message') return prevenirDuMessage(moi, auteur, id);
+  if (quoi === 'avant-propos') return prevenirDeLAvantPropos(moi, auteur, id);
 
   let publicationId = id;
   if (quoi === 'commentaire') {
@@ -187,19 +191,31 @@ const ouEstCe = (p, mots, langue) =>
   (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
     : ['Waatchlist', p.titre]).filter(Boolean).join(' · ');
 
+// Les téléphones de ceux qui ont cette série en favori.
+async function quiLaSuit(moi, oeuvreId) {
+  const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${oeuvreId}&membre=neq.${moi}`);
+  if (!favoris.length) return [];
+  return base(`abonnements?select=endpoint,p256dh,auth,membre`
+    + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
+}
+
+async function prevenirDeLAvantPropos(moi, auteur, id) {
+  if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
+  const [o] = await base(`oeuvres?select=adresse,categorie,etat,titre_fr,titre_en,auteur:avant_propos_de,avant_propos_le&id=eq.${id}`);
+  verifierRecent(o, moi, o && o.avant_propos_le);
+  if (o.categorie !== 'series' || o.etat !== 'validee') return { envoyees: 0 };
+  return envoyerATous(await quiLaSuit(moi, id), (mots, langue) => ({
+    titre: mots.titre(auteur.pseudo, o['titre_' + langue]), texte: mots.avant_propos, adresse: '#/oeuvre/' + o.adresse
+  }));
+}
+
 async function prevenirLesMembres(moi, auteur, p, quoi) {
   const watchlist = !p.oeuvres;
   if (watchlist ? quoi !== 'publication' : p.oeuvres.categorie !== 'series') return { envoyees: 0 };
 
-  let abonnements;
-  if (watchlist) {
-    abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`);
-  } else {
-    const favoris = await base(`favoris?select=membre&oeuvre_id=eq.${p.oeuvre_id}&membre=neq.${moi}`);
-    if (!favoris.length) return { envoyees: 0 };
-    abonnements = await base(`abonnements?select=endpoint,p256dh,auth,membre`
-      + `&membre=in.(${favoris.map((f) => f.membre).join(',')})`);
-  }
+  const abonnements = watchlist
+    ? await base(`abonnements?select=endpoint,p256dh,auth,membre&membre=neq.${moi}`)
+    : await quiLaSuit(moi, p.oeuvre_id);
   return envoyerATous(abonnements, (mots, langue) => ({
     titre: watchlist ? mots.watchlist(auteur.pseudo) : mots.titre(auteur.pseudo, p.oeuvres['titre_' + langue]),
     texte: watchlist ? p.titre || mots.general : p.episodes ? mots.episode(p.episodes.saison, p.episodes.numero) : mots.general,
@@ -258,7 +274,7 @@ export async function traiter(requete) {
     if (demande.action === 'essai' && typeof demande.endpoint === 'string') {
       return repondre(await essai(moi, demande.endpoint));
     }
-    if (['publication', 'commentaire', 'message'].includes(demande.action) && estNumero(demande.id)) {
+    if (['publication', 'commentaire', 'avant-propos', 'message'].includes(demande.action) && estNumero(demande.id)) {
       return repondre(await prevenir(moi, demande.action, demande.id));
     }
     throw new Refus('demande_invalide', 400);

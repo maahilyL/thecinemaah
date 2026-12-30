@@ -87,7 +87,7 @@ export async function lesCategories() {
   return data;
 }
 
-const POUR_LISTE = 'id, adresse, categorie, genre, titre_fr, titre_en, affiche_fr, affiche_en, image, date_sortie';
+const POUR_LISTE = 'id, adresse, categorie, genre, titre_fr, titre_en, affiche_fr, affiche_en, image, date_sortie, mise_en_page';
 
 // L'image d'une entrée libre est dans notre rangement : on ajoute son adresse (« image_url »).
 async function avecImages(fiches) {
@@ -197,6 +197,36 @@ export async function retirerFiche({ id, image }) {
   const { error } = await supabase.from('oeuvres').delete().eq('id', id);
   if (error) throw error;
   await effacerImages(images);
+}
+
+// --- L'avant-propos et la mise en page, choisis par l'administratrice ---
+
+export async function lesReglages() {
+  const { data, error } = await supabase.from('reglages').select('mise_en_page').single();
+  if (error) throw error;
+  return data;
+}
+
+export async function reglerMiseEnPage(laquelle) {
+  const { error } = await supabase.rpc('regler_mise_en_page', { laquelle });
+  if (error) throw error;
+}
+
+// Toutes les fiches ; « avant_propos_de » est rempli quand un avant-propos est écrit.
+export async function fichesComposees() {
+  const { data, error } = await supabase
+    .from('oeuvres').select(`${POUR_LISTE}, avant_propos_de`)
+    .eq('etat', 'validee').order('creee_le', { ascending: false });
+  if (error) throw error;
+  return avecImages(data);
+}
+
+// Un texte vide enlève l'avant-propos. Sans mise en page, celle de la fiche ne change pas.
+// Répond true si la fiche n'avait pas encore d'avant-propos.
+export async function composerFiche(id, texte, miseEnPage) {
+  const { data, error } = await supabase.rpc('composer_fiche', { fiche: id, le_texte: texte, la_mise_en_page: miseEnPage });
+  if (error) throw error;
+  return data;
 }
 
 // --- Les entrées libres (« Autre »), écrites par l'administratrice ---
@@ -718,7 +748,7 @@ export async function essayerNotification(endpoint) {
   return await notifier({ action: 'essai', endpoint }) > 0;
 }
 
-// quoi : 'publication' ou 'commentaire', que la personne connectée vient d'écrire.
+// quoi : 'publication', 'commentaire', 'avant-propos'…, que la personne connectée vient d'écrire.
 // C'est la fonction « notifier » qui décide qui prévenir.
 // Un échec n'empêche pas de publier : le point dans l'appli reste là.
 export async function prevenir(quoi, id) {

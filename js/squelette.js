@@ -3,6 +3,7 @@
 
 import { t } from './textes.js';
 import { sur } from './commun.js';
+import { miseEnPageDe } from './mise-en-page.js';
 
 const barre = (largeur) => `<span class="os" style="width:${largeur}%"></span>`;
 const attente = () => `<p class="invisible" role="status">${t('chargement')}</p>`;
@@ -23,6 +24,13 @@ const TITRES = {
 const episodeVide = (style = '') => `<div class="photo" ${style}></div>
   <div class="episode-tete">${barre(35)}${barre(22)}${barre(55)}</div><div class="episode-infos">${barre(95)}${barre(80)}</div>`;
 
+// Une fiche, selon sa mise en page.
+const ficheVide = (nom, mise, image = '') => (mise === 'affiche'
+  ? `<div class="fiche-image">${fondFlou(image)}</div><div class="fiche-haut fiche-dessus"><div><h1>${nom}</h1><p>${barre(45)}</p></div></div>
+    <div class="fiche-panneau">${barre(95)}${barre(90)}${barre(60)}</div>`
+  : `<div class="fiche-haut fiche-cote"><div><h1>${nom}</h1><p>${barre(60)}</p></div><span class="fiche-vignette">${fondFlou(image)}</span></div>
+    ${barre(95)}${barre(90)}${barre(60)}`);
+
 // --- Ce qu'on vient de toucher ---
 
 let apercu = { adresse: '', html: '' };
@@ -35,8 +43,7 @@ export function retenirApercu(lien) {
     const image = lien.querySelector('img');
     const nom = lien.querySelector('.grille-titre, .une-titre')?.textContent.trim();
     if (nom) {
-      html = `<div class="fiche-image">${image?.classList.contains('affiche') ? fondFlou(image.src) : ''}</div>
-        <div class="fiche-haut"><h1>${sur(nom)}</h1><p>${barre(45)}</p></div>${barre(95)}${barre(90)}${barre(60)}`;
+      html = ficheVide(sur(nom), lien.dataset.mise || miseEnPageDe(), image?.classList.contains('affiche') ? image.src : '');
     }
   } else if (/\/episode-\d+$/.test(adresse)) {
     const image = lien.querySelector('img.photo');
@@ -63,7 +70,7 @@ export function squelette(ecran) {
   if (ecran.endsWith('/discussion')) return `<p>${barre(45)}</p>${titre('')}${cartesVides()}`;
   if (debut === 'oeuvre') {
     return /episode/.test(ecran) ? attente() + episodeVide()
-      : `${attente()}<div class="fiche-image"></div><div class="fiche-haut"><h1>${barre(60)}</h1><p>${barre(45)}</p></div>${barre(95)}${barre(90)}`;
+      : attente() + ficheVide(barre(60), miseEnPageDe());
   }
   if (debut === 'profil') return titre('') + lignesVides(4) + grilleVide(3);
   const nom = !suite && TITRES[debut] ? t(TITRES[debut]) : '';

@@ -607,97 +607,32 @@ a.bouton {
   margin: 0;
 }
 
-/* en haut d'une fiche : l'image monte sous l'en-tête, va d'un bord à l'autre et se fond dans la page */
-.fiche-image {
-  position: relative;
-  overflow: hidden;
-  width: calc(100% + 2 * var(--marge));
-  height: min(27rem, 100vw, 64svh);
-  margin: calc(-1 * (61px + var(--marge) + env(safe-area-inset-top))) calc(-1 * var(--marge)) 0;
-  background: var(--couleur-champ);
-}
-
-.fiche-image img,
-.fond-flou {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 25%;
-}
-
-.fond-flou {
-  inset: -2rem;
-  width: auto;
-  height: auto;
-  background: center / cover;
-  filter: blur(1.5rem);
-}
-
-.fiche-image::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 -1px;
-  background: linear-gradient(rgb(17 17 17 / 0.35), transparent 25%, transparent 45%, rgb(17 17 17 / 0.75) 78%, var(--couleur-fond) 97%);
-}
-
-/* le titre est posé sur le bas de l'image */
-.fiche-haut {
-  position: relative;
-  text-align: center;
-}
-
-.fiche-image + .fiche-haut {
-  margin-top: -5.2rem;
-}
+/* --- Une fiche, dans l'une de ses deux mises en page (js/mise-en-page.js) --- */
 
 .fiche-haut h1 {
   margin-bottom: 0.5rem;
-  font-size: clamp(2rem, 10vw, 2.7rem);
   font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  overflow-wrap: anywhere;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 
-.fiche-haut > .lien {
-  margin-top: 0.9rem;
+.fiche-haut p {
+  margin: 0;
+  line-height: 1.35;
 }
 
-.fiche-haut .os {
-  margin-inline: auto;
+.fiche-gestes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 /* une étoile, un rond à cocher, un bouton plein : chacun sa forme */
-.fiche-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  margin-top: 1.4rem;
-}
-
-.fiche-actions a.bouton,
-.fiche-actions .marquer {
-  flex: 1 1 8.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  min-height: 3.3rem;
-  margin: 0;
-  padding: 0.5rem 1rem;
-  border-radius: 2rem;
-}
-
-.fiche-actions .marquer {
-  background: none;
-  color: var(--couleur-texte);
-  box-shadow: inset 0 0 0 1px var(--couleur-bord);
-}
-
-.etoile {
+.etoile,
+.plus {
   flex: none;
   display: grid;
   place-items: center;
@@ -709,6 +644,15 @@ a.bouton {
   color: var(--couleur-texte);
 }
 
+.plus {
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+}
+
+.plus .dessin {
+  stroke-width: 2.2;
+}
+
 .etoile .dessin {
   transition: fill 0.2s, transform 0.35s var(--souple);
 }
@@ -718,39 +662,563 @@ a.bouton {
   transform: scale(1.12);
 }
 
-/* le résumé : quelques lignes, puis « Lire la suite » */
-.resume {
-  margin: 1.6rem 0 0;
-}
-
-.resume .description {
+#vu {
+  width: auto;
   margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3.3rem;
+  padding: 0.5rem 1.1rem 0.5rem 0.9rem;
+  border-radius: 2rem;
+  background: none;
+  color: var(--couleur-texte);
+  box-shadow: inset 0 0 0 1px var(--couleur-bord);
 }
 
-.resume:not(.entier) .description {
+/* « texte en avant » : le titre à gauche, l'affiche qui sort de l'écran à droite */
+.fiche-cote {
+  --vignette: min(9.5rem, 36vw);
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-right: calc(-1 * var(--marge));
+}
+
+.fiche-cote > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.fiche-cote h1 {
+  font-size: clamp(1.05rem, (min(100vw, 28rem) - var(--marge) - 1rem - var(--vignette)) / (var(--mot, 6) * 0.6), 2.9rem);
+}
+
+.fiche-cote .fiche-gestes {
+  margin-top: 1rem;
+}
+
+.fiche-vignette {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: var(--vignette);
+  height: calc(var(--vignette) * 1.5);
+  border-radius: 1.4rem 0 0 1.4rem;
+  background: var(--couleur-champ);
+}
+
+.fiche-vignette img,
+.fiche-image img,
+.fond-flou {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fond-flou {
+  inset: -2rem;
+  width: auto;
+  height: auto;
+  background: center / cover;
+  filter: blur(1.5rem);
+}
+
+/* « affiche en grand » : elle monte sous l'en-tête et va d'un bord à l'autre. Le bas, où est
+   imprimé son titre, continue sous le reste de la page */
+.fiche-image {
+  position: relative;
+  overflow: hidden;
+  width: calc(100% + 2 * var(--marge));
+  height: min(150vw, 42rem, 72svh);
+  margin: calc(-1 * (61px + var(--marge) + env(safe-area-inset-top))) calc(-1 * var(--marge)) 0;
+  background: var(--couleur-champ);
+}
+
+.fiche-image img {
+  height: 142%;
+  object-position: 50% 0;
+}
+
+.fiche-image::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -1px;
+  background: linear-gradient(rgb(17 17 17 / 0.4), transparent 22%, transparent 42%, rgb(17 17 17 / 0.88) 84%);
+}
+
+.fiche-dessus {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.fiche-dessus > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.fiche-dessus h1 {
+  font-size: clamp(1.1rem, (min(100vw, 28rem) - 2 * var(--marge) - 4.3rem) / (var(--mot, 6) * 0.6), 2.9rem);
+}
+
+.fiche-dessus .fiche-gestes {
+  flex-direction: column;
+}
+
+/* le titre est posé sur le bas de l'image, quelle que soit sa hauteur */
+.fiche-image + .fiche-dessus {
+  height: 12rem;
+  margin-top: -14.4rem;
+}
+
+.fiche-image + .fiche-dessus h1,
+.fiche-image + .fiche-dessus p {
+  color: var(--couleur-texte);
+  text-shadow: 0 0 0.4rem rgb(17 17 17 / 0.7), 0 0 1.4rem rgb(17 17 17 / 0.8);
+}
+
+.fiche-image + .fiche-dessus .etoile {
+  background: rgb(17 17 17 / 0.75);
+}
+
+.fiche-panneau {
+  position: relative;
+  margin: 1.4rem calc(-1 * var(--marge)) 0;
+  padding: 1.6rem var(--marge) 0;
+}
+
+.fiche-image ~ .fiche-panneau {
+  margin-top: 0.8rem;
+  border-radius: 1.8rem 1.8rem 0 0;
+  background: var(--couleur-fond);
+}
+
+.fiche-panneau #vu {
+  width: 100%;
+  margin: 1.1rem 0 0.4rem;
+}
+
+/* l'avant-propos */
+.avant-propos .mots {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.37;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.avant-propos:not(.entier) .mots,
+.resume:not(.entier) .mots {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
 
-.resume .lien {
+.signature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
   margin-top: 0.3rem;
 }
 
-#vers-publications {
-  margin-top: 1.5rem;
+.fiche-cote ~ .avant-propos {
+  margin: 1.5rem calc(-1 * var(--marge)) 0;
+  padding: 1.5rem var(--marge) 0.7rem;
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
 }
 
-#vers-publications > .dessin {
-  transform: none;
+.fiche-cote ~ .avant-propos .lien {
+  color: rgb(17 17 17 / 0.7);
+}
+
+/* le résumé : fermé sous l'avant-propos ; sans avant-propos, ses premières lignes à sa place */
+.resume {
+  margin: 1.5rem 0 0;
+}
+
+.fiche-panneau > .resume:first-child {
+  margin-top: 0;
+}
+
+.resume .mots {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.resume-ferme {
+  border-bottom: 1px solid var(--couleur-bord);
+}
+
+.fiche-panneau .resume-ferme {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--couleur-bord);
+}
+
+.resume-ferme summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.6rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.resume-ferme summary::-webkit-details-marker {
+  display: none;
+}
+
+.resume-ferme .dessin {
+  color: var(--couleur-discrete);
+  transition: transform 0.25s var(--souple);
+}
+
+.resume-ferme[open] .dessin {
+  transform: rotate(180deg);
+}
+
+.resume-ferme .description {
+  margin: 0 0 1.2rem;
+}
+
+/* ce que l'administratrice seule voit */
+.fiche-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+  margin: 0.6rem 0 0;
+}
+
+.fiche-admin .lien {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  text-decoration: underline;
+}
+
+/* qui a écrit, combien, et Publier */
+.fiche-suite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 1rem 0 0.6rem;
+}
+
+.fiche-suite a.bouton {
+  width: auto;
+  margin: 0 0 0 auto;
+  padding: 0.75rem 1.4rem;
+  border-radius: 2rem;
+}
+
+.vers-posts {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0;
+  background: none;
+  color: var(--couleur-texte);
+}
+
+.vers-posts .initiales span {
+  border-color: var(--couleur-fond);
+}
+
+/* « Épisodes | Posts » : le trait glisse de l'un à l'autre */
+.onglets {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0.8rem 0 0.4rem;
+  box-shadow: inset 0 -3px var(--couleur-bord);
+}
+
+.onglets button {
+  min-height: 3.2rem;
+  padding: 0.4rem;
+  border-radius: 0;
+  background: none;
+  color: var(--couleur-discrete);
+  font-size: 1.15rem;
+  font-weight: 700;
+  transition: color 0.2s;
+}
+
+.onglets [aria-selected="true"] {
+  color: var(--couleur-texte);
+}
+
+.onglets::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  height: 3px;
+  background: var(--couleur-texte);
+  transition: transform 0.32s var(--souple);
+}
+
+.onglets[data-onglet="posts"]::after {
+  transform: translateX(100%);
+}
+
+[role="tabpanel"] .publications,
+.fiche-panneau .sous-titre + .publications {
+  margin-top: 0;
+}
+
+/* --- Choisir la mise en page --- */
+
+.mises {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.mise {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--couleur-discrete);
+  font-weight: 400;
+}
+
+.mise[aria-pressed="true"] {
+  color: var(--couleur-texte);
+  font-weight: 700;
+}
+
+/* une fiche en tout petit : 1em vaut un centième de sa largeur, environ */
+.mini {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 15.5rem;
+  border-radius: 1rem;
+  background: var(--couleur-champ);
+  color: var(--couleur-texte);
+  font-size: 0.72rem;
+  font-weight: 400;
+  text-align: left;
+  opacity: 0.8;
+  transition: opacity 0.2s, box-shadow 0.2s;
+}
+
+.mise[aria-pressed="true"] .mini {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--couleur-fond), 0 0 0 6px var(--couleur-bouton);
+}
+
+.mini strong {
+  font-size: 1.35rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.mini i {
+  display: block;
+  height: 0.45rem;
+  margin: 0.6rem 0.9rem;
+  border-radius: 1rem;
+  background: var(--couleur-bord);
+}
+
+.mini-mots {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-height: 1.35;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.mini-mots i {
+  margin: 0.45rem 0;
+  opacity: 0.5;
+}
+
+.mini-mots i:last-child {
+  width: 60%;
+}
+
+.mini-tete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 0 0.9rem 0.9rem;
+}
+
+.mini-tete strong {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.mini-tete img,
+.mini-tete b {
+  flex: none;
+  width: 38%;
+  height: 5.6rem;
+  border-radius: 0.6rem 0 0 0.6rem;
+  background: var(--couleur-bord);
+  object-fit: cover;
+}
+
+.mini-texte .mini-mots {
+  padding: 0.7rem 0.9rem 0;
+  border-bottom: 0.7rem solid var(--couleur-bouton);
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+}
+
+.mini-affiche > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.mini-affiche > b {
+  position: absolute;
+  inset: 0 0 30%;
+  background: var(--couleur-bord);
+}
+
+.mini-affiche > strong {
+  position: absolute;
+  right: 0.9rem;
+  bottom: calc(42% + 0.6rem);
+  left: 0.9rem;
+  text-shadow: 0 0 0.3rem rgb(17 17 17), 0 0 0.8rem rgb(17 17 17);
+}
+
+.mini-panneau {
+  position: absolute;
+  inset: 58% 0 0;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem 0.9rem 0 0;
+  background: var(--couleur-champ);
+}
+
+.mini-panneau .mini-mots {
+  -webkit-line-clamp: 3;
+}
+
+.mini-panneau > i {
+  margin-inline: 0;
+}
+
+.mini-onglets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 0.7rem;
+}
+
+.mini-onglets i {
+  height: 2px;
+  margin: 0;
+}
+
+.mini-onglets i:first-child {
+  background: var(--couleur-texte);
+}
+
+.ligne-composee {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ligne-composee img,
+.sans-affiche {
+  flex: none;
+  width: 2.8rem;
+  height: 4.2rem;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+  object-fit: cover;
+}
+
+.ligne-composee strong,
+.ligne-composee .discret {
+  display: block;
+}
+
+.composition label,
+.composition h2 {
+  display: block;
+  margin: 1.4rem 0 0.7rem;
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.composition-titre {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+/* le bloc où elle écrit a la couleur de celui qu'on lira */
+.composition textarea {
+  display: block;
+  width: 100%;
+  padding: 1.1rem 1.2rem;
+  border: none;
+  border-radius: 1rem;
+  overflow: hidden;
+  resize: none;
+  background: var(--couleur-bouton);
+  color: var(--couleur-texte-bouton);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1.4;
+}
+
+.composition textarea::placeholder {
+  color: rgb(17 17 17 / 0.55);
 }
 
 #publications {
   scroll-margin-top: 5rem;
 }
 
-.fiche-haut ~ .saison {
+.fiche-haut ~ .saison,
+[role="tabpanel"] .saison:first-child {
   margin-top: 1rem;
 }
 

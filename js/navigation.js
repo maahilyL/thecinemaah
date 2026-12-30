@@ -65,6 +65,13 @@ export function remplacer(adresse) {
   location.replace(adresse);
 }
 
+// La fenêtre a fini de servir : on retrouve l'écran d'où elle s'est ouverte, remis à jour.
+export function terminer(parent) {
+  if (rang <= 0) { remplacer(parent); return; }
+  refaire = true;
+  history.back();
+}
+
 // Passer à l'épisode d'à côté : le retour ramène à l'écran d'avant, pas à chaque épisode vu en chemin.
 export function changerSurPlace(adresse) {
   remplacement = true;
@@ -79,17 +86,17 @@ export function parentDe(ecran) {
   if (/^(fil|affiche|series|films|autre|watchlist|profil)$/.test(ecran)) return null;
   if (ecran === 'autre/ajouter') return '#/autre';
   if (ecran === 'watchlist/publier') return '#/watchlist';
-  if (/^(publication|oeuvre)\/.+\/(modifier|publier)$/.test(ecran)) return '#/' + ecran.replace(/\/\w+$/, '');
+  if (/^(publication|oeuvre)\/.+\/(modifier|publier|mise-en-page)$/.test(ecran)) return '#/' + ecran.replace(/\/[\w-]+$/, '');
   if (ecran.endsWith('/discussion')) return '#/' + ecran.replace('/discussion', '');
   if (/\/episode-\d+$/.test(ecran)) return '#/' + ecran.replace(/\/episode-\d+$/, '');
   if (ecran.startsWith('oeuvre/')) return '#/affiche';
   if (/^(favoris|enregistres|messages)\//.test(ecran)) return '#/' + ecran.split('/')[0];
-  if (/^(messages|favoris|enregistres|reglages|invites|a-valider)$/.test(ecran)) return '#/profil';
+  if (/^(messages|favoris|enregistres|reglages|invites|a-valider|mises-en-page)$/.test(ecran)) return '#/profil';
   if (ecran === 'a-propos') return '#/reglages';
   return '#/fil';
 }
 
 // Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
-export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|recommander|modifier|ajouter)$/.test(ecran);
+export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|recommander|modifier|ajouter|mise-en-page)$/.test(ecran);
 // Un épisode est une feuille : elle monte du bas et laisse voir l'écran de dessous.
 export const estFeuille = (ecran) => /\/episode-\d+$/.test(ecran);
