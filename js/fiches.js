@@ -7,7 +7,7 @@
 import {
   fichesDeCategorie, chercherFiches, uneFiche, lesEpisodes, unEpisode, retirerFiche,
   publicationsDe, chercherSurTmdb, ajouterFiche, rafraichirFiche, publicationsParEpisode, compterPublications,
-  estFavori, ajouterFavori, retirerFavori, cacherResume,
+  estFavori, ajouterFavori, retirerFavori, cacherResume, masquerCommentaires,
   creerFicheLibre, modifierFicheLibre, envoyerImage, effacerImages
 } from './memoire.js';
 import { t, combien, langueActuelle, dateLisible, momentLisible } from './textes.js';
@@ -18,7 +18,7 @@ import { reduireImage } from './images.js';
 import { poser, immobile, apparaitre } from './passage.js';
 import { chargerMiseEnPage, miseEnPageDe } from './mise-en-page.js';
 import { fondFlou } from './squelette.js';
-import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
+import { blocPublications, sontMasques, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
@@ -503,7 +503,7 @@ function pageTexte(m) {
       ${boutonPublier(m.fiche)}
     </div>
     ${m.episodes}
-    ${blocPublications()}
+    ${m.posts}
     ${m.fin}`;
 }
 
@@ -528,8 +528,8 @@ function pageAffiche(m) {
     <div class="fiche-panneau">
       ${m.nouvelles}${m.avantPropos}${m.resume}${m.vu}${m.pourAdmin}
       ${estSerie ? `<div class="onglets" role="tablist" data-onglet="${m.onglet}">${onglet('episodes', t('episodesTitre'))}${onglet('posts', posts)}</div>
-        ${partie('episodes', m.episodes)}${partie('posts', blocPublications())}`
-        : `<h2 class="sous-titre">${posts}</h2>${blocPublications()}`}
+        ${partie('episodes', m.episodes)}${partie('posts', m.posts)}`
+        : `<h2 class="sous-titre">${posts}</h2>${m.posts}`}
       ${m.fin}
     </div>`;
 }
@@ -559,28 +559,35 @@ const blocAvantPropos = (fiche) => (fiche.avant_propos ? `<section class="avant-
     <div class="signature"><strong>${nomDe(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
   </section>` : '');
 
-// Un résumé caché, pour faire regarder à l'aveugle : les membres n'ont rien à cet endroit.
-// Chez l'administratrice il est là, replié, pour revenir d'un geste.
-const boutonResume = (quoi) => `<button type="button" class="lien" data-resume>${t(quoi.resume_cache ? 'montrerResume' : 'cacherResume')}</button>`;
+// Ce que l'administratrice peut cacher sur une fiche ou un épisode, le temps d'un challenge.
+//   résumé         les membres n'ont rien à cet endroit ; chez elle il est là, replié, pour revenir d'un geste
+//   commentaires   chacun ne voit que les siens, elle voit tout : c'est la base qui trie
+const CACHER = {
+  resume: { colonne: 'resume_cache', oui: 'montrerResume', non: 'cacherResume', envoyer: cacherResume },
+  commentaires: { colonne: 'commentaires_masques', oui: 'montrerCommentaires', non: 'masquerCommentaires', envoyer: masquerCommentaires }
+};
+const boutonCacher = (sorte, quoi) => `<button type="button" class="lien" data-cacher="${sorte}">${
+  t(CACHER[sorte][quoi[CACHER[sorte].colonne] ? 'oui' : 'non'])}</button>`;
 
-function brancherResume(zone, quoi, oeuvreId, episodeId, montrer) {
-  const bouton = zone?.querySelector('[data-resume]');
+// « quoi » : la fiche ou l'épisode. « montrer(caché) » met le reste de la page d'accord.
+function brancherCacher(sorte, zone, quoi, oeuvreId, episodeId, montrer) {
+  const bouton = zone?.querySelector(`[data-cacher="${sorte}"]`);
   if (!bouton) return;
+  const { colonne, oui, non, envoyer } = CACHER[sorte];
   const mettre = (cache) => {
-    quoi.resume_cache = cache;
-    bouton.textContent = t(cache ? 'montrerResume' : 'cacherResume');
-    zone.querySelector('.le-resume').hidden = cache;
-    if (!cache) montrer?.();
+    quoi[colonne] = cache;
+    bouton.textContent = t(cache ? oui : non);
+    montrer(cache);
   };
   // Il change sous le doigt ; en cas de panne, il revient comme avant.
   let enRoute = false;
   bouton.addEventListener('click', async () => {
     if (enRoute) return;
     enRoute = true;
-    const avant = quoi.resume_cache;
+    const avant = quoi[colonne];
     mettre(!avant);
-    try { await cacherResume(oeuvreId, episodeId, !avant); } catch (erreur) {
-      console.warn('résumé', erreur && erreur.message);
+    try { await envoyer(oeuvreId, episodeId, !avant); } catch (erreur) {
+      console.warn(sorte, erreur && erreur.message);
       mettre(avant);
       alert(t('petitProbleme'));
     }
@@ -625,7 +632,7 @@ function dessinerFiche(page, fiche, episodes, autour) {
   if (saisonOuverte && !page.redessine && !page.retour) onglets.delete(fiche.adresse);
 
   const morceaux = {
-    fiche, titre, infos,
+    fiche, titre, infos, posts: blocPublications(fiche, null, page.admin),
     original: fiche.titre_original !== titre && fiche.titre_original,
     etoile: `<button type="button" class="etoile" id="favori">${dessin('etoile')}</button>`,
     vu: estSerie || pasSorti ? '' : `<button type="button" class="marquer" id="vu">${ROND}<span class="marquer-mot"></span></button>`,
@@ -635,7 +642,8 @@ function dessinerFiche(page, fiche, episodes, autour) {
     pourAdmin: page.admin ? `<p class="fiche-admin">
       ${enAttente ? `<a class="lien" href="#/a-valider">${t('aValider')}</a>` : boutonUne('oeuvre/' + fiche.id)}
       <a class="lien" href="#/oeuvre/${sur(fiche.adresse)}/mise-en-page">${t('avantProposEtMise')}</a>
-      ${selonLangue(fiche, 'description') ? boutonResume(fiche) : ''}</p>` : '',
+      ${selonLangue(fiche, 'description') ? boutonCacher('resume', fiche) : ''}
+      ${boutonCacher('commentaires', fiche)}</p>` : '',
     auteurs: auteursDesPosts(ecrits),
     nombre: ecrits.length < 20 ? ecrits.length : '20+',
     onglet: onglets.get(fiche.adresse) || 'episodes',
@@ -654,7 +662,12 @@ function dessinerFiche(page, fiche, episodes, autour) {
   brancherOnglets(fiche);
   brancherSuite('.avant-propos', 'avant-propos/' + fiche.id);
   const mesurer = brancherSuite('.resume', 'resume/' + fiche.id);
-  brancherResume(document.querySelector('#app > .ecran'), fiche, fiche.id, null, mesurer);
+  const ecran = document.querySelector('#app > .ecran');
+  brancherCacher('resume', ecran, fiche, fiche.id, null, (cache) => {
+    ecran.querySelector('.le-resume').hidden = cache;
+    if (!cache) mesurer?.();
+  });
+  brancherCacher('commentaires', ecran, fiche, fiche.id, null, (masques) => { ecran.querySelector('.les-masques').hidden = !masques; });
   document.getElementById('vers-publications')?.addEventListener('click', () =>
     document.getElementById('publications').scrollIntoView({ behavior: immobile() ? 'auto' : 'smooth' }));
 
@@ -760,7 +773,8 @@ function pageEpisode(fiche, episodes, episode, nombre, admin) {
     <div class="episode-infos">
       ${resume && (admin || !episode.resume_cache) ? `<p class="le-resume" ${episode.resume_cache ? 'hidden' : ''}>${sur(resume)}</p>` : ''}
       <p class="discret">${datePrevue(episode.date_diffusion, 'diffuseLe')}</p>
-      ${resume && admin ? `<p class="fiche-admin">${boutonResume(episode)}</p>` : ''}
+      ${admin ? `<p class="fiche-admin">${resume ? boutonCacher('resume', episode) : ''}
+        ${fiche.commentaires_masques ? '' : boutonCacher('commentaires', episode)}</p>` : ''}
     </div>
     <button type="button" class="vers-discussion">${ceuxQuiOntEcrit(auteursDe.get(episode.id), nombre)}</button>`;
 }
@@ -793,7 +807,9 @@ export async function ecranEpisode(page, adresse, saison, numero) {
     else marquerEtDemander(episodes.filter(diffuse), [episode], 'nonSeulement');
   });
 
-  brancherResume(feuille.querySelector('.fenetre-corps:not(.voisine)'), episode, fiche.id, episode.id);
+  const corps = feuille.querySelector('.fenetre-corps:not(.voisine)');
+  brancherCacher('resume', corps, episode, fiche.id, episode.id, (cache) => { corps.querySelector('.le-resume').hidden = cache; });
+  brancherCacher('commentaires', corps, episode, fiche.id, episode.id, () => {});
 
   // Le doigt vers la gauche : l'épisode suivant. Vers la droite : celui d'avant.
   autour = {
@@ -821,8 +837,11 @@ export async function ecranEpisode(page, adresse, saison, numero) {
   }
 
   feuille.querySelectorAll('[data-voisin]').forEach((b) => b.addEventListener('click', () => changerSurPlace(b.dataset.voisin)));
-  feuille.querySelector('.vers-discussion').addEventListener('click', () =>
-    avertirSpoiler(episode, () => { location.hash = niveau(episode) + '/discussion'; }));
+  feuille.querySelector('.vers-discussion').addEventListener('click', () => {
+    const ouvrir = () => { location.hash = niveau(episode) + '/discussion'; };
+    if (rienADevoiler(page, fiche, episode)) ouvrir();
+    else avertirSpoiler(episode, ouvrir);
+  });
 
   // Qui a écrit : leurs noms seulement, jamais leurs mots.
   if (!nombre) return;
@@ -849,6 +868,9 @@ function ceuxQuiOntEcrit(auteurs = [], nombre) {
       ${nombre ? `<span class="discret">${combien(nombre, 'publication')}</span>` : ''}</span>${dessin('bas')}`;
 }
 
+// Les commentaires masqués ne peuvent rien spoiler : un membre n'y trouve que les siens.
+const rienADevoiler = (page, fiche, episode) => !page.admin && sontMasques(fiche, episode);
+
 // Les publications d'un épisode, sur leur propre page.
 export async function ecranDiscussion(page, adresse, saison, numero) {
   const fiche = await uneFiche(adresse);
@@ -861,8 +883,8 @@ export async function ecranDiscussion(page, adresse, saison, numero) {
     <div id="discussion"></div>`)) return;
   const zone = document.getElementById('discussion');
   function montrerDiscussion() {
-    if (!peutLire(episode)) { poserQuestion(zone, episode.id, montrerDiscussion); return null; }
-    zone.innerHTML = boutonPublier(fiche, episode) + blocPublications();
+    if (!peutLire(episode) && !rienADevoiler(page, fiche, episode)) { poserQuestion(zone, episode.id, montrerDiscussion); return null; }
+    zone.innerHTML = boutonPublier(fiche, episode) + blocPublications(fiche, episode, page.admin);
     return remplirPublications(fiche, episode);
   }
   await montrerDiscussion();

@@ -178,7 +178,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
       zone.insertAdjacentHTML('beforeend', html);
       apparaitre([...zone.children].slice(dejaLa));
     } else {
-      poser(zone, html || `<p class="explication">${phraseVide}</p>`);
+      poser(zone, html || (phraseVide ? `<p class="explication">${phraseVide}</p>` : ''));
       if (attendait) apparaitre(zone.children);
     }
     const bouton = zone.querySelector('.plus-anciennes');
@@ -224,13 +224,22 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
 export const boutonPublier = (oeuvre, episode) =>
   `<a class="bouton" href="#/${sur(adresseNiveau(oeuvre, episode))}/publier">${t('publier')}</a>`;
 
+// L'administratrice a masqué les commentaires de l'œuvre entière, ou de cet épisode : la base ne donne
+// plus à chacun que les siens, et tout à elle.
+export const sontMasques = (oeuvre, episode) => Boolean(oeuvre.commentaires_masques || episode?.commentaires_masques);
+
 // La discussion, au bas d'une fiche ou d'un épisode.
-export const blocPublications = () => '<section class="publications"><div id="publications"></div></section>';
+export function blocPublications(oeuvre, episode, admin) {
+  const masques = sontMasques(oeuvre, episode);
+  return `<section class="publications">
+    ${masques || admin ? `<p class="explication les-masques" ${masques ? '' : 'hidden'}>${t(admin ? 'commentairesMasquesAdmin' : 'commentairesMasques')}</p>` : ''}
+    <div id="publications"></div></section>`;
+}
 
 export function remplirPublications(oeuvre, episode) {
   const zone = document.getElementById('publications');
   return zone && remplir(zone, (n, avant) => publicationsDe(oeuvre.id, episode ? episode.id : null, n, avant),
-    false, t('discussionVide'));
+    false, sontMasques(oeuvre, episode) ? '' : t('discussionVide'));
 }
 
 export function remplirEnregistrees(membre, phraseVide) {

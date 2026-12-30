@@ -257,10 +257,13 @@ export const proposerFicheLibre = apresFiche('proposerFicheLibre');
 export const ouvrirFiche = apresFiche('ouvrirFiche');
 export const composerFiche = apresFiche('composerFiche');
 
-export async function cacherResume(oeuvreId, episodeId, cache) {
-  await donnees.cacherResume(oeuvreId, episodeId, cache);
-  retoucher(episodeId ? 'unEpisode' : 'uneFiche', (lu) => (lu && lu.id === (episodeId || oeuvreId) ? { ...lu, resume_cache: cache } : lu));
-}
+// Un choix de l'administratrice sur une fiche, ou sur un épisode si son numéro est donné.
+const reglerFiche = (nom, colonne) => async (oeuvreId, episodeId, oui) => {
+  await donnees[nom](oeuvreId, episodeId, oui);
+  retoucher(episodeId ? 'unEpisode' : 'uneFiche', (lu) => (lu && lu.id === (episodeId || oeuvreId) ? { ...lu, [colonne]: oui } : lu));
+};
+export const cacherResume = reglerFiche('cacherResume', 'resume_cache');
+export const masquerCommentaires = reglerFiche('masquerCommentaires', 'commentaires_masques');
 
 export async function reglerMiseEnPage(laquelle) {
   await donnees.reglerMiseEnPage(laquelle);

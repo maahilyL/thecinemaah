@@ -170,7 +170,7 @@ export async function lesEpisodes(oeuvreId) {
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase
     .from('episodes')
-    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, resume_cache, date_diffusion, photo')
+    .select('id, saison, numero, titre_fr, titre_en, resume_fr, resume_en, resume_cache, commentaires_masques, date_diffusion, photo')
     .eq('oeuvre_id', oeuvreId).eq('saison', saison).eq('numero', numero).maybeSingle();
   if (error) throw error;
   return data;
@@ -232,6 +232,12 @@ export async function composerFiche(id, texte, miseEnPage) {
 // Cache ou montre le résumé d'une œuvre, ou celui d'un épisode si son numéro est donné.
 export async function cacherResume(oeuvreId, episodeId, cache) {
   const { error } = await supabase.rpc('cacher_resume', { fiche: oeuvreId, l_episode: episodeId, cache });
+  if (error) throw error;
+}
+
+// Masque ou montre les commentaires d'une œuvre entière, ou d'un épisode si son numéro est donné.
+export async function masquerCommentaires(oeuvreId, episodeId, masquer) {
+  const { error } = await supabase.rpc('masquer_commentaires', { fiche: oeuvreId, l_episode: episodeId, masquer });
   if (error) throw error;
 }
 
