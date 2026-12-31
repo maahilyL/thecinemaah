@@ -4,7 +4,7 @@
 import { titresDuFil, lesCategories, siConnu } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, dessin } from './commun.js';
-import { ouvrirPlein } from './fenetre.js';
+import { ouvrirPlein, choisirDans } from './fenetre.js';
 
 let choisi = null; // rien : tout ; { chitChat: true } ; { fiche }
 export function oublierFiltre() { choisi = null; }
@@ -13,27 +13,31 @@ export const filtreActuel = () => choisi;
 // Ce qui s'ajoute à la question posée au serveur (voir publicationsDuFil).
 export const choixDuFiltre = (choisi) => (!choisi ? {} : choisi.chitChat ? { chitChat: true } : { oeuvre: choisi.fiche.id });
 
+// Un petit bouton à droite. Quand un filtre est mis, il est plein et dit lequel.
 export function dessinerFiltre(choisi) {
-  const bouton = (cle, texte, allume, suite = '') =>
-    `<button type="button" data-tri="${cle}" aria-pressed="${allume}"><span>${sur(texte)}</span>${suite}</button>`;
-  return bouton('tout', t('filtreTout'), !choisi)
-    + bouton('chit-chat', t('chitChat'), Boolean(choisi?.chitChat))
-    + bouton('titre', choisi?.fiche ? selonLangue(choisi.fiche, 'titre') : t('filtreTitre'), Boolean(choisi?.fiche), dessin('bas'));
+  const nom = choisi?.chitChat ? t('chitChat') : choisi ? selonLangue(choisi.fiche, 'titre') : '';
+  return `<button type="button" class="tri" aria-haspopup="dialog" aria-pressed="${Boolean(choisi)}"
+    aria-label="${sur(t('filtrerLesPosts') + (nom ? ` : ${nom}` : ''))}">${nom ? `<span>${sur(nom)}</span>` : ''}${dessin('filtre')}</button>`;
 }
 
 // « reglages » : ceux du fil (voir publicationsDuFil). « change » : le choix n'est plus le même.
-export function brancherFiltre(zone, reglages, change) {
+export function brancherFiltre(bouton, reglages, change) {
   const mettre = (nouveau) => {
     choisi = nouveau;
-    zone.innerHTML = dessinerFiltre(choisi);
+    const neuf = document.createRange().createContextualFragment(dessinerFiltre(choisi)).firstElementChild;
+    bouton.replaceWith(neuf);
+    brancherFiltre(neuf, reglages, change);
     change();
   };
-  zone.addEventListener('click', (e) => {
-    const cle = e.target.closest('[data-tri]')?.dataset.tri;
+  bouton.addEventListener('click', () => choisirDans(bouton, t('filtrerLesPosts'), [
+    { cle: 'tout', nom: t('filtreTout') },
+    { cle: 'chit-chat', nom: t('chitChat') },
+    { cle: 'titre', nom: t('filtreTitre'), detail: choisi?.fiche && selonLangue(choisi.fiche, 'titre') }
+  ], !choisi ? 'tout' : choisi.chitChat ? 'chit-chat' : 'titre', (cle) => {
     if (cle === 'tout' && choisi) mettre(null);
     if (cle === 'chit-chat' && !choisi?.chitChat) mettre({ chitChat: true });
     if (cle === 'titre') choisirDansLeFil(reglages, (fiche) => mettre({ fiche }));
-  });
+  }));
 }
 
 // Sans accents ni majuscules, pour chercher.

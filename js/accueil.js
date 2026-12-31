@@ -49,7 +49,7 @@ async function dessiner(blocs, admin, filtre = null) {
     if (b.type === 'bienvenue') return `${titreDe(b)}<p class="bienvenue">${t(admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>`;
     if (b.type === 'texte') return `<section class="bloc-home">${titreDe(b)}<p class="texte">${sur(b.texte)}</p></section>`;
     if (b.type === 'posts') {
-      return `${titreDe(b)}<div class="tri" role="group" aria-label="${t('filtrerLesPosts')}">${dessinerFiltre(filtre)}</div>
+      return `<div class="tete-posts">${titreDe(b)}${dessinerFiltre(filtre)}</div>
         <div id="publications"></div>`;
     }
     if (!CARTES[b.type]) return ''; // une sorte de bloc plus récente que cette version de l'appli

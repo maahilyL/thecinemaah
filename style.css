@@ -3245,32 +3245,39 @@ body:has(> .feuille) #retour {
 
 /* --- Le filtre du fil --- */
 
-.tri {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-}
-
-.tri button {
+.tete-posts {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.tete-posts .sous-titre {
   min-width: 0;
-  max-width: 100%;
+  margin: 0;
+}
+
+.tri {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 70%;
   min-height: 44px;
-  padding: 0.5rem 1rem;
+  margin-right: -0.6rem; /* le dessin s'aligne sur le bord des posts */
+  margin-left: auto;
+  padding: 0 0.6rem;
   border-radius: 2rem;
   background: none;
-  box-shadow: inset 0 0 0 1px var(--couleur-bord);
-  color: var(--couleur-discrete);
+  color: inherit;
   font-size: 0.95rem;
   font-weight: 600;
 }
 
-.tri [aria-pressed="true"] {
+.tri[aria-pressed="true"] {
+  margin-right: 0;
+  padding: 0 0.9rem;
   background: var(--couleur-bouton);
-  box-shadow: none;
   color: var(--couleur-texte-bouton);
 }
 
@@ -3282,8 +3289,8 @@ body:has(> .feuille) #retour {
 
 .tri .dessin {
   flex: none;
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .titres-du-fil {
