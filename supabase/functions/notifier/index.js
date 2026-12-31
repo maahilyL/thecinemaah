@@ -245,9 +245,9 @@ function raison(m, { elle, p, publiee, mentions, favoris, important }) {
   return (important || veut(publiee ? m.notif_maah_posts : m.notif_maah_commentaires, favoris.has(m.id))) && 'titre';
 }
 
-// Les fiches dont parle ce texte : la sienne, ou celles des titres d'une publication de la Waatchlist.
+// Les fiches dont parle ce texte : la sienne, ou celles des titres et des fiches d'une publication de la Waatchlist.
 const fichesDe = (p) => (p.oeuvre_id ? [p.oeuvre_id]
-  : (p.blocs || []).flatMap((b) => b.titres || []).map((x) => x.oeuvre_id).filter(estNumero));
+  : (p.blocs || []).flatMap((b) => [...(b.titres || []), b]).map((x) => x.oeuvre_id).filter(estNumero));
 
 async function prevenirDeLEcrit(moi, auteur, p, quoi, mentions, important) {
   const fiches = fichesDe(p);

@@ -191,6 +191,16 @@ export async function episodesDeSaison(oeuvreId, saison) {
   return data;
 }
 
+// Les fiches et les épisodes montrés dans une publication de la Waatchlist, avec leurs résumés.
+export async function fichesMontrees(ids, idsEpisodes) {
+  const [oeuvres, episodes] = await Promise.all([
+    supabase.from('oeuvres').select(`${POUR_LISTE}, photo, description_fr, description_en, resume_cache`).in('id', ids),
+    idsEpisodes.length ? supabase.from('episodes').select(POUR_EPISODE).in('id', idsEpisodes) : { data: [] }
+  ]);
+  if (oeuvres.error || episodes.error) throw oeuvres.error || episodes.error;
+  return { oeuvres: await avecImages(oeuvres.data), episodes: episodes.data };
+}
+
 // Un seul épisode, avec son résumé, ou null s'il n'existe pas.
 export async function unEpisode(oeuvreId, saison, numero) {
   const { data, error } = await supabase

@@ -220,6 +220,7 @@ export const lesCategories = retenir('lesCategories');
 export const fichesDeCategorie = retenir('fichesDeCategorie');
 export const dernieresFiches = retenir('dernieresFiches');
 export const lesFiches = retenir('lesFiches');
+export const fichesMontrees = retenir('fichesMontrees');
 export const fichesDesTitres = retenir('fichesDesTitres');
 export const uneFiche = retenir('uneFiche');
 export const lesEpisodes = retenir('lesEpisodes');
@@ -334,7 +335,7 @@ export async function retirerFiche(fiche) {
   await donnees.retirerFiche(fiche);
   ['fichesDeCategorie', 'dernieresFiches', 'fichesComposees', 'favorisDe', 'fichesAValider', 'chercherFiches'].forEach((nom) =>
     retoucher(nom, (liste) => liste.filter((f) => f.id !== fiche.id)));
-  oublier('uneFiche', 'laUne', ...LISTES);
+  oublier('uneFiche', 'fichesMontrees', 'laUne', ...LISTES);
 }
 
 // Une fiche de plus, ou une fiche changée : les recherches et sa page sont à refaire.
@@ -358,6 +359,7 @@ const corrigerFiche = (oeuvreId, episodeId, choix) => retoucher(episodeId ? 'unE
 export async function cacherResume(oeuvreId, episodeId, cache) {
   await donnees.cacherResume(oeuvreId, episodeId, cache);
   corrigerFiche(oeuvreId, episodeId, { resume_cache: cache });
+  oublier('fichesMontrees');
 }
 
 export async function masquerCommentaires(oeuvreId, episodeId, masquer) {

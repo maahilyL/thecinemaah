@@ -4,7 +4,7 @@
 import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, connaitre } from './commun.js';
-import { imagesDe } from './blocs.js';
+import { imagesDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
 import { nomNature } from './nature.js';
 import { poser } from './passage.js';
 import { miseEnPageDe } from './mise-en-page.js';
@@ -73,6 +73,8 @@ function imageDePublication(p, adresses) {
   const sienne = !p.episodes && adresses.get(imagesDe(p).find((c) => adresses.has(c)));
   if (sienne) return sienne;
   if (p.oeuvres) return imageDeFiche(p.oeuvres, adresses);
+  const montree = p.blocs.find((b) => b.type === 'fiche');
+  if (montree) return imageDeBlocFiche(montree);
   const titres = p.blocs.flatMap((b) => (b.type === 'carrousel' ? b.titres : []));
   return deTmdb(titres.map((x) => selonLangue(x, 'affiche')).find(Boolean), 'w500');
 }
@@ -117,7 +119,9 @@ async function composer() {
   connaitre(liste.map((u) => u.oeuvres || u.publications.oeuvres));
   const [adresses] = await Promise.all([
     adressesImages([...new Set(liste.flatMap(imagesDeLUne).filter(Boolean))]),
-    outils.chargerPseudos(liste.map((u) => u.publications?.auteur))
+    outils.chargerPseudos(liste.map((u) => u.publications?.auteur)),
+    // Pour l'image d'une publication qui montre une fiche.
+    chargerFiches(liste.map((u) => ({ blocs: u.publications?.blocs?.filter((b) => b.type === 'fiche') }))).catch((erreur) => console.warn('une', erreur && erreur.message))
   ]);
   return { version, html: liste.map((u) => carte(u, adresses, outils.nomDe)).join('') };
 }

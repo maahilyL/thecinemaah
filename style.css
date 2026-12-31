@@ -2038,6 +2038,59 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   margin-top: 0.5rem;
 }
 
+/* une fiche dans une publication : sa photo va d'un bord à l'autre de l'écran */
+.fiche-montree {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.fiche-montree img {
+  align-self: stretch;
+  aspect-ratio: 16 / 9;
+  margin: 0 calc(-1 * var(--marge)) 0.5rem;
+  object-fit: cover;
+  object-position: center 8%;
+  background: var(--couleur-champ);
+}
+
+.fiche-montree-dessus {
+  color: var(--couleur-discrete);
+}
+
+.fiche-montree strong {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.fiche-montree-resume {
+  display: -webkit-box;
+  margin-top: 0.2rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+.bloc:last-child .fiche-montree {
+  margin-bottom: 0.5rem;
+}
+
+.bloc .fiche-montree + .bouton-favori {
+  margin-top: 0.9rem;
+}
+
+.apercu-fiche .bloc {
+  margin-top: 0;
+}
+
+.apercu-fiche .fiche-montree img {
+  margin-inline: -1rem; /* jusqu'au bord du cadre */
+}
+
 /* les affiches qu'on fait défiler avec le doigt, jusqu'au bord de l'écran */
 .carrousel {
   list-style: none;

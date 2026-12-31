@@ -11,7 +11,9 @@ import { sur, selonLangue, introuvable, affiche, interrupteurImportant } from '.
 import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
-import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo } from './blocs.js';
+import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
+import { choisirTitre, choisirEpisode } from './publier.js';
+import { pilule } from './fenetre.js';
 import { remplir, formulairePseudo } from './publications.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
@@ -30,13 +32,20 @@ const IMAGES_MAX = 4; // par bloc
 const SORTES = {
   texte: { nom: 'blocTexte', vide: () => ({ type: 'texte', texte: '' }) },
   carrousel: { nom: 'blocCarrousel', vide: () => ({ type: 'carrousel', titres: [] }) },
+  fiche: { nom: 'blocFiche' }, // le bloc arrive une fois le titre choisi
   extrait: { nom: 'blocExtrait', vide: () => ({ type: 'extrait', texte: '', source: '' }) },
   images: { nom: 'blocImages', vide: () => ({ type: 'images', images: [] }) },
   video: { nom: 'blocVideo', vide: () => ({ type: 'video', lien: '' }) }
 };
 
 // Ce qu'il y a dans un bloc. Rien : il ne sera pas publié.
-const contenuDe = (b) => (b.texte || b.lien || '').trim() || b.titres?.length || b.images?.length;
+const contenuDe = (b) => (b.texte || b.lien || '').trim() || b.titres?.length || b.images?.length || b.oeuvre_id;
+
+// Le bloc d'une fiche. Le titre et l'image restent dedans, au cas où la fiche serait retirée.
+const blocFiche = (f, e) => ({
+  type: 'fiche', oeuvre_id: f.id, episode_id: e?.id || null, saison: e?.saison ?? null, numero: e?.numero ?? null,
+  titre_fr: f.titre_fr, titre_en: f.titre_en, affiche_fr: f.affiche_fr, affiche_en: f.affiche_en, photo: f.photo || null
+});
 
 let compteur = 0;
 
@@ -191,13 +200,17 @@ export async function ecranComposer(page, id) {
     zone.querySelector('.sortes').addEventListener('click', (e) => {
       const bouton = e.target.closest('[data-sorte]');
       if (!bouton) return;
-      const bloc = SORTES[bouton.dataset.sorte].vide();
+      if (bouton.dataset.sorte === 'fiche') choisirTitre(page, 'choisirTitre', (fiche) => ajouterBloc(blocFiche(fiche)));
+      else ajouterBloc(SORTES[bouton.dataset.sorte].vide());
+    });
+
+    function ajouterBloc(bloc) {
       etat.blocs.push(bloc);
       noter();
       dessinerListe();
       cadres.get(bloc).scrollIntoView({ block: 'center' });
       cadres.get(bloc).querySelector('textarea, input:not([type=file])')?.focus({ preventScroll: true });
-    });
+    }
 
     // Un champ de texte relié à une case du bloc.
     function champ(place, bloc, cas, etiquette, max, lignes) {
@@ -230,6 +243,45 @@ export async function ecranComposer(page, id) {
 
     const REMPLIR = {
       texte(bloc, place) { champ(place, bloc, 'texte', t('tonTexte'), 50000, 6); },
+
+      // La fiche comme elle sera montrée, sous les deux choix : le titre, et l'épisode pour une série.
+      fiche(bloc, place) {
+        const choix = element('<div class="pilules"></div>');
+        const vue = element('<div class="apercu-fiche" inert></div>');
+        place.append(choix, vue);
+        let serie = null; // la fiche choisie, si c'est une série
+        let tour = 0;
+
+        const changer = (fiche, episode) => {
+          Object.assign(bloc, blocFiche(fiche, episode));
+          noter();
+          dessiner();
+        };
+        async function dessiner() {
+          const monTour = ++tour;
+          let fiche = null;
+          try {
+            await chargerFiches([{ blocs: [bloc] }]);
+            fiche = ficheMontree(bloc.oeuvre_id);
+          } catch (erreur) {
+            console.warn('fiche', erreur && erreur.message);
+            message.textContent = t('petitProbleme');
+          }
+          if (monTour !== tour) return; // un autre choix entre-temps
+          serie = fiche?.categorie === 'series' ? fiche : null;
+          choix.innerHTML = pilule('titre', selonLangue(bloc, 'titre'))
+            + (serie ? pilule('episode', bloc.episode_id ? `${t('saison')} ${bloc.saison}, ${t('episode').toLowerCase()} ${bloc.numero}` : t('touteLaSerie')) : '');
+          vue.innerHTML = dessinerBlocs([bloc], adresses, true);
+        }
+        choix.addEventListener('click', (e) => {
+          const bouton = e.target.closest('[data-pilule]');
+          if (bouton?.dataset.pilule === 'titre') choisirTitre(page, 'choisirTitre', (fiche) => changer(fiche));
+          if (bouton?.dataset.pilule === 'episode') {
+            choisirEpisode(bouton, serie, bloc.episode_id && { id: bloc.episode_id, saison: bloc.saison }, (episode) => changer(serie, episode));
+          }
+        });
+        dessiner();
+      },
 
       extrait(bloc, place) {
         champ(place, bloc, 'texte', t('blocExtrait'), 10000, 3);

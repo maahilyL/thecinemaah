@@ -137,7 +137,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     ajuster();
 
     function changerTitre(suite) {
-      choisirTitre(page, recommande, (fiche) => {
+      choisirTitre(page, recommande ? 'queRecommander' : 'surQuoi', (fiche) => {
         if (!oeuvre || oeuvre.id !== fiche.id) episode = null;
         oeuvre = fiche;
         message.textContent = '';
@@ -196,8 +196,8 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
 
 // Les affiches des fiches, et une recherche. Un titre sans fiche se prend dans TMDB,
 // ou s'écrit à la main (livre, expo, podcast…).
-function choisirTitre(page, recommander, choisi) {
-  const volet = ouvrirPlein(t(recommander ? 'queRecommander' : 'surQuoi'), `
+export function choisirTitre(page, question, choisi) {
+  const volet = ouvrirPlein(t(question), `
     ${champRecherche()}
     <div class="sans-recherche">${grilleVide()}</div>`);
   const { zone } = volet;
@@ -280,7 +280,7 @@ function choisirTitre(page, recommander, choisi) {
 }
 
 // Toute la série, ou un épisode précis.
-async function choisirEpisode(bouton, oeuvre, actuel, choisi) {
+export async function choisirEpisode(bouton, oeuvre, actuel, choisi) {
   const volet = ouvrirPres(bouton, selonLangue(oeuvre, 'titre'), `
     <button type="button" class="choix" data-episode="">${t('touteLaSerie')}</button>
     <div class="saisons"><p class="explication">${t('chargement')}</p></div>`);
