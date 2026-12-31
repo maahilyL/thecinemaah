@@ -53,7 +53,7 @@ const TRAITS = {
   image: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4 4.500 4"/>',
   lien: '<path d="M10 14a4 4 0 006 .5l3-3a4 4 0 00-5.700-5.700L12 7M14 10a4 4 0 00-6-.5l-3 3a4 4 0 005.700 5.700L12 17"/>',
   lire: '<path d="M8 5.500v13l10.500-6.500z"/>',
-  filtre: '<path d="M4 5h16l-6.200 7.500V19.500l-3.600-2v-5z"/>',
+  filtre: '<path d="M4 7h16M7 12h10M10 17h4"/>',
   bas: '<path d="M7 10l5 5 5-5"/>',
   croix: '<path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/>',
   coche: '<path d="M6 12.500l4 4 8-9"/>',
