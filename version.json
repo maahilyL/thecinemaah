@@ -1,5 +1,5 @@
 {
-  "version": "dd7e80050565",
+  "version": "8eca8606aed6",
   "fichiers": [
     "./",
     "index.html",
@@ -16,7 +16,6 @@
     "js/composer-home.js",
     "js/compteur.js",
     "js/donnees.js",
-    "js/essai-video.js",
     "js/favoris.js",
     "js/fenetre.js",
     "js/fiches.js",
@@ -49,6 +48,7 @@
     "js/une.js",
     "js/valider.js",
     "js/videos.js",
+    "js/vocal.js",
     "js/vus.js",
     "js/watchlist.js"
   ]

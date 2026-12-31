@@ -40,8 +40,7 @@ export async function ecranProfil(page) {
       <ul class="liste">${ligne('a-valider', avecNombre('aValider'))}
         ${ligne('fil/composer', t('composerHome'))}
         ${ligne('mises-en-page', t('miseEnPage'))}
-        ${ligne('invites', t('invites'))}
-        ${ligne('essai-video', t('essaiTitre'))}</ul>
+        ${ligne('invites', t('invites'))}</ul>
     </section>` : ''}
     <ul class="liste liens-profil">
       ${ligne('messages', avecNombre('messagerie', 'messages'))}

@@ -1,11 +1,12 @@
 // Les blocs d'une publication de la Watchlist : comment les lire et les montrer.
-//   texte, carrousel (des titres qu'on fait défiler), fiche (un film, une série ou un épisode), extrait, images, video
+//   texte, carrousel (des titres qu'on fait défiler), fiche (un film, une série ou un épisode), extrait, images, video, vocal
 // L'écran pour les composer est dans watchlist.js.
 
 import { lesFiches, fichesMontrees, lesquellesFavorites, ajouterFavori, retirerFavori } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, affiche, repere, connaitre } from './commun.js';
 import { nomNature } from './nature.js';
+import { lesVocaux } from './vocal.js';
 import { lireLien, lecteurVideo, apercuVideo, texteEtVideos } from './videos.js';
 
 // --- Les images ---
@@ -31,6 +32,11 @@ export const imagesDesBlocs = (blocs) => blocs.flatMap((b) => {
 
 // Toutes les images d'une publication, qu'elle soit faite de blocs ou non.
 export const imagesDe = (p) => (p.blocs ? imagesDesBlocs(p.blocs) : p.images);
+
+// Ses vocaux, et tous ses fichiers.
+export const vocauxDe = (p) => (p.blocs ? p.blocs.filter((b) => b.type === 'vocal' && b.vocal).map((b) => b.vocal) : p.medias || []);
+export const fichiersDe = (p) => [...imagesDe(p), ...vocauxDe(p)];
+export const fichiersDesBlocs = (blocs) => fichiersDe({ blocs });
 
 // Un brouillon de la Watchlist est gardé sous forme de texte. Vide ou illisible : null.
 export function lireBrouillonDeBlocs(texte) {
@@ -175,6 +181,7 @@ export function dessinerBlocs(blocs, adresses, court, sansMedias) {
       return `<ul class="carrousel">${b.titres.map((x) => unTitre(x, adresses, !court)).join('')}</ul>`;
     }
     if (b.type === 'fiche') return uneFicheMontree(b, !court);
+    if (b.type === 'vocal') return lesVocaux([b.vocal]);
     if (b.type === 'video') {
       if (!court) return lecteurVideo(b.lien);
       const v = lireLien(b.lien);

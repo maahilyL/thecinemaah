@@ -3,15 +3,16 @@
 
 import {
   publicationsWatchlist, unePublication, publierBlocs, modifierBlocs, prevenir,
-  envoyerImage, effacerImages, adressesImages,
+  envoyerImage, envoyerVocal, effacerImages, adressesImages,
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
-import { sur, selonLangue, introuvable, affiche, interrupteurImportant } from './commun.js';
+import { sur, selonLangue, introuvable, affiche, dessin, interrupteurImportant } from './commun.js';
 import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
+import { brancherEnregistreur, garderLocal } from './vocal.js';
 import { remplacer } from './navigation.js';
-import { imagesDesBlocs, lireBrouillonDeBlocs, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
+import { fichiersDesBlocs, lireBrouillonDeBlocs, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
 import { lireLien, lecteurVideo } from './videos.js';
 import { choisirTitre, choisirEpisode } from './publier.js';
 import { pilule, pilulePlace, choisirPlace } from './fenetre.js';
@@ -37,11 +38,12 @@ const SORTES = {
   fiche: { nom: 'blocFiche' }, // le bloc arrive une fois le titre choisi
   extrait: { nom: 'blocExtrait', vide: () => ({ type: 'extrait', texte: '', source: '' }) },
   images: { nom: 'blocImages', vide: () => ({ type: 'images', images: [] }) },
-  video: { nom: 'blocVideo', vide: () => ({ type: 'video', lien: '' }) }
+  video: { nom: 'blocVideo', vide: () => ({ type: 'video', lien: '' }) },
+  vocal: { nom: 'vocal', vide: () => ({ type: 'vocal', vocal: '' }) }
 };
 
 // Ce qu'il y a dans un bloc. Rien : il ne sera pas publié.
-const contenuDe = (b) => (b.texte || b.lien || '').trim() || b.titres?.length || b.images?.length || b.oeuvre_id;
+const contenuDe = (b) => (b.texte || b.lien || b.vocal || '').trim() || b.titres?.length || b.images?.length || b.oeuvre_id;
 
 // Le bloc d'une fiche. Le titre et l'image restent dedans, au cas où la fiche serait retirée.
 const blocFiche = (f, e) => ({
@@ -80,11 +82,11 @@ export async function ecranComposer(page, id) {
   const etat = brouillon || { titre: publiee?.titre || '', blocs: structuredClone(publiee?.blocs || []) };
   // Une nouvelle publication va dans le fil, sauf si Home y montre les posts sans la Waatchlist.
   if (!id) etat.place ||= (await homeActuelle()).some((b) => b.sans_waatchlist) ? 'ailleurs' : 'fil';
-  const enLigne = new Set(publiee ? imagesDesBlocs(publiee.blocs) : []);
+  const enLigne = new Set(publiee ? fichiersDesBlocs(publiee.blocs) : []);
   const titresDuDepart = etat.blocs.flatMap((b) => b.titres || []);
   // Les fiches qui existent déjà pour ces titres : « series/136315 » → numéro de la fiche.
   const [adresses, fiches] = await Promise.all([
-    adressesImages(imagesDesBlocs(etat.blocs)), fichesDesTitres(titresDuDepart)
+    adressesImages(fichiersDesBlocs(etat.blocs)), fichesDesTitres(titresDuDepart)
   ]);
 
   if (!page.montrer(`
@@ -199,7 +201,7 @@ export async function ecranComposer(page, id) {
       cadre.querySelector('[data-descendre]').addEventListener('click', () => deplacer(1));
       cadre.querySelector('[data-retirer]').addEventListener('click', () => {
         if (contenuDe(bloc) && !confirm(t('confirmerRetraitBloc'))) return;
-        jeterImages(imagesDesBlocs([bloc]));
+        jeterImages(fichiersDesBlocs([bloc]));
         etat.blocs.splice(etat.blocs.indexOf(bloc), 1);
         cadres.delete(bloc);
         noter();
@@ -328,6 +330,34 @@ export async function ecranComposer(page, id) {
           }
         }));
         dessiner();
+      },
+
+      // Rangé dès qu'il est enregistré, comme les images : le brouillon le retrouve.
+      vocal(bloc, place) {
+        const zoneVocal = element('<div class="vocal-prepare"></div>');
+        const bouton = element(`<button type="button" class="ajout-image">${dessin('micro')}<span>${t('enregistrerVocal')}</span></button>`);
+        place.append(zoneVocal, bouton);
+        let occupe = false;
+        const enregistreur = brancherEnregistreur(zoneVocal, bouton, {
+          lire: () => bloc.vocal,
+          garder: async (fichier) => {
+            const chemin = await envoyerVocal(fichier, page.moi.id);
+            // Partie ailleurs, ou bloc retiré, pendant l'envoi.
+            if (!zone.isConnected || !etat.blocs.includes(bloc)) { effacerImages([chemin]); return; }
+            garderLocal(chemin, fichier);
+            jeterImages([bloc.vocal]);
+            bloc.vocal = chemin;
+            noter();
+          },
+          retirer: () => { jeterImages([bloc.vocal]); bloc.vocal = ''; noter(); },
+          change: () => {
+            const maintenant = Boolean(enregistreur?.enregistre);
+            if (maintenant === occupe) return;
+            occupe = maintenant;
+            enPreparation += occupe ? 1 : -1;
+            envoyer.disabled = enPreparation > 0;
+          }
+        });
       },
 
       video(bloc, place) {
@@ -541,7 +571,7 @@ export async function ecranComposer(page, id) {
         else numero = await publierBlocs(nom, blocs, etat.place);
         finirBrouillon(cle);
         if (id) {
-          const gardees = new Set(imagesDesBlocs(blocs));
+          const gardees = new Set(fichiersDesBlocs(blocs));
           const retirees = [...enLigne].filter((c) => !gardees.has(c));
           if (retirees.length) effacerImages(retirees).catch((erreur) => console.warn('image', erreur && erreur.message));
         } else prevenir('publication', numero, Boolean(etat.important));
@@ -556,7 +586,7 @@ export async function ecranComposer(page, id) {
 
     document.getElementById('abandonner')?.addEventListener('click', () => {
       if (modifie && !confirm(t('confirmerAbandon'))) return;
-      jeterImages(imagesDesBlocs(etat.blocs));
+      jeterImages(fichiersDesBlocs(etat.blocs));
       finirBrouillon(cle);
       remplacer('#/publication/' + id);
     });

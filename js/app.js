@@ -16,7 +16,6 @@
 //   #/messages, #/messages/…       la messagerie : une conversation par membre
 //   #/invites                      les invités et leurs pseudos (pour M)
 //   #/fil/composer                composer Home (pour M)
-//   #/essai-video                  provisoire : essayer le micro et la caméra (pour M)
 //   #/mises-en-page                la mise en page des fiches (pour M)
 //   #/publication/12               une publication et ses commentaires
 //   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
@@ -44,7 +43,7 @@ import {
   demanderCode, verifierCode, connexionActuelle, maFiche, seDeconnecter,
   enregistrerLangue, lesCategories, lesReglages, laUne, publicationsDuFil, supposerRole,
   fichesDeCategorie, publicationsWatchlist, favorisDe, membresAvecFavoris, mesVus, mesRangements, lireBrouillon, dernieresFiches,
-  ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout, reprendre, noterMoi, lesPseudos
+  balayerMedias, ouvrirCarnet, fermerCarnet, verifier, preparer, oublierTout, reprendre, noterMoi, lesPseudos
 } from './memoire.js';
 import { t, langueActuelle, changerLangue } from './textes.js';
 import {
@@ -61,7 +60,6 @@ import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
 import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
 import { ecranFavoris, ecranEnregistres } from './favoris.js';
-import { ecranEssaiVideo } from './essai-video.js';
 import { ecranProfil, ecranReglages, ecranInvites } from './profil.js';
 import { chargerNouveautes, dessinerPoint, oublierNouveautes, ecranNotifications } from './nouveautes.js';
 import { ecranReglagesNotifications } from './reglages-notifications.js';
@@ -261,7 +259,7 @@ function ongletDe(ecran) {
   if (/^(affiche|oeuvre)(\/|$)/.test(ecran) || categories.some((c) => ecran.split('/')[0] === c.cle)) return 'affiche';
   if (ecran.startsWith('watchlist')) return 'watchlist';
   if (/^(rechercher|notifications)$/.test(ecran)) return '';
-  if (/^(profil|messages|reglages|invites|a-valider|mises-en-page|essai-video|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
+  if (/^(profil|messages|reglages|invites|a-valider|mises-en-page|favoris|enregistres|a-propos)(\/|$)/.test(ecran)) return 'profil';
   return 'home';
 }
 
@@ -399,7 +397,6 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'reglages/notifications') return ecranReglagesNotifications(page);
   if (ecran === 'reglages') return ecranReglages(page, { changerDeLangue, deconnecter });
   if (ecran === 'invites') return ecranInvites(page);
-  if (ecran === 'essai-video') return moi.role === 'administratrice' ? ecranEssaiVideo(page) : introuvable(page);
   if (ecran === 'mises-en-page') return ecranMises(page);
   if (ecran === 'watchlist') return ecranWatchlist(page);
   if (ecran === 'watchlist/publier') return ecranComposer(page);
@@ -803,6 +800,11 @@ function regarderNouveautes() {
   ]);
 }
 setInterval(regarderNouveautes, 60000);
+
+// Un peu après l'ouverture, quand tout est affiché : les vocaux qui ne servent plus libèrent leur place.
+setTimeout(() => {
+  if (moi?.role === 'administratrice') balayerMedias().catch((erreur) => console.warn('ménage', erreur && erreur.message));
+}, 20000);
 document.addEventListener('visibilitychange', regarderNouveautes);
 
 // Les brouillons pas encore envoyés partent quand on quitte l'appli ou qu'on y revient.

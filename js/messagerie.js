@@ -16,6 +16,7 @@ import { poser } from './passage.js';
 import { lesImages } from './blocs.js';
 import { texteEtVideos } from './videos.js';
 import { imagesEnCours, oublierImages } from './images.js';
+import { lesVocaux, vocauxEnCours, oublierVocaux } from './vocal.js';
 import { choisirDans } from './fenetre.js';
 import { chargerPseudos, nomDe, connu, formulairePseudo, formulaireTexte } from './publications.js';
 import { portrait } from './portraits.js';
@@ -63,7 +64,7 @@ async function ecranConversation(page, avec) {
   // Les adresses des images et les pseudos, seulement quand il y a du nouveau.
   const preparer = async (liste) => {
     [adresses] = await Promise.all([
-      adressesImages(liste.flatMap((m) => m.images)),
+      adressesImages(liste.flatMap((m) => [...m.images, ...(m.medias || [])])),
       chargerPseudos([avec, ...liste.flatMap((m) => [m.auteur, m.publication_auteur])])
     ]);
     return liste;
@@ -97,7 +98,7 @@ async function ecranConversation(page, avec) {
     return `<article class="bulle ${mien ? 'bulle-mienne' : ''}">
       ${contexte(m)}
       ${m.texte ? `<div class="texte-du-post">${texteEtVideos(m.texte)}</div>` : ''}
-      ${lesImages(m.images, adresses)}
+      ${lesImages(m.images, adresses)}${lesVocaux(m.medias)}
       <p class="bulle-bas"><span class="invisible">${mien ? t('toi') : nomDe(m.auteur)}</span>
         <span class="discret">${momentLisible(m.quand)}${m.modifie ? ` (${t('modifie')})` : ''}${m.lu ? ` · ${t('lu')}` : ''}</span>
         ${mien && m.sorte === 'message' ? `<button type="button" class="bulle-plus" data-message="${m.id}" aria-label="${t('modifierOuSupprimer')}">⋯</button>` : ''}</p>
@@ -148,12 +149,15 @@ async function ecranConversation(page, avec) {
   function formulaire() {
     formulaireTexte(zone, {
       etiquetteChamp: t('tonMessage'), bouton: t('envoyer'), max: 5000, lignes: 2, valeur: brouillon,
-      images: imagesEnCours(cleBrouillon),
+      images: imagesEnCours(cleBrouillon), vocaux: vocauxEnCours(cleBrouillon),
       frappe: (v) => noterBrouillon(cleBrouillon, v),
       action: async (texte) => {
-        prevenir('message', await envoyerMessage(avec, texte, { images: imagesEnCours(cleBrouillon) }));
+        prevenir('message', await envoyerMessage(avec, texte, {
+          images: imagesEnCours(cleBrouillon), vocaux: vocauxEnCours(cleBrouillon)
+        }));
         finirBrouillon(cleBrouillon);
         oublierImages(cleBrouillon);
+        oublierVocaux(cleBrouillon);
         brouillon = '';
         formulaire();
         // Le message est parti : si la liste ne se recharge pas, elle le fera au tour suivant.
@@ -172,7 +176,7 @@ async function ecranConversation(page, avec) {
     const finir = () => { zone.hidden = false; dessiner(); };
     formulaireTexte(texte, {
       etiquetteChamp: t('tonMessage'), bouton: t('enregistrer'), max: 5000, lignes: 3, valeur: m.texte,
-      videPermis: m.images.length > 0,
+      videPermis: m.images.length > 0 || m.medias?.length > 0,
       annuler: finir,
       action: async (nouveau) => {
         if (nouveau !== m.texte) {
@@ -210,7 +214,7 @@ async function ecranConversation(page, avec) {
     ], '', async (choix) => {
       if (choix === 'modifier') { modifier(bouton.closest('.bulle'), m); return; }
       try {
-        await supprimerMessage(m.id, m.images);
+        await supprimerMessage(m.id, [...m.images, ...(m.medias || [])]);
         await recharger(false);
       } catch (erreur) {
         console.warn('supprimer', erreur && erreur.message);

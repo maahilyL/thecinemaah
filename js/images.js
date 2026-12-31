@@ -53,12 +53,17 @@ export function imagesEnCours(cle) {
 }
 export const oublierImages = (cle) => (cle ? enCours.delete(cle) : enCours.clear());
 
-export const champImages = () => `<div class="apercus"></div>
-  <label class="ajout-image">${dessin('image')}<span>${t('ajouterImages')}</span>
-    <input type="file" accept="image/*" multiple>
-  </label>`;
+// Ce qu'on peut joindre à un texte : des images et un vocal, ou seulement un vocal.
+export const champMedias = ({ images = true, vocal = true } = {}) => `${images ? '<div class="apercus"></div>' : ''}
+  ${vocal ? '<div class="vocal-prepare"></div>' : ''}
+  <div class="ajouts">
+    ${images ? `<label class="ajout-image">${dessin('image')}<span>${t('ajouterImages')}</span>
+      <input type="file" accept="image/*" multiple>
+    </label>` : ''}
+    ${vocal ? `<button type="button" class="ajout-image" data-enregistrer>${dessin('micro')}<span>${t('vocal')}</span></button>` : ''}
+  </div>`;
 
-// Fait marcher ce champ dans un formulaire. « change » est appelé à chaque changement ;
+// Fait marcher les images de ce champ dans un formulaire. « change » est appelé à chaque changement ;
 // « enPreparation » dit si une photo est encore en train d'être réduite.
 export function brancherImages(form, images, change = () => {}) {
   const choix = form.querySelector('.ajout-image input');

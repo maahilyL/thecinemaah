@@ -2935,6 +2935,13 @@ body:has(> .feuille) #retour {
   color: var(--couleur-discrete);
 }
 
+/* ce qu'on peut joindre à son texte */
+.ajouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
 .ajout-image {
   position: relative;
   display: inline-flex;
@@ -3281,40 +3288,6 @@ body:has(> .feuille) #retour {
 
 .place-du-post {
   margin-top: 1rem;
-}
-
-/* --- Provisoire : l'essai du micro et de la caméra --- */
-
-.essai {
-  margin-top: 2.2rem;
-}
-
-.essai h2 {
-  margin-bottom: 0.7rem;
-}
-
-.essai video {
-  display: block;
-  width: 100%;
-  max-height: 70vh;
-  margin-bottom: 0.8rem;
-  border-radius: 0.8rem;
-  background: #000;
-}
-
-.essai audio {
-  display: block;
-  width: 100%;
-  margin-bottom: 0.8rem;
-}
-
-.essai .miroir {
-  transform: scaleX(-1);
-}
-
-.essai [role="status"] {
-  min-height: 1.4em;
-  margin-top: 0.6rem;
 }
 
 /* --- Les sondages --- */
@@ -3783,4 +3756,110 @@ label.lien {
 #app .une-carte img[src*="i.ytimg.com"] {
   aspect-ratio: 16 / 9;
   object-position: center;
+}
+
+/* --- Les vocaux --- */
+
+button.ajout-image {
+  padding: 0;
+  background: none;
+  font-weight: 400;
+}
+
+.ajout-image[hidden],
+.apercus:empty,
+.vocal-prepare:empty {
+  display: none;
+}
+
+.ajouts .ajout-image {
+  font-size: 0.95rem;
+}
+
+.vocal {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: 24rem;
+  margin-top: 0.8rem;
+}
+
+.vocal .vocal-jouer {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.vocal .dessin {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.vocal-temps,
+.enregistrement-temps {
+  flex: none;
+  min-width: 2.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vocal input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.vocal input::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: linear-gradient(to right, var(--couleur-texte) var(--fait, 0%), color-mix(in srgb, var(--couleur-texte) 28%, transparent) var(--fait, 0%));
+}
+
+.vocal input::-webkit-slider-thumb {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: -0.325rem;
+  border-radius: 50%;
+  background: var(--couleur-texte);
+  -webkit-appearance: none;
+}
+
+.enregistrement {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.enregistrement button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0 auto;
+}
+
+.point-rouge {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--couleur-signal);
+  animation: respirer 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes respirer {
+  to { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .point-rouge { animation: none; }
 }

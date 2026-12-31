@@ -224,9 +224,9 @@ export async function retirerFiche({ id, image }) {
   const images = image ? [image] : [];
   for (let debut = 0; ; debut += 1000) {
     const { data, error } = await supabase
-      .from('publications').select('images').eq('oeuvre_id', id).order('id').range(debut, debut + 999);
+      .from('publications').select('images, medias, commentaires(medias)').eq('oeuvre_id', id).order('id').range(debut, debut + 999);
     if (error) throw error;
-    images.push(...data.flatMap((p) => p.images));
+    images.push(...data.flatMap((p) => [...p.images, ...p.medias, ...p.commentaires.flatMap((c) => c.medias)]));
     if (data.length < 1000) break;
   }
   const { error } = await supabase.from('oeuvres').delete().eq('id', id);
@@ -330,7 +330,7 @@ export async function proposerFicheLibre({ titre, genre }) {
 
 export async function fichesAValider() {
   const { data, error } = await supabase.from('oeuvres')
-    .select(`${POUR_LISTE}, publications!inner(id, auteur, texte, images, recommandation, prive, creee_le, episodes(saison, numero))`)
+    .select(`${POUR_LISTE}, publications!inner(id, auteur, texte, images, medias, recommandation, prive, creee_le, episodes(saison, numero))`)
     .eq('etat', 'en_attente').order('id').order('id', { referencedTable: 'publications' });
   if (error) throw error;
   return avecImages(data);
@@ -339,7 +339,7 @@ export async function fichesAValider() {
 // Les Chit chat des membres : des posts sans œuvre, qui attendent aussi.
 export async function chitChatsAValider() {
   const { data, error } = await supabase.from('publications')
-    .select('id, auteur, texte, images, creee_le')
+    .select('id, auteur, texte, images, medias, creee_le')
     .eq('en_attente', true).is('oeuvre_id', null).order('id');
   if (error) throw error;
   return data;
@@ -473,19 +473,19 @@ export async function corrigerPseudo(id, pseudo) {
 export async function retirerMembre(id) {
   // Sa conversation est effacée avec lui : ses images aussi, et sa photo.
   const [messages, membre] = await Promise.all([
-    supabase.from('messages').select('images').eq('membre', id),
+    supabase.from('messages').select('images, medias').eq('membre', id),
     supabase.from('membres').select('photo').eq('id', id).maybeSingle()
   ]);
   if (messages.error) throw messages.error;
   const { error } = await supabase.rpc('retirer_membre', { qui: id });
   if (error) throw error;
-  await effacerImages([...messages.data.flatMap((x) => x.images), membre.data?.photo].filter(Boolean));
+  await effacerImages([...messages.data.flatMap((x) => [...x.images, ...x.medias]), membre.data?.photo].filter(Boolean));
 }
 
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque, place, choix, sondage_ferme_le,
+const POUR_PUBLICATION = `id, auteur, texte, images, medias, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque, place, choix, sondage_ferme_le,
   oeuvres(id, adresse, categorie, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -507,7 +507,7 @@ async function lirePublications(requete, combien, avant) {
 //                                   et ce qui la cite dans la Waatchlist
 export async function publicationsDuFil(combien, avant, choix) {
   let requete = supabase.from('publications')
-    .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le), une(id)')
+    .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, medias, cree_le), une(id)')
     .order('activite_le', { ascending: false }).order('id', { ascending: false }).limit(combien)
     .order('id', { ascending: false, referencedTable: 'dernier' }).limit(1, { referencedTable: 'dernier' });
   // Ce qui attend l'administratrice est dans « À valider », pas dans son fil.
@@ -575,21 +575,48 @@ export async function envoyerImage(image, dossier) {
   return chemin;
 }
 
-// Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
-// Sans œuvre, c'est un Chit chat, ou un sondage s'il a des réponses (« choix »).
-export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false, place = null, choix = null }) {
+// Range un vocal et donne son chemin. Il est dans un autre rangement que les images ; c'est la fin
+// de son nom qui le dit (voir rangementDe).
+export async function envoyerVocal(vocal, dossier) {
+  const chemin = `${dossier}/${vocal.nom}`;
+  const { error } = await supabase.storage.from('medias')
+    .upload(chemin, vocal, { contentType: vocal.type, cacheControl: '31536000' });
+  // Déjà rangé : la réponse du premier envoi s'était perdue.
+  if (error && !/exists/i.test(error.message)) throw error;
+  return chemin;
+}
+
+// Range tout ce qui accompagne un texte, puis enregistre. En cas de panne, rien d'inutile ne reste.
+async function avecFichiers({ images = [], vocaux = [] }, dossierImages, enregistrer) {
   const chemins = [];
+  const ranger = async (liste, envoyer) => {
+    const siens = [];
+    for (const fichier of liste) {
+      siens.push(await envoyer(fichier));
+      chemins.push(siens.at(-1));
+    }
+    return siens;
+  };
   try {
-    for (const image of images) chemins.push(await envoyerImage(image, dossier));
+    return await enregistrer({
+      images: await ranger(images, (i) => envoyerImage(i, dossierImages)), medias: await ranger(vocaux, (v) => envoyerVocal(v, monId))
+    });
+  } catch (erreur) {
+    await effacerImages(chemins);
+    throw erreur;
+  }
+}
+
+// Envoie d'abord les images et le vocal, puis enregistre la publication. Donne son numéro.
+// Sans œuvre, c'est un Chit chat, ou un sondage s'il a des réponses (« choix »).
+export async function publier({ oeuvreId, episodeId, texte, images, vocaux, dossier, recommandation = false, prive = false, place = null, choix = null }) {
+  return avecFichiers({ images, vocaux }, dossier, async (fichiers) => {
     const { data, error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive, place, ...(choix && { choix }) })
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, ...fichiers, recommandation, prive, place, ...(choix && { choix }) })
       .select('id').single();
     if (error) throw error;
     return data.id;
-  } catch (erreur) {
-    await effacerImages(chemins); // ne pas laisser d'images qui ne servent à rien
-    throw erreur;
-  }
+  });
 }
 
 // Donne ce qui a changé : un Chit chat modifié par un membre attend de nouveau.
@@ -631,7 +658,7 @@ export async function fermerSondage(id, fermer) {
 
 // Ce qu'il faut pour une carte, à la une ou dans une sélection de Home.
 const FICHE_EN_CARTE = POUR_LISTE + ', photo';
-const POST_EN_CARTE = `id, auteur, texte, images, titre, blocs, choix, recommandation,
+const POST_EN_CARTE = `id, auteur, texte, images, medias, titre, blocs, choix, recommandation,
   oeuvres(${FICHE_EN_CARTE}), episodes(id, saison, numero, date_diffusion)`;
 
 // La dernière mise à la une en premier. Une fiche ou une publication, jamais les deux.
@@ -734,7 +761,12 @@ export async function chercherApercu(lien) {
   return data;
 }
 
-// --- Les images : rangement privé, on demande des adresses valables une heure ---
+// --- Les images et les vocaux : rangements privés, on demande des adresses valables une heure ---
+// Tout ce qui dit « images » ci-dessous vaut aussi pour les vocaux.
+
+const rangementDe = (chemin) => (/\.(m4a|webm)$/.test(chemin) ? 'medias' : 'images');
+const parRangement = (chemins) => ['images', 'medias']
+  .map((r) => [r, chemins.filter((c) => rangementDe(c) === r)]).filter(([, siens]) => siens.length);
 
 // Les adresses déjà données resservent pendant 50 minutes : la même adresse, c'est une
 // image que le téléphone n'a pas à télécharger une deuxième fois.
@@ -753,11 +785,13 @@ export async function adressesImages(chemins) {
   const maintenant = Date.now();
   const manquantes = [...new Set(chemins)].filter((c) => !(adressesDonnees.get(c)?.jusqua > maintenant));
   if (manquantes.length) {
-    const { data, error } = await supabase.storage.from('images').createSignedUrls(manquantes, 3600);
-    if (error) console.warn('images', error.message); // le texte reste lisible sans les images
-    else for (const i of data) {
-      if (i.signedUrl) adressesDonnees.set(i.path, { adresse: i.signedUrl, jusqua: maintenant + 50 * 60 * 1000 });
-    }
+    await Promise.all(parRangement(manquantes).map(async ([rangement, siens]) => {
+      const { data, error } = await supabase.storage.from(rangement).createSignedUrls(siens, 3600);
+      if (error) console.warn(rangement, error.message); // le texte reste lisible sans les images
+      else for (const i of data) {
+        if (i.signedUrl) adressesDonnees.set(i.path, { adresse: i.signedUrl, jusqua: maintenant + 50 * 60 * 1000 });
+      }
+    }));
   }
   return new Map(chemins.filter((c) => adressesDonnees.get(c)?.jusqua > maintenant)
     .map((c) => [c, adressesDonnees.get(c).adresse]));
@@ -765,27 +799,38 @@ export async function adressesImages(chemins) {
 
 export async function effacerImages(chemins) {
   for (let i = 0; i < chemins.length; i += 100) {
-    const { error } = await supabase.storage.from('images').remove(chemins.slice(i, i + 100));
-    if (error) console.warn('images pas effacées', error.message);
+    for (const [rangement, siens] of parRangement(chemins.slice(i, i + 100))) {
+      const { error } = await supabase.storage.from(rangement).remove(siens);
+      if (error) console.warn(rangement, 'pas effacés', error.message);
+    }
   }
+}
+
+// Les vocaux qui ne servent plus à rien (voir medias_inutiles, 046_vocaux.sql). Pour l'administratrice.
+export async function balayerMedias() {
+  const { data, error } = await supabase.rpc('medias_inutiles');
+  if (error) throw error;
+  await effacerImages(data);
 }
 
 // --- Les commentaires ---
 
 export async function commentairesDe(publicationId) {
   const { data, error } = await supabase
-    .from('commentaires').select('id, auteur, texte, cree_le, modifie_le, masque')
+    .from('commentaires').select('id, auteur, texte, medias, cree_le, modifie_le, masque')
     .eq('publication_id', publicationId).order('id');
   if (error) throw error;
   return data;
 }
 
 // Donne le numéro du nouveau commentaire.
-export async function commenter(publicationId, texte) {
-  const { data, error } = await supabase.from('commentaires')
-    .insert({ publication_id: publicationId, texte }).select('id').single();
-  if (error) throw error;
-  return data.id;
+export async function commenter(publicationId, texte, vocaux) {
+  return avecFichiers({ vocaux }, monId, async ({ medias }) => {
+    const { data, error } = await supabase.from('commentaires')
+      .insert({ publication_id: publicationId, texte, medias }).select('id').single();
+    if (error) throw error;
+    return data.id;
+  });
 }
 
 export async function modifierCommentaire(id, texte) {
@@ -793,9 +838,10 @@ export async function modifierCommentaire(id, texte) {
   if (error) throw error;
 }
 
-export async function supprimerCommentaire(id) {
+export async function supprimerCommentaire(id, medias = []) {
   const { error } = await supabase.from('commentaires').delete().eq('id', id);
   if (error) throw error;
+  await effacerImages(medias);
 }
 
 // --- Les brouillons : chacun ne peut lire que les siens ---
@@ -1060,19 +1106,14 @@ export async function lusPar(avec) {
 }
 
 // « membre » : la conversation. « publicationId » : la publication à laquelle on répond en privé.
-// Envoie d'abord les images, dans le rangement privé. Donne le numéro du nouveau message.
-export async function envoyerMessage(membre, texte, { publicationId = null, images = [] } = {}) {
-  const chemins = [];
-  try {
-    for (const image of images) chemins.push(await envoyerImage(image, monId + '/prive'));
+// Envoie d'abord les images, dans le rangement privé, et le vocal. Donne le numéro du nouveau message.
+export async function envoyerMessage(membre, texte, { publicationId = null, images, vocaux } = {}) {
+  return avecFichiers({ images, vocaux }, monId + '/prive', async (fichiers) => {
     const { data, error } = await supabase.from('messages')
-      .insert({ membre, texte, publication_id: publicationId, images: chemins }).select('id').single();
+      .insert({ membre, texte, publication_id: publicationId, ...fichiers }).select('id').single();
     if (error) throw error;
     return data.id;
-  } catch (erreur) {
-    await effacerImages(chemins);
-    throw erreur;
-  }
+  });
 }
 
 export async function modifierMessage(id, texte) {

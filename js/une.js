@@ -5,7 +5,8 @@
 import { dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, connaitre, repere } from './commun.js';
-import { imagesDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
+import { nomDuVocal } from './vocal.js';
+import { imagesDe, vocauxDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
 import { decouper, enClair, lireLien } from './videos.js';
 import { nomNature } from './nature.js';
 import { miseEnPageDe } from './mise-en-page.js';
@@ -110,12 +111,12 @@ function contenuDe(u, adresses, nomDe) {
   const p = u.publications;
   const base = { lien: 'publication/' + p.id, risque: lienAvecRisque(p), image: imageDePublication(p, adresses) };
   if (p.blocs) {
-    return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte };
+    return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte || nomDuVocal(vocauxDe(p)) };
   }
   const ou = !p.oeuvres ? t(p.choix ? 'sondage' : 'chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
-  const texte = p.episodes ? '' : enClair(p.texte);
+  const texte = p.episodes ? '' : enClair(p.texte) || nomDuVocal(p.medias);
   return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) + (p.recommandation ? ` ${t('recommande')}` : '') };
 }
 

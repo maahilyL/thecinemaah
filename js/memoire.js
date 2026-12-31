@@ -482,7 +482,7 @@ export async function retirerMembre(id) {
 export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
   compterPublications, rafraichirFiche, inviter, creerInvitation, supprimerInvitation, invitationValable, accepterInvitation, envoyerImage, modifierBlocs, retrouverLien, lireApercus, chercherApercu,
-  adressesImages, adresseGardee, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
+  adressesImages, adresseGardee, effacerImages, envoyerVocal, balayerMedias, commenter, modifierCommentaire, supprimerCommentaire,
   reglerFavorisVisibles, reglerNotifications, choisirNotification, mettreEnPause, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage
 } from './donnees.js';

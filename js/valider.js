@@ -8,7 +8,8 @@ import {
 } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
-import { lesImages } from './blocs.js';
+import { lesImages, fichiersDe } from './blocs.js';
+import { lesVocaux } from './vocal.js';
 import { texteEtVideos } from './videos.js';
 import { nomNature } from './nature.js';
 import { compter } from './compteur.js';
@@ -30,7 +31,7 @@ export async function ecranAValider(page) {
   const [fiches, chitChats] = await Promise.all([fichesAValider(), chitChatsAValider()]);
   const publications = [...fiches.flatMap((f) => f.publications), ...chitChats];
   const [adresses] = await Promise.all([
-    adressesImages(publications.flatMap((p) => p.images)),
+    adressesImages(publications.flatMap(fichiersDe)),
     chargerPseudos(publications.map((p) => p.auteur))
   ]);
   nombre = fiches.length + chitChats.length;
@@ -38,7 +39,7 @@ export async function ecranAValider(page) {
       ${signature(p, p.creee_le)}${audience(p)}
       ${p.episodes ? `<p class="discret">${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}</p>` : ''}
       ${texteEtVideos(p.texte)}
-      ${lesImages(p.images, adresses)}</div>`;
+      ${lesImages(p.images, adresses)}${lesVocaux(p.medias)}</div>`;
   const choix = (oui) => `<p class="actions">
       <button type="button" data-ouvrir>${t(oui)}</button>
       <button type="button" class="lien" data-refuser>${t('refuser')}</button></p>
@@ -72,7 +73,7 @@ export async function ecranAValider(page) {
       : t('confirmerRefus').replace('{titre}', () => selonLangue(fiche, 'titre')))) return;
     ligne.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try {
-      if (refuser) await (chitChat ? supprimerPublication(chitChat.id, chitChat.images) : retirerFiche(fiche));
+      if (refuser) await (chitChat ? supprimerPublication(chitChat.id, fichiersDe(chitChat)) : retirerFiche(fiche));
       else {
         await (chitChat ? validerChitChat(chitChat.id, chitChat.texte) : ouvrirFiche(fiche.id));
         // Ceux que ces posts mentionnent ne pouvaient pas les lire avant.
