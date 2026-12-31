@@ -16,6 +16,7 @@ import { grille, montrerPosts, parSaison, champRecherche, brancherRecherche } fr
 import { champNature, brancherNature } from './nature.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
+import { oublierFiltre } from './filtre.js';
 import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
@@ -190,6 +191,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
         oublierImages(cle);
         prevenir('publication', nouvelle, important);
         if (chitChat) {
+          oublierFiltre(); // son Chit chat doit se voir en arrivant dans Home
           if (form.isConnected) remplacer('#/fil');
           return;
         }

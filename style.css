@@ -3240,3 +3240,64 @@ body:has(> .feuille) #retour {
 .place-du-post {
   margin-top: 1rem;
 }
+
+/* --- Le filtre du fil --- */
+
+.tri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.tri button {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 2rem;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--couleur-bord);
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.tri [aria-pressed="true"] {
+  background: var(--couleur-bouton);
+  box-shadow: none;
+  color: var(--couleur-texte-bouton);
+}
+
+.tri span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tri .dessin {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.titres-du-fil {
+  margin-top: 1rem;
+}
+
+/* à la place des images, tant qu'on ne les a pas demandées */
+.voir-images {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  margin-top: 0.6rem;
+  padding: 0;
+  background: none;
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  font-weight: 400;
+}

@@ -25,6 +25,14 @@ const TEXTES = {
     bienvenue: 'Bienvenue.',
     bienvenueAdministratrice: 'Bienvenue, administratrice.',
     filVide: "Le fil est vide pour l'instant.",
+    filtrerLesPosts: 'Filtrer les posts',
+    filtreTout: 'Tout',
+    filtreTitre: 'Série ou film',
+    filtreQuelTitre: 'Les posts sur…',
+    filtreRienTrouve: 'Aucun post sur ce titre',
+    filtreAucunTitre: "Aucun titre n'a de post pour l'instant.",
+    voirLImage: "Voir l'image",
+    voirLesImages: 'Voir les {n} images',
     seDeconnecter: 'Se déconnecter',
 
     // la barre du bas (noms choisis par M)
@@ -415,6 +423,14 @@ const TEXTES = {
     bienvenue: 'Welcome.',
     bienvenueAdministratrice: 'Welcome, host.',
     filVide: 'The feed is empty for now.',
+    filtrerLesPosts: 'Filter posts',
+    filtreTout: 'All',
+    filtreTitre: 'Series or film',
+    filtreQuelTitre: 'Posts about…',
+    filtreRienTrouve: 'No posts about this title',
+    filtreAucunTitre: 'No title has any posts yet.',
+    voirLImage: 'Show the image',
+    voirLesImages: 'Show the {n} images',
     seDeconnecter: 'Sign out',
 
     // bottom bar (names chosen by M)

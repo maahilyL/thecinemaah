@@ -51,6 +51,7 @@ import {
 } from './fiches.js';
 import { ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
 import { ecranFil } from './accueil.js';
+import { oublierFiltre } from './filtre.js';
 import { ecranComposerHome } from './composer-home.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
 import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
@@ -323,6 +324,7 @@ async function deconnecter() {
   compter('aValider', 0);
   compter('messages', 0);
   oublierRecherches();
+  oublierFiltre();
   moi = null;
   aller('connexion');
 }

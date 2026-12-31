@@ -130,7 +130,7 @@ export function oublierTout() {
 // --- La copie sur le téléphone ---
 
 const PAS_SUR_LE_TELEPHONE = new Set(['conversation', 'mesConversations', 'lusPar', 'lireBrouillon', 'lesMembres',
-  'lesInvitations', 'fichesAValider', 'chitChatsAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
+  'lesInvitations', 'titresDuFil', 'fichesAValider', 'chitChatsAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
 // Une nouvelle version de l'appli ne relit pas la copie d'une ancienne : les réponses ont pu changer de forme.
 const VERSION = localStorage.getItem('version');
 const UN_MOIS = 30 * 24 * 60 * 60 * 1000;
@@ -233,6 +233,7 @@ export const lesPseudos = retenir('lesPseudos');
 export const lesMembres = retenir('lesMembres');
 export const lesInvitations = retenir('lesInvitations');
 export const publicationsDuFil = retenir('publicationsDuFil');
+export const titresDuFil = retenir('titresDuFil');
 export const publicationsDe = retenir('publicationsDe');
 export const unePublication = retenir('unePublication');
 export const publicationsWatchlist = retenir('publicationsWatchlist');

@@ -11,9 +11,10 @@
 import { lesReglages, laUne, lesChoisis, publicationsWatchlist, publicationsDuFil } from './memoire.js';
 import { t } from './textes.js';
 import { sur, surveiller } from './commun.js';
-import { chargerPseudos, nomDe, remplir, LOT } from './publications.js';
+import { chargerPseudos, nomDe, remplir, oublierSuite, LOT } from './publications.js';
 import { lesCartes, apresLaUne } from './une.js';
 import { poser } from './passage.js';
+import { dessinerFiltre, brancherFiltre, choixDuFiltre, filtreActuel } from './filtre.js';
 
 // Tant que rien n'est composé.
 const DEPART = [{ type: 'bienvenue' }, { type: 'une', forme: 'grand' }, { type: 'posts' }];
@@ -42,12 +43,15 @@ async function cartesDe(bloc) {
 const titreDe = (b) => (b.titre ? `<h2 class="sous-titre">${sur(b.titre)}</h2>` : '');
 
 // Donne la page, et le contenu de chaque bloc de cartes pour savoir plus tard s'il a changé.
-async function dessiner(blocs, admin) {
+async function dessiner(blocs, admin, filtre = null) {
   const cartes = await Promise.all(blocs.map((b) => (CARTES[b.type] ? cartesDe(b) : null)));
   const html = blocs.map((b, i) => {
     if (b.type === 'bienvenue') return `${titreDe(b)}<p class="bienvenue">${t(admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>`;
     if (b.type === 'texte') return `<section class="bloc-home">${titreDe(b)}<p class="texte">${sur(b.texte)}</p></section>`;
-    if (b.type === 'posts') return `${titreDe(b)}<div id="publications"></div>`;
+    if (b.type === 'posts') {
+      return `${titreDe(b)}<div class="tri" role="group" aria-label="${t('filtrerLesPosts')}">${dessinerFiltre(filtre)}</div>
+        <div id="publications"></div>`;
+    }
     if (!CARTES[b.type]) return ''; // une sorte de bloc plus récente que cette version de l'appli
     // Sans rien dedans, son titre ne se montre pas non plus.
     return `<section class="bloc-home" data-bloc-home="${i}" ${cartes[i] ? '' : 'hidden'}>${titreDe(b)}
@@ -56,11 +60,15 @@ async function dessiner(blocs, admin) {
   return { html, cartes };
 }
 
+// Ce qui est à la une est aussi dans le fil quand Home n'a pas de bloc pour le montrer.
+const avecUne = (blocs) => !blocs.some((b) => b.type === 'une');
+
 // Ce que montre le bloc des derniers posts.
-const postsDe = (blocs) => {
+const postsDe = (blocs, filtre = null) => {
   const choix = {
-    ...(!blocs.some((b) => b.type === 'une') && { avecUne: true }),
-    ...(blocs.find((b) => b.type === 'posts')?.sans_waatchlist && { sansWaatchlist: true })
+    ...(avecUne(blocs) && { avecUne: true }),
+    ...(blocs.find((b) => b.type === 'posts')?.sans_waatchlist && { sansWaatchlist: true }),
+    ...choixDuFiltre(filtre)
   };
   return (n, avant) => publicationsDuFil(n, avant, Object.keys(choix).length ? choix : null);
 };
@@ -94,14 +102,26 @@ export async function ecranFil(page) {
     return structuredClone(DEPART);
   });
   const blocs = await reglages;
-  if (blocs.some((b) => b.type === 'posts')) postsDe(blocs)(LOT).catch(() => {});
-  const { html, cartes } = await dessiner(blocs, page.admin);
+  if (blocs.some((b) => b.type === 'posts')) postsDe(blocs, filtreActuel())(LOT).catch(() => {});
+  const { html, cartes } = await dessiner(blocs, page.admin, filtreActuel());
   if (!page.montrer(`
     ${page.admin ? `<a class="composer-home" href="#/fil/composer">${t('composerHome')}</a>` : ''}
     ${html}`)) return;
   montree = { blocs, cartes, actualiser: () => page.actualiser() };
   const posts = document.querySelector('#app #publications');
-  if (posts) await remplir(posts, postsDe(blocs), true, t('filVide'), rafraichir);
+  // Avec un filtre, les images attendent qu'on les demande.
+  const montrer = (ou, filtre = filtreActuel()) =>
+    remplir(ou, postsDe(blocs, filtre), true, t(filtre ? 'rienIci' : 'filVide'), rafraichir, Boolean(filtre));
+  const tri = document.querySelector('#app .tri');
+  if (tri) brancherFiltre(tri, avecUne(blocs), () => {
+    // Une zone neuve : une réponse en retard du choix d'avant n'y arrivera pas.
+    const nouvelle = document.createElement('div');
+    nouvelle.id = 'publications';
+    document.querySelector('#app #publications').replaceWith(nouvelle);
+    oublierSuite();
+    montrer(nouvelle);
+  });
+  if (posts) await montrer(posts);
   else surveiller(document.querySelector('#app > .ecran-fil'), rafraichir);
 }
 
@@ -113,5 +133,6 @@ export async function apercuHome(zone, blocs, admin) {
   const posts = zone.querySelector('#publications');
   if (!posts) return;
   posts.id = 'apercu-publications';
+  zone.querySelector('.tri').inert = true;
   await remplir(posts, postsDe(blocs), true, t('filVide'));
 }

@@ -130,7 +130,12 @@ function sansDevoiler(p) {
     <span class="discret">${momentLisible(p.creee_le)}</span></p>${attente(p)}`;
 }
 
-function carte(p, adresses, avecEtiquette) {
+// Dans le fil filtré, les images ne se chargent que si on les demande. Celles déjà demandées restent là.
+const imagesVoulues = new Set();
+const boutonImages = (p) => `<button type="button" class="voir-images" data-voir-images="${p.id}">${dessin('image')}
+  <span>${p.images.length > 1 ? t('voirLesImages').replace('{n}', p.images.length) : t('voirLImage')}</span></button>`;
+
+function carte(p, adresses, avecEtiquette, imagesDemandees) {
   const n = p.commentaires[0]?.count || 0;
   return `<article class="publication">
     ${avecEtiquette && aCacher(p) ? sansDevoiler(p) : `
@@ -138,7 +143,7 @@ function carte(p, adresses, avecEtiquette) {
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses) : ''}
     ${p.texte ? `<p class="texte texte-court">${avecMentions(p.texte)}</p>` : ''}
-    ${lesImages(p.images, adresses)}
+    ${imagesDemandees && p.images.length && !imagesVoulues.has(p.id) ? boutonImages(p) : lesImages(p.images, adresses)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
@@ -157,18 +162,20 @@ export function oublierSuite() { delete suites[location.hash]; }
 
 // Remplit une zone avec des publications, un bouton pour voir les plus anciennes,
 // et la garde à jour tant qu'elle est à l'écran. « aussi » : à rafraîchir en même temps.
-export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
+// « imagesDemandees » : un bouton à la place des images.
+export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, imagesDemandees = false) {
   let affiche = ''; // ce qui est montré, pour savoir si quelque chose a changé
   let ancienneOuverte = false;
   let suite = null; // montre les plus anciennes
   const ici = location.hash;
+  const images = new Map(); // celles de chaque publication montrée
 
   async function dessiner(liste, avant) {
     connaitre(liste.map((p) => p.oeuvres));
     // « Enregistré » ou pas : on n'attend pas cette réponse pour montrer les textes.
     const boutons = chargerGardees(liste.map((p) => p.id));
     const [adresses] = await Promise.all([
-      adressesImages(liste.flatMap(imagesDe)),
+      adressesImages(liste.filter((p) => !imagesDemandees || p.blocs || imagesVoulues.has(p.id)).flatMap(imagesDe)),
       chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
       chargerBoutonsUne(),
@@ -179,7 +186,8 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
     else {
       affiche = JSON.stringify(liste);
     }
-    const html = liste.map((p) => carte(p, adresses, avecEtiquette)).join('')
+    liste.forEach((p) => images.set(p.id, p.images));
+    const html = liste.map((p) => carte(p, adresses, avecEtiquette, imagesDemandees)).join('')
       + (liste.length === LOT ? `<button type="button" class="lien plus-anciennes">${t('plusAnciennes')}</button>` : '');
     const attendait = zone.querySelector('.os');
     if (avant) {
@@ -216,7 +224,22 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
   zone.addEventListener('click', (e) => {
     const bouton = e.target.closest('[data-garder]');
     if (bouton) basculerGarde(bouton);
+    const voir = e.target.closest('[data-voir-images]');
+    if (voir) montrerImages(voir);
   });
+  async function montrerImages(bouton) {
+    const id = Number(bouton.dataset.voirImages);
+    bouton.disabled = true;
+    try {
+      const adresses = await adressesImages(images.get(id));
+      imagesVoulues.add(id);
+      bouton.outerHTML = lesImages(images.get(id), adresses);
+    } catch (erreur) {
+      console.warn('images', erreur && erreur.message);
+      bouton.disabled = false;
+      alert(t('petitProbleme'));
+    }
+  }
   if (!zone.children.length) zone.innerHTML = cartesVides();
   // Demandés en même temps que les publications, pour ne pas attendre deux fois.
   for (const avance of [chargerBoutonsUne(), chargerVus()]) avance.catch(() => {});
@@ -227,6 +250,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi) {
     console.warn('publications', erreur && erreur.message);
     zone.innerHTML = `<p class="explication">${t('petitProbleme')}</p>`;
   }
+  if (!zone.isConnected) return; // un autre choix du filtre a pris la place entre-temps
   surveiller(zone, async () => {
     // Ne pas faire bouger la page de quelqu'un qui est en train de lire plus bas.
     if (ancienneOuverte || zone.getBoundingClientRect().top < -50) return;
