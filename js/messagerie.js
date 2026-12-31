@@ -14,6 +14,7 @@ import { sur, selonLangue, introuvable, surveiller } from './commun.js';
 import { compter } from './compteur.js';
 import { poser } from './passage.js';
 import { lesImages } from './blocs.js';
+import { texteEtVideos } from './videos.js';
 import { imagesEnCours, oublierImages } from './images.js';
 import { choisirDans } from './fenetre.js';
 import { chargerPseudos, nomDe, connu, formulairePseudo, formulaireTexte } from './publications.js';
@@ -95,7 +96,7 @@ async function ecranConversation(page, avec) {
     const mien = m.auteur === page.moi.id;
     return `<article class="bulle ${mien ? 'bulle-mienne' : ''}">
       ${contexte(m)}
-      ${m.texte ? `<p class="texte">${sur(m.texte)}</p>` : ''}
+      ${m.texte ? `<div class="texte-du-post">${texteEtVideos(m.texte)}</div>` : ''}
       ${lesImages(m.images, adresses)}
       <p class="bulle-bas"><span class="invisible">${mien ? t('toi') : nomDe(m.auteur)}</span>
         <span class="discret">${momentLisible(m.quand)}${m.modifie ? ` (${t('modifie')})` : ''}${m.lu ? ` · ${t('lu')}` : ''}</span>
@@ -164,7 +165,7 @@ async function ecranConversation(page, avec) {
   // Le champ prend la place du texte dans la bulle. Pendant ce temps, on n'écrit pas ailleurs.
   function modifier(bulleTouchee, m) {
     if (!bulleTouchee.isConnected || liste.querySelector('form')) return;
-    const texte = bulleTouchee.querySelector('.texte') || bulleTouchee.insertBefore(document.createElement('p'), bulleTouchee.firstChild);
+    const texte = bulleTouchee.querySelector('.texte-du-post') || bulleTouchee.insertBefore(document.createElement('p'), bulleTouchee.firstChild);
     bulleTouchee.classList.add('bulle-large');
     bulleTouchee.querySelector('.bulle-bas').remove();
     zone.hidden = true;

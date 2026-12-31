@@ -3460,3 +3460,70 @@ label.lien {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+
+/* une vidéo pas encore lancée, dans un post */
+.apercu-de-video {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.6rem;
+  padding: 0;
+  background: none;
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.apercu-de-video > span {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.apercu-de-video.avec-miniature {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: var(--couleur-champ);
+}
+
+.apercu-de-video img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.apercu-de-video.avec-miniature > span {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.6rem;
+  border-radius: 2rem;
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+}
+
+.texte + .apercu-de-video,
+.publication .video {
+  margin-top: 0.75rem;
+}
+
+.lien-texte {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.explication.petite {
+  font-size: 0.85rem;
+}
+
+/* l'image d'une vidéo YouTube a des bandes noires en haut et en bas : ce format les coupe */
+#app .une-carte img[src*="i.ytimg.com"] {
+  aspect-ratio: 16 / 9;
+  object-position: center;
+}

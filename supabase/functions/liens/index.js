@@ -1,7 +1,7 @@
 // Retrouve la vraie adresse d'une vidéo TikTok ou Instagram à partir du lien
 // raccourci que donne le bouton « Copier le lien » du téléphone.
 //
-//   { lien }   administratrice : répond { lien: la vraie adresse, ou null }
+//   { lien }   les membres : répond { lien: la vraie adresse, ou null }
 //
 // Le navigateur ne peut pas le faire lui-même : ces sites le lui interdisent.
 
@@ -29,9 +29,9 @@ const ENTETES = {
 const repondre = (contenu, statut = 200) =>
   new Response(JSON.stringify(contenu), { status: statut, headers: ENTETES });
 
-async function estAdministratrice(jeton) {
+async function estMembre(jeton) {
   if (!jeton) return false;
-  const reponse = await fetch(`${BASE}/rest/v1/rpc/est_administratrice`, {
+  const reponse = await fetch(`${BASE}/rest/v1/rpc/est_membre`, {
     method: 'POST', body: '{}',
     headers: { apikey: CLE_PUBLIQUE, Authorization: jeton, 'Content-Type': 'application/json' }
   });
@@ -63,7 +63,7 @@ export async function traiter(requete) {
   if (requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: ENTETES });
   if (requete.method !== 'POST') return repondre({ erreur: 'methode' }, 405);
   try {
-    if (!await estAdministratrice(requete.headers.get('Authorization'))) return repondre({ erreur: 'interdit' }, 403);
+    if (!await estMembre(requete.headers.get('Authorization'))) return repondre({ erreur: 'interdit' }, 403);
     const { lien } = await requete.json().catch(() => ({}));
     if (typeof lien !== 'string' || lien.length > 2000) return repondre({ erreur: 'demande_invalide' }, 400);
     return repondre({ lien: await suivre(lien) });

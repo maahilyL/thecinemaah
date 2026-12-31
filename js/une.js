@@ -6,6 +6,7 @@ import { dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoi
 import { t } from './textes.js';
 import { sur, selonLangue, connaitre, repere } from './commun.js';
 import { imagesDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
+import { decouper, lireLien } from './videos.js';
 import { nomNature } from './nature.js';
 import { miseEnPageDe } from './mise-en-page.js';
 import { lienAvecRisque } from './vus.js';
@@ -78,12 +79,15 @@ function imageDePublication(p, adresses) {
   // Les images d'un post sur un épisode peuvent en dévoiler la suite : on montre celle de la série.
   const sienne = !p.episodes && adresses.get(imagesDe(p).find((c) => adresses.has(c)));
   if (sienne) return sienne;
+  const vue = !p.episodes && !p.blocs && decouper(p.texte).videos.find((v) => v.miniature);
+  if (vue) return vue.miniature;
   if (p.oeuvres) return imageDeFiche(p.oeuvres, adresses);
   if (!p.blocs) return null; // un Chit chat sans image
   const montree = p.blocs.find((b) => b.type === 'fiche');
   if (montree) return imageDeBlocFiche(montree);
   const titres = p.blocs.flatMap((b) => (b.type === 'carrousel' ? b.titres : []));
-  return deTmdb(titres.map((x) => selonLangue(x, 'affiche')).find(Boolean), 'w500');
+  return deTmdb(titres.map((x) => selonLangue(x, 'affiche')).find(Boolean), 'w500')
+    || p.blocs.map((b) => b.type === 'video' && lireLien(b.lien)?.miniature).find(Boolean);
 }
 
 // Ce qu'on montre : { lien, image, dessus, titre, texte, dessous }
@@ -111,7 +115,7 @@ function contenuDe(u, adresses, nomDe) {
   const ou = !p.oeuvres ? t('chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
-  const texte = p.episodes ? '' : p.texte;
+  const texte = p.episodes ? '' : decouper(p.texte).texte;
   return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) + (p.recommandation ? ` ${t('recommande')}` : '') };
 }
 

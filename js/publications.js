@@ -22,6 +22,7 @@ import { piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fe
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
 import { connaitrePseudos, avecMentions, brancherMentions } from './mentions.js';
 import { poser, apparaitre } from './passage.js';
+import { texteEtVideos, enClair, avecVraisLiens } from './videos.js';
 import { portrait, connaitrePhotos, renouvelerPhotos } from './portraits.js';
 import { cartesVides } from './squelette.js';
 import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
@@ -129,7 +130,7 @@ function dernierCommentaire(p) {
   if (!c) return '';
   return `<a class="dernier-commentaire" href="#/publication/${p.id}">
     ${portraitDe(c.auteur)}<strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
-    <span class="texte texte-court">${avecMentions(c.texte)}</span></a>`;
+    <span class="texte texte-court">${avecMentions(enClair(c.texte), true)}</span></a>`;
 }
 
 // Sur un épisode que la personne n'a pas vu : qui a écrit et où, jamais quoi.
@@ -153,7 +154,7 @@ function carte(p, adresses, avecEtiquette, imagesDemandees) {
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses, attendre) : ''}
-    ${p.texte ? `<p class="texte texte-court">${avecMentions(p.texte)}</p>` : ''}
+    ${texteEtVideos(p.texte, { court: true, sansImage: imagesDemandees })}
     ${attendre ? boutonImages(p) : lesImages(p.images, adresses)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
@@ -268,7 +269,8 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
   if (!zone.isConnected) return; // un autre choix du filtre a pris la place entre-temps
   surveiller(zone, async () => {
     // Ne pas faire bouger la page de quelqu'un qui est en train de lire plus bas.
-    if (ancienneOuverte || zone.getBoundingClientRect().top < -50) return;
+    // Ni couper la vidéo qu'il regarde.
+    if (ancienneOuverte || zone.getBoundingClientRect().top < -50 || zone.querySelector('.video')) return;
     await aussi?.();
     const liste = await charger(LOT);
     if (JSON.stringify(liste) !== affiche && !ancienneOuverte) await dessiner(liste);
@@ -401,7 +403,7 @@ export async function ecranPublication(page, id) {
           ${signature(p, p.creee_le, p.modifiee_le, p.lue)}${attente(p)}
           ${p.blocs
             ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
-            : `<p class="texte">${avecMentions(p.texte)}</p>${lesImages(p.images, adresses)}`}
+            : `<div class="texte-du-post">${texteEtVideos(p.texte)}</div>${lesImages(p.images, adresses)}`}
           ${aPlacer ? `<p class="pilules place-du-post">${pilulePlace(placeDe())}</p>` : ''}
           ${actions('publication', p)}
         </article>
@@ -440,7 +442,7 @@ export async function ecranPublication(page, id) {
       poser(liste, commentaires.length ? commentaires.map((c) => `
         <article class="commentaire" data-bloc>
           ${signature(c, c.cree_le, c.modifie_le, c.lu)}
-          <p class="texte">${avecMentions(c.texte)}</p>
+          <div class="texte-du-post">${texteEtVideos(c.texte)}</div>
           ${actions('commentaire', c)}
         </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`);
     }
@@ -553,7 +555,7 @@ export async function ecranPublication(page, id) {
         if (zone.isConnected) return ecranPublication(page, id);
       };
       bloc.querySelector('.actions').remove();
-      formulaireTexte(bloc.querySelector('.texte'), {
+      formulaireTexte(bloc.querySelector('.texte-du-post'), {
         etiquetteChamp: t(estPublication ? 'tonTexte' : 'tonCommentaire'), bouton: t('enregistrer'),
         max: estPublication ? 5000 : 2000, lignes: 5, valeur: element.texte,
         mentions: () => (p.prive ? null : page.moi.id),
@@ -616,7 +618,7 @@ export function formulaireTexte(place, options) {
     const bouton = form.querySelector('button[type=submit]');
     bouton.disabled = true;
     try {
-      await options.action(texte);
+      await options.action(await avecVraisLiens(texte));
     } catch (erreur) {
       console.warn('envoi', erreur && erreur.message);
       message.textContent = t('petitProbleme');

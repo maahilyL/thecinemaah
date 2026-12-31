@@ -8,6 +8,7 @@ import {
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, interrupteurImportant } from './commun.js';
 import { brancherMentions } from './mentions.js';
+import { brancherVideos, avecVraisLiens, decouper } from './videos.js';
 import { imagesEnCours, oublierImages, champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
@@ -88,7 +89,9 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       <form class="publier" id="form-publier" novalidate>
         <div class="pilules"></div>
         <textarea id="texte" rows="6" maxlength="5000"></textarea>
+        <div class="videos-du-texte"></div>
         ${champImages()}
+        <p class="explication petite">${t('collerUneVideo')}</p>
         ${page.admin ? interrupteurImportant(important) : ''}
         <p class="message" role="status"></p>
         <button type="submit" form="form-publier" data-action-fenetre>${t('envoyer')}</button>
@@ -112,7 +115,8 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
 
     // Pour recommander, il faut avoir écrit pourquoi. Sans titre choisi, le bouton ouvre le choix du titre.
     function regler() {
-      const rien = !texte.value.trim() && (recommande || !images.length);
+      // Une vidéo ne dit pas pourquoi on recommande.
+      const rien = recommande ? !decouper(texte.value).texte : !texte.value.trim() && !images.length;
       envoyer.disabled = envoiEnCours || Boolean(preparation?.enPreparation) || rien;
     }
 
@@ -137,6 +141,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     texte.value = etat.texte;
     texte.addEventListener('input', () => { noter(); regler(); ajuster(); });
     brancherMentions(texte, () => (prive ? null : page.moi.id));
+    brancherVideos(texte, form.querySelector('.videos-du-texte'));
     form.querySelector('#important')?.addEventListener('change', (e) => { important = e.target.checked; noter(); });
     dessinerChoix();
     ajuster();
@@ -185,7 +190,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre ? oeuvre.id : null, episodeId: episode ? episode.id : null,
-          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null
+          texte: await avecVraisLiens(texte.value.trim()), images, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null
         });
         finirBrouillon(cle);
         oublierImages(cle);

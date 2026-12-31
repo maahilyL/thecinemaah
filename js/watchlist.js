@@ -11,7 +11,8 @@ import { sur, selonLangue, introuvable, affiche, interrupteurImportant } from '.
 import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
-import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
+import { imagesDesBlocs, lireBrouillonDeBlocs, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
+import { lireLien, lecteurVideo } from './videos.js';
 import { choisirTitre, choisirEpisode } from './publier.js';
 import { pilule, pilulePlace, choisirPlace } from './fenetre.js';
 import { homeActuelle } from './accueil.js';

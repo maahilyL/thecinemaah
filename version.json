@@ -1,5 +1,5 @@
 {
-  "version": "06aab42aa82c",
+  "version": "1cdd9077e946",
   "fichiers": [
     "./",
     "index.html",
@@ -45,6 +45,7 @@
     "js/textes.js",
     "js/une.js",
     "js/valider.js",
+    "js/videos.js",
     "js/vus.js",
     "js/watchlist.js"
   ]

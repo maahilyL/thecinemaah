@@ -6,7 +6,7 @@ import { lesFiches, fichesMontrees, lesquellesFavorites, ajouterFavori, retirerF
 import { t } from './textes.js';
 import { sur, selonLangue, affiche, repere, connaitre } from './commun.js';
 import { nomNature } from './nature.js';
-import { avecMentions } from './mentions.js';
+import { lireLien, lecteurVideo, apercuVideo, texteEtVideos } from './videos.js';
 
 // --- Les images ---
 
@@ -39,69 +39,6 @@ export function lireBrouillonDeBlocs(texte) {
     return lu && Array.isArray(lu.blocs) ? lu : null;
   } catch { return null; }
 }
-
-// --- Les vidéos ---
-
-const NOMS = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
-
-// Reconnaît un lien. Répond null si ce n'est pas un lien, sinon :
-//   { lien, nom, service, lecteur }   lecteur : l'adresse de la vidéo à montrer dans l'appli
-//   { lien, nom, aRetrouver: true }   un lien raccourci, à retrouver par la fonction « liens »
-//   { lien, nom }                     un autre site : un simple lien
-export function lireLien(texte) {
-  let url;
-  try { url = new URL(/^https?:\/\//i.test(texte.trim()) ? texte.trim() : 'https://' + texte.trim()); } catch { return null; }
-  if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.') || /\s/.test(texte.trim())) return null;
-  const site = url.hostname.replace(/^(www|m|music)\./, '');
-  const trouve = (service, lecteur, debout) =>
-    ({ lien: url.href, nom: NOMS[service], service, lecteur, debout });
-
-  if (site === 'youtu.be' || site === 'youtube.com' || site === 'youtube-nocookie.com') {
-    const id = (site === 'youtu.be' ? url.pathname.slice(1) : null)
-      || url.searchParams.get('v')
-      || url.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1] || '';
-    if (/^[\w-]{11}$/.test(id)) {
-      return trouve('youtube', `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0`,
-        url.pathname.startsWith('/shorts/'));
-    }
-  }
-  if (site === 'tiktok.com') {
-    const id = url.pathname.match(/\/(?:video|photo)\/(\d+)/)?.[1] || url.pathname.match(/^\/v\/(\d+)/)?.[1];
-    if (id) return trouve('tiktok', `https://www.tiktok.com/player/v1/${id}?rel=0`, true);
-  }
-  if (site === 'instagram.com') {
-    const [, sorte, code] = url.pathname.match(/^(?!\/share\/)(?:\/[\w.]+)?\/(p|reel|reels|tv)\/([\w-]+)/) || [];
-    if (code) return trouve('instagram', `https://www.instagram.com/${sorte === 'reels' ? 'reel' : sorte}/${code}/embed/`);
-  }
-  const raccourci = /^v[mt]\.tiktok\.com$/.test(site) || (site === 'tiktok.com' && url.pathname.startsWith('/t/'))
-    || (site === 'instagram.com' && url.pathname.startsWith('/share/'));
-  return { lien: url.href, nom: raccourci ? NOMS[site.includes('tiktok') ? 'tiktok' : 'instagram'] : site, aRetrouver: raccourci };
-}
-
-export function lecteurVideo(texte) {
-  const v = lireLien(texte);
-  if (!v) return '';
-  const ouvrir = `<a class="retour" href="${sur(v.lien)}" target="_blank" rel="noopener">${t('ouvrirSur')} ${sur(v.nom)}</a>`;
-  if (!v.lecteur) return `<p>${ouvrir}</p>`;
-  return `<div class="video video-${v.service}${v.debout ? ' video-debout' : ''}">
-      <iframe src="${sur(v.lecteur)}" title="${t('blocVideo')} ${v.nom}" loading="lazy" allowfullscreen
-              referrerpolicy="strict-origin-when-cross-origin"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>
-    </div>
-    <p>${ouvrir}</p>`;
-}
-
-// Instagram dit lui-même quelle hauteur il lui faut.
-window.addEventListener('message', (e) => {
-  if (e.origin !== 'https://www.instagram.com') return;
-  let message = e.data;
-  try { if (typeof message === 'string') message = JSON.parse(message); } catch { return; }
-  const hauteur = Number(message?.type === 'MEASURE' && message.details?.height);
-  if (!(hauteur > 0)) return;
-  for (const cadre of document.querySelectorAll('.video-instagram iframe')) {
-    if (cadre.contentWindow === e.source) cadre.style.height = `${Math.min(hauteur, 2000)}px`;
-  }
-});
 
 // --- Les fiches vers lesquelles les titres renvoient ---
 
@@ -223,9 +160,9 @@ function titresDuBloc(b) {
 }
 
 // « court » : dans le fil et les listes. Les longs textes y sont coupés, et une
-// vidéo est annoncée sans être chargée. « sansMedias » : les titres sont écrits, sans leurs images.
+// vidéo n'y est chargée que si on la touche. « sansMedias » : les titres sont écrits, sans leurs images.
 export function dessinerBlocs(blocs, adresses, court, sansMedias) {
-  const texte = (contenu) => `<p class="texte${court ? ' texte-court' : ''}">${avecMentions(contenu)}</p>`;
+  const texte = (contenu) => texteEtVideos(contenu, { court, sansImage: sansMedias });
   return blocs.map((b) => {
     if (b.type === 'texte') return texte(b.texte);
     if (b.type === 'extrait') {
@@ -241,7 +178,7 @@ export function dessinerBlocs(blocs, adresses, court, sansMedias) {
     if (b.type === 'video') {
       if (!court) return lecteurVideo(b.lien);
       const v = lireLien(b.lien);
-      return v ? `<p class="discret">▶ ${t('blocVideo')} ${sur(v.nom)}</p>` : '';
+      return v ? apercuVideo(v, sansMedias) : '';
     }
     return ''; // une sorte de bloc plus récente que cette version de l'appli
   }).map((contenu) => (contenu ? `<div class="bloc">${contenu}</div>` : '')).join('');
@@ -252,7 +189,7 @@ export function resume(p, adresses, sansMedias) {
   const lien = `#/publication/${p.id}`;
   const debut = p.blocs.slice(0, DANS_LE_FIL);
   const complet = p.blocs.length <= DANS_LE_FIL
-    && debut.every((b) => b.type !== 'video' && (b.texte || '').length < 300);
+    && debut.every((b) => (b.texte || '').length < 300);
   return `${p.titre ? `<h2 class="titre-article"><a href="${lien}">${sur(p.titre)}</a></h2>` : ''}
     ${dessinerBlocs(debut, adresses, true, sansMedias)}
     ${complet ? '' : `<p><a class="retour" href="${lien}">${t('lireLaSuite')}</a></p>`}`;
