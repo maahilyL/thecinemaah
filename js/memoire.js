@@ -238,6 +238,7 @@ export const unePublication = retenir('unePublication');
 export const publicationsWatchlist = retenir('publicationsWatchlist');
 export const publicationsEnregistrees = retenir('publicationsEnregistrees');
 export const laUne = retenir('laUne');
+export const lesChoisis = retenir('lesChoisis');
 export const dansLaUne = retenir('dansLaUne');
 export const commentairesDe = retenir('commentairesDe');
 export const estFavori = retenir('estFavori');
@@ -324,7 +325,7 @@ export async function supprimerPublication(id, images) {
   await donnees.supprimerPublication(id, images);
   [...LISTES, 'chitChatsAValider'].forEach((nom) => retoucher(nom, (liste) => liste.filter((p) => p.id !== id)));
   retoucher('laUne', (liste) => liste.filter((u) => u.publications?.id !== id));
-  oublier('unePublication', 'commentairesDe');
+  oublier('unePublication', 'commentairesDe', 'lesChoisis');
 }
 
 export async function modifierPublication(id, texte) {
@@ -342,7 +343,7 @@ export async function retirerFiche(fiche) {
   await donnees.retirerFiche(fiche);
   ['fichesDeCategorie', 'dernieresFiches', 'fichesComposees', 'favorisDe', 'fichesAValider', 'chercherFiches'].forEach((nom) =>
     retoucher(nom, (liste) => liste.filter((f) => f.id !== fiche.id)));
-  oublier('uneFiche', 'fichesMontrees', 'laUne', ...LISTES);
+  oublier('uneFiche', 'fichesMontrees', 'laUne', 'lesChoisis', ...LISTES);
 }
 
 // Une fiche de plus, ou une fiche changée : les recherches et sa page sont à refaire.
@@ -389,6 +390,11 @@ export async function masquerCommentaire(id, masquer) {
 export async function reglerMiseEnPage(laquelle) {
   await donnees.reglerMiseEnPage(laquelle);
   retoucher('lesReglages', (reglages) => ({ ...reglages, mise_en_page: laquelle }));
+}
+
+export async function composerAccueil(blocs) {
+  await donnees.composerAccueil(blocs);
+  retoucher('lesReglages', (reglages) => ({ ...reglages, accueil: blocs }));
 }
 
 export async function garderBrouillon(cle, texte) {

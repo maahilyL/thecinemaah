@@ -97,6 +97,6 @@ export function parentDe(ecran) {
 }
 
 // Les écrans qui s'ouvrent dans la fenêtre, par-dessus l'écran où l'on était.
-export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|chit-chat|recommander|modifier|ajouter|mise-en-page|annonce)$/.test(ecran);
+export const dansLaFenetre = (ecran) => estFeuille(ecran) || /(^|\/)(publier|chit-chat|recommander|modifier|ajouter|mise-en-page|annonce|composer)$/.test(ecran);
 // Un épisode est une feuille : elle monte du bas et laisse voir l'écran de dessous.
 export const estFeuille = (ecran) => /\/episode-\d+$/.test(ecran);

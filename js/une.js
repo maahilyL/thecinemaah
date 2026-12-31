@@ -1,12 +1,12 @@
-// La une, en haut du fil, comme dans un magazine : des publications et des fiches
-// choisies par l'administratrice. La dernière choisie est montrée en grand.
+// La une, comme dans un magazine : des publications et des fiches choisies par l'administratrice.
+// Ici, le bouton pour les choisir, et les cartes qui les montrent. Les blocs de Home
+// (voir accueil.js) sont faits des mêmes cartes.
 
-import { laUne, dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
+import { dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
-import { sur, selonLangue, connaitre } from './commun.js';
+import { sur, selonLangue, connaitre, repere } from './commun.js';
 import { imagesDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
 import { nomNature } from './nature.js';
-import { poser } from './passage.js';
 import { miseEnPageDe } from './mise-en-page.js';
 import { lienAvecRisque } from './vus.js';
 
@@ -54,11 +54,15 @@ document.addEventListener('click', async (e) => {
     alert(t('petitProbleme'));
   }
   enRoute.delete(cle);
-  rafraichirLaUne().catch((erreur) => console.warn('une', erreur && erreur.message));
+  changement().catch((erreur) => console.warn('une', erreur && erreur.message));
 });
 const enRoute = new Set();
 
-// --- La une elle-même ---
+// Ce qu'il faut refaire quand la une vient de changer.
+let changement = async () => {};
+export function apresLaUne(fonction) { changement = fonction; }
+
+// --- Les cartes ---
 
 const imagesDeLUne = (u) => (u.oeuvres ? [u.oeuvres.image] : [...imagesDe(u.publications), u.publications.oeuvres?.image]);
 
@@ -82,6 +86,15 @@ function imageDePublication(p, adresses) {
 
 // Ce qu'on montre : { lien, image, dessus, titre, texte, dessous }
 function contenuDe(u, adresses, nomDe) {
+  if (u.episode) {
+    const e = u.episode;
+    return {
+      lien: `oeuvre/${u.oeuvres.adresse}/saison-${e.saison}/episode-${e.numero}`,
+      image: deTmdb(e.photo, 'w780') || imageDeFiche(u.oeuvres, adresses),
+      dessus: `${selonLangue(u.oeuvres, 'titre')} · ${repere(e.saison, e.numero)}`,
+      titre: selonLangue(e, 'titre') || `${t('episode')} ${e.numero}`
+    };
+  }
   if (u.oeuvres) {
     return {
       lien: 'oeuvre/' + u.oeuvres.adresse, image: imageDeFiche(u.oeuvres, adresses),
@@ -100,9 +113,8 @@ function contenuDe(u, adresses, nomDe) {
   return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) + (p.recommandation ? ` ${t('recommande')}` : '') };
 }
 
-function carte(u, adresses, nomDe) {
-  const c = contenuDe(u, adresses, nomDe);
-  return `<a class="une-carte" href="#/${sur(c.lien)}" ${u.oeuvres ? `data-mise="${miseEnPageDe(u.oeuvres)}"` : ''} ${c.risque || ''}>
+function carte(c, mise) {
+  return `<a class="une-carte${c.image ? '' : ' sans-image'}" href="#/${sur(c.lien)}" ${mise ? `data-mise="${mise}"` : ''} ${c.risque || ''}>
     ${c.image ? `<img src="${sur(c.image)}" alt="">` : ''}
     ${c.dessus ? `<span class="discret">${sur(c.dessus)}</span>` : ''}
     ${c.titre ? `<strong class="une-titre">${sur(c.titre)}</strong>` : ''}
@@ -110,13 +122,9 @@ function carte(u, adresses, nomDe) {
     ${c.dessous ? `<span class="discret">${c.dessous}</span>` : ''}</a>`;
 }
 
-let montree = ''; // ce qui est affiché, pour savoir si quelque chose a changé
-let outils = null; // les pseudos, donnés par publications.js
-
-// Le contenu de la une. Un problème ici ne doit pas empêcher de lire le fil.
-async function composer() {
-  const liste = (await laUne()).filter((u) => u.oeuvres || u.publications);
-  const version = JSON.stringify(liste);
+// « liste » : des { oeuvres }, des { publications } ou des { episode, oeuvres }.
+// « outils » : les pseudos, donnés par publications.js.
+export async function contenus(liste, outils) {
   connaitre(liste.map((u) => u.oeuvres || u.publications.oeuvres));
   const [adresses] = await Promise.all([
     adressesImages([...new Set(liste.flatMap(imagesDeLUne).filter(Boolean))]),
@@ -124,25 +132,11 @@ async function composer() {
     // Pour l'image d'une publication qui montre une fiche.
     chargerFiches(liste.map((u) => ({ blocs: u.publications?.blocs?.filter((b) => b.type === 'fiche') }))).catch((erreur) => console.warn('une', erreur && erreur.message))
   ]);
-  return { version, html: liste.map((u) => carte(u, adresses, outils.nomDe)).join('') };
+  return liste.map((u) => contenuDe(u, adresses, outils.nomDe));
 }
 
-export async function preparerLaUne(lesOutils) {
-  outils = lesOutils;
-  montree = '';
-  let html = '';
-  try { ({ version: montree, html } = await composer()); } catch (erreur) {
-    console.warn('une', erreur && erreur.message);
-  }
-  return `<section class="une" id="une" aria-label="${t('aLaUne')}">${html}</section>`;
-}
-
-// Quand quelque chose a changé, et seulement si la une est à l'écran.
-export async function rafraichirLaUne() {
-  if (!document.getElementById('une')) return;
-  const { version, html } = await composer();
-  const zone = document.getElementById('une');
-  if (!zone || version === montree) return;
-  montree = version;
-  poser(zone, html);
+export async function lesCartes(tout, outils) {
+  const liste = tout.filter((u) => u.oeuvres || u.publications);
+  return (await contenus(liste, outils)).map((c, i) =>
+    carte(c, liste[i].oeuvres && !liste[i].episode && miseEnPageDe(liste[i].oeuvres))).join('');
 }

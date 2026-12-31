@@ -3,7 +3,7 @@
 // Celles de la Watchlist, faites de blocs, s'écrivent dans watchlist.js, les autres dans publier.js.
 
 import {
-  publicationsDe, publicationsDuFil, unePublication, modifierPublication,
+  publicationsDe, unePublication, modifierPublication,
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
   prevenir, envoyerMessage, lireCommentaires, lusPar,
@@ -14,7 +14,7 @@ import { sur, selonLangue, introuvable, surveiller, dessin, connaitre } from './
 import { publicationOuverte } from './nouveautes.js';
 import { champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
-import { chargerBoutonsUne, boutonUne, preparerLaUne, rafraichirLaUne } from './une.js';
+import { chargerBoutonsUne, boutonUne } from './une.js';
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
@@ -149,7 +149,7 @@ function carte(p, adresses, avecEtiquette) {
   </article>`;
 }
 
-const LOT = 20;
+export const LOT = 20;
 
 // Combien de fois on a demandé « plus anciennes » dans l'écran affiché : en y revenant, on les retrouve.
 const suites = {};
@@ -256,18 +256,6 @@ export function remplirPublications(oeuvre, episode) {
 export function remplirEnregistrees(membre, phraseVide) {
   return remplir(document.getElementById('publications'),
     (n, avant) => publicationsEnregistrees(membre, n, avant), true, phraseVide);
-}
-
-export async function ecranFil(page) {
-  // La une et le fil sont demandés ensemble. Une panne du fil est traitée par « remplir ».
-  publicationsDuFil(LOT).catch(() => {});
-  const une = await preparerLaUne({ chargerPseudos, nomDe });
-  if (page.montrer(`
-    <p class="bienvenue">${t(page.admin ? 'bienvenueAdministratrice' : 'bienvenue')}</p>
-    ${une}
-    <div id="publications"></div>`)) {
-    await remplir(document.getElementById('publications'), publicationsDuFil, true, t('filVide'), rafraichirLaUne);
-  }
 }
 
 // --- Le pseudo ---

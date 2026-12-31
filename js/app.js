@@ -15,6 +15,7 @@
 //   #/reglages/notifications       ce qui prévient, et la pause
 //   #/messages, #/messages/…       la messagerie : une conversation par membre
 //   #/invites                      les invités et leurs pseudos (pour M)
+//   #/fil/composer                composer Home (pour M)
 //   #/mises-en-page                la mise en page des fiches (pour M)
 //   #/publication/12               une publication et ses commentaires
 //   #/publication/12/modifier      modifier une publication de la Watchlist (pour M)
@@ -48,7 +49,9 @@ import {
   ecranCategorie, ecranEntreeLibre,
   ecranFiche, ecranEpisode, oublierAuteurs, ecranDiscussion, ecranAPropos, ecranRecherche, oublierRecherches
 } from './fiches.js';
-import { ecranFil, ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
+import { ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
+import { ecranFil } from './accueil.js';
+import { ecranComposerHome } from './composer-home.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
 import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
@@ -373,6 +376,7 @@ zone.addEventListener('click', (e) => {
 
 function ecranConnecte(page, ecran) {
   if (ecran === 'fil') return ecranFil(page);
+  if (ecran === 'fil/composer') return ecranComposerHome(page);
   if (ecran === 'rechercher') return ecranRecherche(page);
   if (ecran === 'notifications') return ecranNotifications(page);
   if (ecran === 'affiche') return ecranCategorie(page);
@@ -526,6 +530,7 @@ function titreFenetre(ecran) {
   }
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');
+  if (ecran === 'fil/composer') return t('composerHome');
   if (ecran === 'chit-chat') return t('chitChat');
   if (ecran === 'recommander') return t('recommander');
   if (ecran.endsWith('/mise-en-page')) return t('miseEnPage');

@@ -237,13 +237,19 @@ export async function retirerFiche({ id, image }) {
 // --- L'avant-propos et la mise en page, choisis par l'administratrice ---
 
 export async function lesReglages() {
-  const { data, error } = await supabase.from('reglages').select('mise_en_page').single();
+  const { data, error } = await supabase.from('reglages').select('mise_en_page, accueil').single();
   if (error) throw error;
   return data;
 }
 
 export async function reglerMiseEnPage(laquelle) {
   const { error } = await supabase.rpc('regler_mise_en_page', { laquelle });
+  if (error) throw error;
+}
+
+// Les blocs de Home, dans l'ordre (voir accueil.js).
+export async function composerAccueil(blocs) {
+  const { error } = await supabase.rpc('composer_accueil', { les_blocs: blocs });
   if (error) throw error;
 }
 
@@ -556,15 +562,40 @@ export async function supprimerPublication(id, images) {
 
 // --- La une, en haut du fil : l'administratrice y met des publications et des fiches ---
 
+// Ce qu'il faut pour une carte, à la une ou dans une sélection de Home.
+const FICHE_EN_CARTE = POUR_LISTE + ', photo';
+const POST_EN_CARTE = `id, auteur, texte, images, titre, blocs, recommandation,
+  oeuvres(${FICHE_EN_CARTE}), episodes(id, saison, numero, date_diffusion)`;
+
 // La dernière mise à la une en premier. Une fiche ou une publication, jamais les deux.
 export async function laUne() {
-  const fiche = POUR_LISTE + ', photo';
   const { data, error } = await supabase.from('une')
-    .select(`id, oeuvres(${fiche}), publications(id, auteur, texte, images, titre, blocs, recommandation,
-      oeuvres(${fiche}), episodes(id, saison, numero, date_diffusion))`)
+    .select(`id, oeuvres(${FICHE_EN_CARTE}), publications(${POST_EN_CARTE})`)
     .order('id', { ascending: false });
   if (error) throw error;
   return data;
+}
+
+// « oeuvre/3 », « episode/44 », « publication/12 » : ce qu'il y a derrière, dans le même ordre.
+// Ce qui n'existe plus, ou que la personne n'a pas le droit de lire, n'y est pas.
+export async function lesChoisis(cles) {
+  const numeros = (quoi) => cles.filter((c) => c.startsWith(quoi + '/')).map((c) => Number(c.split('/')[1]));
+  const lire = async (quoi, table, colonnes, ranger) => {
+    const ids = numeros(quoi);
+    if (!ids.length) return [];
+    let requete = supabase.from(table).select(colonnes).in('id', ids);
+    if (quoi === 'publication') requete = requete.eq('prive', false);
+    const { data, error } = await requete;
+    if (error) throw error;
+    return data.map((x) => [`${quoi}/${x.id}`, ranger(x)]);
+  };
+  const trouves = new Map((await Promise.all([
+    lire('oeuvre', 'oeuvres', FICHE_EN_CARTE, (f) => ({ oeuvres: f })),
+    lire('episode', 'episodes', `id, saison, numero, titre_fr, titre_en, photo, oeuvres(${FICHE_EN_CARTE})`,
+      ({ oeuvres, ...episode }) => ({ episode, oeuvres })),
+    lire('publication', 'publications', POST_EN_CARTE, (p) => ({ publications: p }))
+  ])).flat());
+  return cles.filter((c) => trouves.has(c)).map((cle) => ({ cle, ...trouves.get(cle) }));
 }
 
 // Ce qui est à la une, sous la forme « publication/12 » ou « oeuvre/3 ».

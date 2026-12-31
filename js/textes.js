@@ -346,6 +346,24 @@ const TEXTES = {
     ajouterUneImage: 'Ajouter une image',
     confirmerAbandon: 'Abandonner tes modifications ?',
 
+    // composer Home
+    composerHome: 'Composer la Home',
+    blocSelection: 'Sélection',
+    derniersPosts: 'Derniers posts',
+    blocBienvenue: 'Bienvenue',
+    forme: 'Forme',
+    formeGrand: 'En grand',
+    formeDeux: 'Deux par deux',
+    formeCarrousel: 'Carrousel',
+    formeListe: 'Liste',
+    ajouterUneFiche: 'Ajouter une fiche',
+    ajouterUnPost: 'Ajouter un post',
+    choisirPost: 'Choisir un post',
+    dejaDansSelection: 'Déjà dans cette sélection',
+    voirApercu: "Voir l'aperçu",
+    apercuHome: 'Aperçu',
+    revenirHomePubliee: 'Revenir à la Home publiée',
+
     // le pseudo
     tonPseudo: 'Ton pseudo',
     pseudoAvant: "Choisis d'abord ton pseudo. C'est le nom que les autres verront, et tu ne pourras plus le changer ensuite.",
@@ -708,6 +726,24 @@ const TEXTES = {
     creerSaFiche: 'Create its page',
     ajouterUneImage: 'Add an image',
     confirmerAbandon: 'Discard your changes?',
+
+    // composer Home
+    composerHome: 'Arrange Home',
+    blocSelection: 'Selection',
+    derniersPosts: 'Latest posts',
+    blocBienvenue: 'Welcome',
+    forme: 'Shape',
+    formeGrand: 'Large',
+    formeDeux: 'Two by two',
+    formeCarrousel: 'Carousel',
+    formeListe: 'List',
+    ajouterUneFiche: 'Add a title',
+    ajouterUnPost: 'Add a post',
+    choisirPost: 'Choose a post',
+    dejaDansSelection: 'Already in this selection',
+    voirApercu: 'Preview',
+    apercuHome: 'Preview',
+    revenirHomePubliee: 'Go back to the published Home',
 
     // name
     tonPseudo: 'Your name',
