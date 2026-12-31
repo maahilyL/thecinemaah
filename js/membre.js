@@ -1,13 +1,18 @@
-// La page d'un membre, quand on touche son nom : ses posts et, s'il les montre, ses favoris.
-// La même pour tout le monde, lui compris. Chacun n'y voit que ce qu'il a le droit de lire.
+// La page d'un membre, quand on touche son nom : ses favoris sur une ligne, s'il les montre,
+// puis ses posts. La même pour tout le monde, lui compris. Chacun n'y voit que ce qu'il a le droit de lire.
 
 import { publicationsDuMembre, favorisDe, lesPseudos } from './memoire.js';
 import { t } from './textes.js';
-import { sur, introuvable } from './commun.js';
+import { sur, introuvable, dessin } from './commun.js';
 import { grille } from './fiches.js';
 import { remplir } from './publications.js';
+import { immobile } from './passage.js';
 
-const ouverts = new Map(); // la partie ouverte sur chaque page, pour la retrouver en revenant
+const SUR_LA_LIGNE = 4; // la même valeur que dans style.css
+const deroules = new Set(); // les pages où l'on a touché « Voir plus », pour les retrouver ainsi en revenant
+
+const boutonPlus = (ouvert) => `<button type="button" class="voir-plus" aria-expanded="${ouvert}" aria-controls="ses-favoris">
+  <span>${t(ouvert ? 'voirMoins' : 'voirPlus')}</span>${dessin('bas')}</button>`;
 
 export async function ecranMembre(page, id) {
   // Les deux sont demandés ensemble ; une panne des posts est traitée par « remplir ».
@@ -17,28 +22,30 @@ export async function ecranMembre(page, id) {
   if (!nom) return introuvable(page, 'membreIntrouvable');
   // Sur sa propre page, on voit ce que les autres y voient.
   const fiches = id === page.moi.id && !page.moi.favoris_visibles ? [] : favoris;
-  const ouverte = fiches.length ? ouverts.get(id) || 'posts' : 'posts';
+  const aDerouler = fiches.length > SUR_LA_LIGNE;
+  const ouvert = aDerouler && deroules.has(id);
 
-  const onglet = (cle, texte) => `<button type="button" role="tab" id="membre-${cle}" aria-controls="de-${cle}"
-    data-partie="${cle}" aria-selected="${ouverte === cle}">${texte}</button>`;
-  const partie = (cle, contenu) => `<div ${fiches.length ? `role="tabpanel" aria-labelledby="membre-${cle}"` : ''}
-    id="de-${cle}" ${ouverte === cle ? '' : 'hidden'}>${contenu}</div>`;
   if (!page.montrer(`
     <h1 class="titre-page">${sur(nom)}</h1>
-    ${fiches.length ? `<div class="onglets" role="tablist" data-onglet="${ouverte === 'favoris' ? 'deuxieme' : 'premier'}">
-      ${onglet('posts', t('posts'))}${onglet('favoris', t('favoris'))}</div>` : ''}
-    ${partie('posts', '<div id="publications"></div>')}
-    ${fiches.length ? partie('favoris', grille(fiches)) : ''}`)) return;
+    ${fiches.length ? `<section class="favoris-membre">
+      <div class="titre-et-plus"><h2>${t('favoris')}</h2>${aDerouler ? boutonPlus(ouvert) : ''}</div>
+      <div id="ses-favoris" ${ouvert ? 'class="deroule"' : ''}>${grille(fiches)}</div>
+    </section>
+    <h2 class="sous-titre">${t('posts')}</h2>` : ''}
+    <div id="publications"></div>`)) return;
 
-  const barre = document.querySelector('#app > .ecran .onglets');
-  barre?.addEventListener('click', (e) => {
-    const choisie = e.target.closest('[data-partie]')?.dataset.partie;
-    if (!choisie) return;
-    ouverts.set(id, choisie);
-    barre.dataset.onglet = choisie === 'favoris' ? 'deuxieme' : 'premier';
-    for (const cle of ['posts', 'favoris']) {
-      document.getElementById('membre-' + cle).setAttribute('aria-selected', String(cle === choisie));
-      document.getElementById('de-' + cle).hidden = cle !== choisie;
+  const zone = document.getElementById('ses-favoris');
+  document.querySelector('.favoris-membre')?.addEventListener('click', (e) => {
+    const bouton = e.target.closest('.voir-plus');
+    if (!bouton) return;
+    const avant = zone.offsetHeight;
+    const oui = zone.classList.toggle('deroule');
+    deroules[oui ? 'add' : 'delete'](id);
+    bouton.setAttribute('aria-expanded', String(oui));
+    bouton.querySelector('span').textContent = t(oui ? 'voirMoins' : 'voirPlus');
+    if (!immobile()) {
+      zone.animate({ height: [`${avant}px`, `${zone.offsetHeight}px`], overflow: ['hidden', 'hidden'] },
+        { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
     }
   });
   await remplir(document.getElementById('publications'), (n, avant) => publicationsDuMembre(id, n, avant), true, t('rienIci'));

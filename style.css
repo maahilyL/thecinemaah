@@ -1059,8 +1059,7 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   transition: transform 0.32s var(--souple);
 }
 
-.onglets[data-onglet="posts"]::after,
-.onglets[data-onglet="deuxieme"]::after {
+.onglets[data-onglet="posts"]::after {
   transform: translateX(100%);
 }
 
@@ -3310,4 +3309,57 @@ body:has(> .feuille) #retour {
   padding: 0.6rem 0.5rem 0.6rem 0;
   color: inherit;
   text-decoration: none;
+}
+
+/* la page d'un membre : ses favoris sur une ligne, « Voir plus » déroule les autres */
+.titre-et-plus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-top: 1rem;
+}
+
+.titre-et-plus h2 {
+  font-size: 1.1rem;
+}
+
+.voir-plus {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0 0 0 1rem;
+  background: none;
+  color: var(--couleur-discrete);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+.voir-plus .dessin {
+  width: 1.3rem;
+  height: 1.3rem;
+  transition: transform 0.32s var(--souple);
+}
+
+.voir-plus[aria-expanded="true"] .dessin {
+  transform: rotate(180deg);
+}
+
+.favoris-membre .grille {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.favoris-membre .grille-titre {
+  font-size: 0.8rem;
+}
+
+.favoris-membre .grille .discret {
+  font-size: 0.8rem;
+}
+
+#ses-favoris:not(.deroule) li:nth-child(n + 5) {
+  display: none;
 }
