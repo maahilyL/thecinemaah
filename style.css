@@ -3243,6 +3243,40 @@ body:has(> .feuille) #retour {
   margin-top: 1rem;
 }
 
+/* --- Provisoire : l'essai du micro et de la caméra --- */
+
+.essai {
+  margin-top: 2.2rem;
+}
+
+.essai h2 {
+  margin-bottom: 0.7rem;
+}
+
+.essai video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  margin-bottom: 0.8rem;
+  border-radius: 0.8rem;
+  background: #000;
+}
+
+.essai audio {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.8rem;
+}
+
+.essai .miroir {
+  transform: scaleX(-1);
+}
+
+.essai [role="status"] {
+  min-height: 1.4em;
+  margin-top: 0.6rem;
+}
+
 /* --- Les sondages --- */
 
 .sondage {
