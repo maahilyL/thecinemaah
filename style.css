@@ -1714,8 +1714,9 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
 }
 
 .composer-home {
-  float: right;
-  margin-left: 1rem;
+  display: block;
+  width: fit-content;
+  margin-left: auto;
   padding: 0.3rem 0;
   color: var(--couleur-discrete);
   font-size: 0.9rem;
