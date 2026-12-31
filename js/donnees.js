@@ -329,11 +329,30 @@ export async function fichesAValider() {
   return avecImages(data);
 }
 
-export async function combienAValider() {
-  const { count, error } = await supabase.from('oeuvres')
-    .select('id, publications!inner(id)', { count: 'exact', head: true }).eq('etat', 'en_attente');
+// Les Chit chat des membres : des posts sans œuvre, qui attendent aussi.
+export async function chitChatsAValider() {
+  const { data, error } = await supabase.from('publications')
+    .select('id, auteur, texte, images, creee_le')
+    .eq('en_attente', true).is('oeuvre_id', null).order('id');
   if (error) throw error;
-  return count;
+  return data;
+}
+
+export async function combienAValider() {
+  const reponses = await Promise.all([
+    supabase.from('oeuvres')
+      .select('id, publications!inner(id)', { count: 'exact', head: true }).eq('etat', 'en_attente'),
+    supabase.from('publications')
+      .select('id', { count: 'exact', head: true }).eq('en_attente', true).is('oeuvre_id', null)
+  ]);
+  for (const { error } of reponses) if (error) throw error;
+  return reponses[0].count + reponses[1].count;
+}
+
+// « texte » : celui qu'elle a sous les yeux. S'il a changé entre-temps, la base refuse (code P0002).
+export async function validerChitChat(id, texte) {
+  const { error } = await supabase.rpc('valider_chit_chat', { lequel: id, le_texte: texte });
+  if (error) throw error;
 }
 
 export async function ouvrirFiche(id) {
@@ -505,6 +524,7 @@ export async function envoyerImage(image, dossier) {
 }
 
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
+// Sans œuvre, c'est un Chit chat.
 export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false }) {
   const chemins = [];
   try {
@@ -520,9 +540,12 @@ export async function publier({ oeuvreId, episodeId, texte, images, dossier, rec
   }
 }
 
+// Donne ce qui a changé : un Chit chat modifié par un membre attend de nouveau.
 export async function modifierPublication(id, texte) {
-  const { error } = await supabase.from('publications').update({ texte }).eq('id', id);
+  const { data, error } = await supabase.from('publications').update({ texte }).eq('id', id)
+    .select('texte, en_attente').single();
   if (error) throw error;
+  return data;
 }
 
 export async function supprimerPublication(id, images) {

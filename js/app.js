@@ -9,8 +9,8 @@
 //   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
 //   #/autre/ajouter                une nouvelle entrée libre (pour M)
-//   #/publier, #/recommander       les fenêtres pour écrire un post, une recommandation
-//   #/a-valider                    les titres sans fiche qui attendent (pour M)
+//   #/publier, #/chit-chat, #/recommander       les fenêtres pour écrire
+//   #/a-valider                    les titres sans fiche et les Chit chat qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/reglages/notifications       ce qui prévient, et la pause
 //   #/messages, #/messages/…       la messagerie : une conversation par membre
@@ -378,6 +378,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'affiche') return ecranCategorie(page);
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
   if (ecran === 'publier') return ecranPublier(page);
+  if (ecran === 'chit-chat') return ecranPublier(page, { chitChat: true });
   if (ecran === 'recommander') return ecranPublier(page, { recommande: true });
   if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
@@ -504,7 +505,7 @@ function preparerOnglets() {
       if (adresse) new Image().src = adresse;
     }))),
     () => publicationsWatchlist(20), () => favorisDe(moi.id), membresAvecFavoris, mesRangements,
-    () => lireBrouillon('publier'), () => lireBrouillon('recommander'), () => dernieresFiches(30)
+    () => lireBrouillon('publier'), () => lireBrouillon('chit-chat'), () => lireBrouillon('recommander'), () => dernieresFiches(30)
   );
 }
 
@@ -525,6 +526,7 @@ function titreFenetre(ecran) {
   }
   if (ecran === 'autre/ajouter') return t('ajouterEntreeLibre');
   if (ecran === 'watchlist/publier') return t('watchlist');
+  if (ecran === 'chit-chat') return t('chitChat');
   if (ecran === 'recommander') return t('recommander');
   if (ecran.endsWith('/mise-en-page')) return t('miseEnPage');
   if (ecran.endsWith('/annonce')) return t('newsOuAlerte');

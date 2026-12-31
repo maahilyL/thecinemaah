@@ -91,6 +91,7 @@ export const adresseDiscussion = (oeuvre, episode) => adresseNiveau(oeuvre, epis
 
 function etiquette(p) {
   if (p.blocs) return `<a class="etiquette" href="#/watchlist">${t('watchlist')}</a>`;
+  if (!p.oeuvres) return `<span class="etiquette">${t('chitChat')}</span>`;
   const precision = p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '';
   return `<a class="etiquette" href="#/${sur(adresseNiveau(p.oeuvres, p.episodes))}">${sur(selonLangue(p.oeuvres, 'titre'))}${precision}</a>`;
@@ -105,7 +106,7 @@ export function signature(element, date, modifie, lu) {
 // Qui peut lire, si ce n'est pas tout le monde.
 export const audience = (p) => (p.prive ? `<p class="discret audience">${dessin('cadenas')}${t('seulementMaah')}</p>` : '');
 
-// Sur une fiche que l'administratrice n'a pas encore ouverte.
+// Sur une fiche que l'administratrice n'a pas encore ouverte, ou un Chit chat pas encore validé.
 const attente = (p) => audience(p) + (p.en_attente ? `<p class="discret">${t('enAttente')}</p>` : '');
 
 // Seulement ce que tout le monde peut lire va à la une.
@@ -478,7 +479,7 @@ export async function ecranPublication(page, id) {
           const reste = p.blocs && lireBrouillonDeBlocs(await ouvrirBrouillon('watchlist/' + id));
           await supprimerPublication(id, [...new Set([...imagesDe(p), ...(reste ? imagesDesBlocs(reste.blocs) : [])])]);
           if (reste) finirBrouillon('watchlist/' + id);
-          remplacer('#/' + (p.blocs ? 'watchlist' : adresseDiscussion(p.oeuvres, p.episodes)));
+          remplacer('#/' + (p.blocs ? 'watchlist' : p.oeuvres ? adresseDiscussion(p.oeuvres, p.episodes) : 'fil'));
         } else {
           await supprimerCommentaire(cible);
           await rechargerCommentaires();

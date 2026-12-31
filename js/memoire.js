@@ -130,7 +130,7 @@ export function oublierTout() {
 // --- La copie sur le téléphone ---
 
 const PAS_SUR_LE_TELEPHONE = new Set(['conversation', 'mesConversations', 'lusPar', 'lireBrouillon', 'lesMembres',
-  'lesInvitations', 'fichesAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
+  'lesInvitations', 'fichesAValider', 'chitChatsAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
 // Une nouvelle version de l'appli ne relit pas la copie d'une ancienne : les réponses ont pu changer de forme.
 const VERSION = localStorage.getItem('version');
 const UN_MOIS = 30 * 24 * 60 * 60 * 1000;
@@ -227,6 +227,7 @@ export const lesEpisodes = retenir('lesEpisodes');
 export const unEpisode = retenir('unEpisode');
 export const publicationsParEpisode = retenir('publicationsParEpisode');
 export const fichesAValider = retenir('fichesAValider');
+export const chitChatsAValider = retenir('chitChatsAValider');
 export const combienAValider = retenir('combienAValider');
 export const lesPseudos = retenir('lesPseudos');
 export const lesMembres = retenir('lesMembres');
@@ -321,14 +322,20 @@ const LISTES = ['publicationsDuFil', 'publicationsDe', 'publicationsWatchlist', 
 
 export async function supprimerPublication(id, images) {
   await donnees.supprimerPublication(id, images);
-  LISTES.forEach((nom) => retoucher(nom, (liste) => liste.filter((p) => p.id !== id)));
+  [...LISTES, 'chitChatsAValider'].forEach((nom) => retoucher(nom, (liste) => liste.filter((p) => p.id !== id)));
   retoucher('laUne', (liste) => liste.filter((u) => u.publications?.id !== id));
   oublier('unePublication', 'commentairesDe');
 }
 
 export async function modifierPublication(id, texte) {
-  await donnees.modifierPublication(id, texte);
-  LISTES.forEach((nom) => retoucher(nom, (liste) => liste.map((p) => (p.id === id ? { ...p, texte } : p))));
+  const change = await donnees.modifierPublication(id, texte);
+  LISTES.forEach((nom) => retoucher(nom, (liste) => liste.map((p) => (p.id === id ? { ...p, ...change } : p))));
+}
+
+export async function validerChitChat(id, texte) {
+  await donnees.validerChitChat(id, texte);
+  retoucher('chitChatsAValider', (liste) => liste.filter((p) => p.id !== id));
+  oublier('unePublication', 'publicationsDuFil');
 }
 
 export async function retirerFiche(fiche) {

@@ -147,6 +147,7 @@ async function prevenir(moi, quoi, id, important) {
   const [auteur] = await base(`membres?select=role,pseudo&id=eq.${moi}`);
   if (!auteur) throw new Refus('interdit', 403);
   if (quoi === 'message') return prevenirDuMessage(moi, auteur, id);
+  if (quoi === 'validation') return prevenirDeLaValidation(auteur, id);
   if (quoi === 'avant-propos' || quoi === 'annonce') return prevenirDeLaFiche(moi, auteur, quoi, id);
 
   let publicationId = id;
@@ -164,6 +165,21 @@ async function prevenir(moi, quoi, id, important) {
   // Sur une fiche en attente, l'administratrice a déjà été prévenue de la publication.
   if (!p || (p.en_attente && (quoi === 'commentaire' || auteur.role === 'administratrice'))) return { envoyees: 0 };
   return prevenirDeLEcrit(moi, auteur, p, quoi, mentions || p.mentions, important);
+}
+
+// L'administratrice vient de valider le post d'un membre : ceux qu'il mentionne peuvent enfin le lire.
+async function prevenirDeLaValidation(auteur, id) {
+  if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
+  const [p] = await base('publications?select=id,oeuvre_id,titre,blocs,en_attente,prive,masque,mentions,validee_le,auteur:membres!publications_auteur_fkey(id,pseudo),'
+    + `oeuvres(titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${id}`);
+  if (!p || !p.auteur || p.en_attente || p.prive || estMasque(p)) return { envoyees: 0 };
+  if (Date.now() - new Date(p.validee_le || 0).getTime() > 10 * 60 * 1000) throw new Refus('trop_ancien', 400);
+  const mentionnes = p.mentions.filter((m) => m !== p.auteur.id);
+  if (!mentionnes.length) return { envoyees: 0 };
+  const membres = await base(`membres?select=id&role=eq.membre&notif_mentions=eq.tous&id=in.(${mentionnes.join(',')})`);
+  return envoyerATous(await telephonesDe(membres.map((m) => m.id)), (mots, langue) => ({
+    titre: mots.mention(p.auteur.pseudo), texte: ouEstCe(p, mots, langue), adresse: '#/publication/' + p.id
+  }));
 }
 
 // La messagerie : le membre à qui elle écrit, ou l'administratrice, si elle veut être prévenue.
@@ -193,7 +209,7 @@ async function prevenirDeLaReponse(auteur, p) {
 // « The Bear · Saison 1, épisode 3 »
 const ouEstCe = (p, mots, langue) =>
   (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
-    : ['Waatchlist', p.titre]).filter(Boolean).join(' · ');
+    : p.blocs ? ['Waatchlist', p.titre] : ['Chit chat']).filter(Boolean).join(' · ');
 
 // Les membres qui veulent être prévenus. « choix » : la colonne où c'est réglé. Ils veulent tout,
 // ou seulement les fiches qu'ils ont en favori.
@@ -241,8 +257,8 @@ function raison(m, { elle, p, publiee, mentions, favoris, important }) {
   if (mentionnee && veut(m.notif_mentions, elle)) return 'mention';
   if (p.auteur === m.id) return veut(m.notif_reponses, elle) && 'commentaire_mien';
   if (!elle) return null;
-  if (!p.oeuvres) return publiee && (important || veut(m.notif_waatchlist, favoris.has(m.id))) && 'watchlist';
-  return (important || veut(publiee ? m.notif_maah_posts : m.notif_maah_commentaires, favoris.has(m.id))) && 'titre';
+  if (p.blocs) return publiee && (important || veut(m.notif_waatchlist, favoris.has(m.id))) && 'watchlist';
+  return (important || veut(publiee ? m.notif_maah_posts : m.notif_maah_commentaires, favoris.has(m.id))) && (p.oeuvres ? 'titre' : publiee ? 'publication' : 'commentaire');
 }
 
 // Les fiches dont parle ce texte : la sienne, ou celles des titres et des fiches d'une publication de la Waatchlist.
@@ -306,7 +322,7 @@ export async function traiter(requete) {
     if (demande.action === 'essai' && typeof demande.endpoint === 'string') {
       return repondre(await essai(moi, demande.endpoint));
     }
-    if (['publication', 'commentaire', 'avant-propos', 'annonce', 'message'].includes(demande.action) && estNumero(demande.id)) {
+    if (['publication', 'commentaire', 'validation', 'avant-propos', 'annonce', 'message'].includes(demande.action) && estNumero(demande.id)) {
       return repondre(await prevenir(moi, demande.action, demande.id, demande.important === true));
     }
     throw new Refus('demande_invalide', 400);

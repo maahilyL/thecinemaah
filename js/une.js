@@ -73,6 +73,7 @@ function imageDePublication(p, adresses) {
   const sienne = !p.episodes && adresses.get(imagesDe(p).find((c) => adresses.has(c)));
   if (sienne) return sienne;
   if (p.oeuvres) return imageDeFiche(p.oeuvres, adresses);
+  if (!p.blocs) return null; // un Chit chat sans image
   const montree = p.blocs.find((b) => b.type === 'fiche');
   if (montree) return imageDeBlocFiche(montree);
   const titres = p.blocs.flatMap((b) => (b.type === 'carrousel' ? b.titres : []));
@@ -92,7 +93,7 @@ function contenuDe(u, adresses, nomDe) {
   if (p.blocs) {
     return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte };
   }
-  const ou = selonLangue(p.oeuvres, 'titre') + (p.episodes
+  const ou = !p.oeuvres ? t('chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
   const texte = p.episodes ? '' : p.texte;

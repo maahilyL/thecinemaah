@@ -29,6 +29,7 @@ export function oublierBrouillons() {
 
 const SORTES = [
   { cle: 'publier', nom: 'post', icone: 'crayon' },
+  { cle: 'chit-chat', nom: 'chitChat', icone: 'bulles' },
   { cle: 'watchlist/publier', nom: 'watchlist', icone: 'pile', admin: true },
   { cle: 'recommander', nom: 'recommander', icone: 'etoile' }
 ];
@@ -49,8 +50,9 @@ function lireEtat(brouillon) {
 }
 
 // « recommande » : sur une œuvre entière, et il faut dire pourquoi.
+// « chitChat » : un post qui ne parle d'aucune œuvre, donc sans titre à choisir.
 // « depart » : { adresse, saison, numero } quand on publie depuis une fiche ou un épisode.
-export async function ecranPublier(page, { recommande = false, depart = null } = {}) {
+export async function ecranPublier(page, { recommande = false, chitChat = false, depart = null } = {}) {
   let oeuvre = null;
   let episode = null;
 
@@ -61,7 +63,7 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
   }
 
   if (depart && !await chargerNiveau(depart)) return introuvable(page);
-  const cle = depart ? adresseNiveau(oeuvre, episode) : recommande ? 'recommander' : 'publier';
+  const cle = depart ? adresseNiveau(oeuvre, episode) : recommande ? 'recommander' : chitChat ? 'chit-chat' : 'publier';
   const etat = lireEtat(await ouvrirBrouillon(cle));
   if (etat.adresse) {
     // La fiche choisie a pu être retirée entre-temps : on garde le texte et le départ.
@@ -113,10 +115,11 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     }
 
     function dessinerChoix() {
-      pilules.innerHTML = pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre))
+      pilules.innerHTML = (chitChat ? '' : pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre)))
         + (oeuvre && oeuvre.categorie === 'series' && !recommande
           ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '')
         + (page.admin ? '' : piluleAudience(prive));
+      pilules.hidden = !pilules.innerHTML;
       const invite = t(recommande ? 'pourquoi' : 'tonTexte');
       texte.placeholder = invite;
       texte.setAttribute('aria-label', invite);
@@ -168,18 +171,22 @@ export async function ecranPublier(page, { recommande = false, depart = null } =
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (envoyer.disabled) return;
-      if (!oeuvre) { changerTitre(); return; }
+      if (!oeuvre && !chitChat) { changerTitre(); return; }
       envoiEnCours = true;
       regler();
       message.textContent = t('publicationEnCours');
       try {
         const nouvelle = await publier({
-          oeuvreId: oeuvre.id, episodeId: episode ? episode.id : null,
+          oeuvreId: oeuvre ? oeuvre.id : null, episodeId: episode ? episode.id : null,
           texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive
         });
         finirBrouillon(cle);
         oublierImages(cle);
         prevenir('publication', nouvelle, important);
+        if (chitChat) {
+          if (form.isConnected) remplacer('#/fil');
+          return;
+        }
         if (!episode) montrerPosts(oeuvre.adresse); // le post qu'on vient d'écrire se voit tout de suite
         if (form.isConnected) remplacer('#/' + adresseDiscussion(oeuvre, episode));
       } catch (erreur) {
