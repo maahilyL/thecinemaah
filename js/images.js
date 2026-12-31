@@ -9,20 +9,27 @@ import { dessin } from './commun.js';
 const COTE_MAX = 1600;
 const POIDS_MAX = 2 * 1024 * 1024; // la limite fixée dans Supabase
 
-export async function reduireImage(fichier) {
+const COTE_PORTRAIT = 400;
+// Une photo de profil : le milieu de l'image, en carré.
+export const reduireEnCarre = (fichier) => reduireImage(fichier, true);
+
+export async function reduireImage(fichier, enCarre = false) {
   const adresse = URL.createObjectURL(fichier);
   try {
     const image = new Image();
     image.src = adresse;
     await image.decode();
-    const echelle = Math.min(1, COTE_MAX / Math.max(image.naturalWidth, image.naturalHeight));
+    // Ce qu'on garde de l'image : tout, ou le plus grand carré au milieu.
+    const cote = Math.min(image.naturalWidth, image.naturalHeight);
+    const [l, h] = enCarre ? [cote, cote] : [image.naturalWidth, image.naturalHeight];
+    const echelle = Math.min(1, (enCarre ? COTE_PORTRAIT : COTE_MAX) / Math.max(l, h));
     const toile = document.createElement('canvas');
-    toile.width = Math.round(image.naturalWidth * echelle);
-    toile.height = Math.round(image.naturalHeight * echelle);
+    toile.width = Math.round(l * echelle);
+    toile.height = Math.round(h * echelle);
     const dessin = toile.getContext('2d');
     dessin.fillStyle = '#ffffff'; // le JPEG n'a pas de transparence
     dessin.fillRect(0, 0, toile.width, toile.height);
-    dessin.drawImage(image, 0, 0, toile.width, toile.height);
+    dessin.drawImage(image, (image.naturalWidth - l) / 2, (image.naturalHeight - h) / 2, l, h, 0, 0, toile.width, toile.height);
     for (const qualite of [0.82, 0.6, 0.4]) {
       const reduite = await new Promise((fin) => toile.toBlob(fin, 'image/jpeg', qualite));
       if (reduite && reduite.size <= POIDS_MAX) {

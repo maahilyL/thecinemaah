@@ -2,10 +2,11 @@
 // puis ses posts. La même pour tout le monde, lui compris. Chacun n'y voit que ce qu'il a le droit de lire.
 
 import { publicationsDuMembre, favorisDe, lesPseudos } from './memoire.js';
+import { portrait } from './portraits.js';
 import { t } from './textes.js';
 import { sur, introuvable, dessin } from './commun.js';
 import { grille } from './fiches.js';
-import { remplir } from './publications.js';
+import { remplir, chargerPseudos } from './publications.js';
 import { immobile } from './passage.js';
 
 const SUR_LA_LIGNE = 4; // la même valeur que dans style.css
@@ -17,7 +18,7 @@ const boutonPlus = (ouvert) => `<button type="button" class="voir-plus" aria-exp
 export async function ecranMembre(page, id) {
   // Les deux sont demandés ensemble ; une panne des posts est traitée par « remplir ».
   publicationsDuMembre(id, 20).catch(() => {});
-  const [pseudos, favoris] = await Promise.all([lesPseudos(), favorisDe(id)]);
+  const [pseudos, favoris] = await Promise.all([lesPseudos(), favorisDe(id), chargerPseudos([id])]);
   const nom = pseudos.find((p) => p.id === id)?.pseudo;
   if (!nom) return introuvable(page, 'membreIntrouvable');
   // Sur sa propre page, on voit ce que les autres y voient.
@@ -26,7 +27,7 @@ export async function ecranMembre(page, id) {
   const ouvert = aDerouler && deroules.has(id);
 
   if (!page.montrer(`
-    <h1 class="titre-page">${sur(nom)}</h1>
+    <div class="tete-profil">${portrait(id, nom, true)}<h1 class="titre-page">${sur(nom)}</h1></div>
     ${fiches.length ? `<section class="favoris-membre">
       <div class="titre-et-plus"><h2>${t('favoris')}</h2>${aDerouler ? boutonPlus(ouvert) : ''}</div>
       <div id="ses-favoris" ${ouvert ? 'class="deroule"' : ''}>${grille(fiches)}</div>

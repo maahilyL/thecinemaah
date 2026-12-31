@@ -143,7 +143,8 @@ a.bouton:active,
   transform: scale(0.95);
 }
 
-button.lien {
+button.lien,
+label.lien {
   background: none;
   color: var(--couleur-discrete);
   font-weight: 400;
@@ -3362,4 +3363,100 @@ body:has(> .feuille) #retour {
 
 #ses-favoris:not(.deroule) li:nth-child(n + 5) {
   display: none;
+}
+
+/* les photos de profil, à côté des noms ; sans photo, l'initiale */
+.portrait {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--couleur-bord);
+  color: var(--couleur-texte);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.portrait:has(img) {
+  color: transparent; /* la lettre ne se voit pas à travers la photo qui arrive */
+}
+
+.portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.portrait-grand {
+  width: 5rem;
+  height: 5rem;
+  font-size: 1.9rem;
+}
+
+.signature .auteur,
+.signature .a-decouvrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.dernier-commentaire .portrait {
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.45rem;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.ligne-membre:has(.portrait),
+#conversations .ligne-lien {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+#conversations .ligne-lien::after {
+  margin-left: auto;
+}
+
+/* en haut d'un profil : la photo et le nom */
+.tete-profil {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tete-profil > div {
+  min-width: 0;
+}
+
+.tete-profil .titre-page {
+  margin: 0;
+}
+
+.tete-profil .actions,
+.tete-profil .message {
+  margin: 0;
+}
+
+.tete-profil .message:empty {
+  display: none;
+}
+
+.ma-photo,
+label.lien {
+  cursor: pointer;
+}
+
+#choix-photo:focus-visible + label {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }

@@ -22,6 +22,7 @@ import { piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fe
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
 import { connaitrePseudos, avecMentions, brancherMentions } from './mentions.js';
 import { poser, apparaitre } from './passage.js';
+import { portrait, connaitrePhotos, renouvelerPhotos } from './portraits.js';
 import { cartesVides } from './squelette.js';
 import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
@@ -29,21 +30,28 @@ import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js
 // --- Les pseudos, gardés en mémoire et rechargés si un auteur est inconnu ---
 
 let pseudos = new Map();
+let lusLe = 0;
+const UN_MOMENT = 5 * 60 * 1000; // passé ce temps, on relit : quelqu'un a pu changer sa photo
 
 export async function chargerPseudos(auteurs) {
-  if (auteurs.every((a) => !a || pseudos.has(a))) return;
-  pseudos = new Map((await lesPseudos()).map((p) => [p.id, p.pseudo]));
+  if (Date.now() - lusLe < UN_MOMENT && auteurs.every((a) => !a || pseudos.has(a))) { renouvelerPhotos(); return; }
+  const gens = await lesPseudos();
+  lusLe = Date.now();
+  pseudos = new Map(gens.map((p) => [p.id, p.pseudo]));
   connaitrePseudos(pseudos.values());
+  connaitrePhotos(gens); // sans attendre
 }
 
 export const connu = (membre) => pseudos.has(membre);
 export const nomBrut = (auteur) => pseudos.get(auteur) || t('ancienMembre');
 export const nomDe = (auteur) => sur(nomBrut(auteur));
+export const portraitDe = (auteur) => (connu(auteur) ? portrait(auteur, nomBrut(auteur)) : '');
 // Toucher un nom ouvre la page de cette personne. Un ancien membre n'en a plus.
-export const nomQuiMene = (auteur) => (connu(auteur) ? `<a class="auteur" href="#/membre/${sur(auteur)}">${nomDe(auteur)}</a>` : nomDe(auteur));
+export const nomQuiMene = (auteur) => (connu(auteur) ? `<a class="auteur" href="#/membre/${sur(auteur)}">${portraitDe(auteur)}${nomDe(auteur)}</a>` : nomDe(auteur));
 
 export function oublierPseudos() {
   pseudos = new Map();
+  lusLe = 0;
   gardees.clear();
 }
 
@@ -120,7 +128,7 @@ function dernierCommentaire(p) {
   const c = p.dernier && p.dernier[0];
   if (!c) return '';
   return `<a class="dernier-commentaire" href="#/publication/${p.id}">
-    <strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
+    ${portraitDe(c.auteur)}<strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
     <span class="texte texte-court">${avecMentions(c.texte)}</span></a>`;
 }
 
@@ -128,7 +136,7 @@ function dernierCommentaire(p) {
 function sansDevoiler(p) {
   const ou = `${selonLangue(p.oeuvres, 'titre')}, ${t('saison').toLowerCase()} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}`;
   const phrase = t('aEcritSur').replace('{nom}', () => `<strong>${nomDe(p.auteur)}</strong>`).replace('{ou}', () => sur(ou));
-  return `<p class="signature"><a class="a-decouvrir" href="#/publication/${p.id}" ${lienAvecRisque(p)}>${phrase}</a>
+  return `<p class="signature"><a class="a-decouvrir" href="#/publication/${p.id}" ${lienAvecRisque(p)}>${portraitDe(p.auteur)}<span>${phrase}</span></a>
     <span class="discret">${momentLisible(p.creee_le)}</span></p>${attente(p)}`;
 }
 

@@ -18,7 +18,7 @@ import { reduireImage } from './images.js';
 import { poser, immobile, apparaitre } from './passage.js';
 import { chargerMiseEnPage, miseEnPageDe } from './mise-en-page.js';
 import { fondFlou } from './squelette.js';
-import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut, nomQuiMene } from './publications.js';
+import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomQuiMene, portraitDe } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
@@ -863,7 +863,7 @@ async function trouverAuteurs(fiche, episode) {
   auteursDe.set(episode.id, auteurs);
 }
 const initialesDe = (auteurs) => auteurs.slice(0, 3)
-  .map((a) => `<span aria-hidden="true">${sur([...nomBrut(a)][0].toUpperCase())}</span>`).join('');
+  .map((a) => portraitDe(a) || '<span></span>').join('');
 const auteursDesPosts = (posts) => [...new Set(posts.map((p) => p.auteur))];
 
 // Leurs initiales, leurs noms, et combien ; jamais leurs mots. « auteurs » : pas encore connus, peut-être.

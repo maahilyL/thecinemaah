@@ -1,5 +1,5 @@
 {
-  "version": "7d37e774a1e9",
+  "version": "06aab42aa82c",
   "fichiers": [
     "./",
     "index.html",
@@ -22,6 +22,7 @@
     "js/glisser.js",
     "js/images.js",
     "js/invitation.js",
+    "js/ma-photo.js",
     "js/masquer.js",
     "js/membre.js",
     "js/memoire.js",
@@ -35,6 +36,7 @@
     "js/nouveautes.js",
     "js/passage.js",
     "js/placard.js",
+    "js/portraits.js",
     "js/profil.js",
     "js/publications.js",
     "js/publier.js",

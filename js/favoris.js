@@ -5,7 +5,8 @@ import { favorisDe, membresAvecFavoris, membresAvecEnregistrements, lesPseudos }
 import { t } from './textes.js';
 import { sur } from './commun.js';
 import { grille } from './fiches.js';
-import { remplirEnregistrees } from './publications.js';
+import { portrait } from './portraits.js';
+import { remplirEnregistrees, chargerPseudos } from './publications.js';
 
 async function nomDuMembre(id) {
   return (await lesPseudos()).find((p) => p.id === id)?.pseudo || t('sansPseudo');
@@ -13,9 +14,10 @@ async function nomDuMembre(id) {
 
 // La liste des autres membres, chacun avec un lien vers sa page.
 async function autresMembres(ids, ecran) {
+  await chargerPseudos(ids);
   const pseudos = new Map((await lesPseudos()).map((p) => [p.id, p.pseudo]));
   return `<ul class="liste">${ids.map((id) => `
-      <li><a class="ligne-membre" href="#/${ecran}/${sur(id)}">${sur(pseudos.get(id) || t('sansPseudo'))}</a></li>`).join('')}
+      <li><a class="ligne-membre" href="#/${ecran}/${sur(id)}">${portrait(id, pseudos.get(id))}${sur(pseudos.get(id) || t('sansPseudo'))}</a></li>`).join('')}
     </ul>`;
 }
 

@@ -17,6 +17,7 @@ import { lesImages } from './blocs.js';
 import { imagesEnCours, oublierImages } from './images.js';
 import { choisirDans } from './fenetre.js';
 import { chargerPseudos, nomDe, connu, formulairePseudo, formulaireTexte } from './publications.js';
+import { portrait } from './portraits.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
 export async function chargerMessages() {
@@ -32,14 +33,14 @@ export function ecranMessagerie(page, avec) {
 }
 
 async function ecranConversations(page) {
-  let conversations = await mesConversations();
+  let [conversations] = await Promise.all([mesConversations(), chargerPseudos([page.moi.id])]);
   if (!page.montrer(`
     <h1 class="titre-page">${t('messagerie')}</h1>
     <ul class="liste liens-profil" id="conversations"></ul>`)) return;
   const liste = document.getElementById('conversations');
   const dessiner = () => {
     liste.innerHTML = conversations.map((c) => `<li><a class="ligne-lien" href="#/messages/${sur(c.membre)}">
-      <span>${sur(c.pseudo)}${c.non_lus ? ` <b class="compteur-ligne" aria-label="${t('duNouveau')} : ${c.non_lus}">${c.non_lus}</b>` : ''}
+      ${portrait(c.membre, c.pseudo)}<span>${sur(c.pseudo)}${c.non_lus ? ` <b class="compteur-ligne" aria-label="${t('duNouveau')} : ${c.non_lus}">${c.non_lus}</b>` : ''}
       ${c.quand ? `<br><span class="discret">${momentLisible(c.quand)}</span>` : ''}</span></a></li>`).join('')
       || `<li><p class="explication">${t('aucuneConversation')}</p></li>`;
   };

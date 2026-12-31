@@ -11,7 +11,8 @@ import { chargerAValider } from './valider.js';
 import { chargerMessages } from './messagerie.js';
 import { combienDe } from './compteur.js';
 import { grille, nomCategorie } from './fiches.js';
-import { oublierPseudos } from './publications.js';
+import { oublierPseudos, chargerPseudos } from './publications.js';
+import { tetePhoto, brancherPhoto } from './ma-photo.js';
 import { seriesAvecNouveau, chargerNouveautes } from './nouveautes.js';
 import { vusEnregistres } from './vus.js';
 
@@ -30,10 +31,10 @@ let etatChoisi = null; // tant que la personne n'a rien touché, on montre ce qu
 export async function ecranProfil(page) {
   const [fiches, rangements, autres] = await Promise.all([
     favorisDe(page.moi.id), vusEnregistres().then(() => mesRangements()), membresAvecFavoris(), chargerNouveautes(), chargerMessages(),
-    page.admin ? chargerAValider() : null
+    page.admin ? chargerAValider() : null, chargerPseudos([page.moi.id])
   ]);
   if (!page.montrer(`
-    <h1 class="titre-page">${sur(page.moi.pseudo || t('profil'))}</h1>
+    ${tetePhoto(page.moi)}
     ${page.admin ? `<section class="toi-seule">
       <h2>${t('toiSeule')}</h2>
       <ul class="liste">${ligne('a-valider', avecNombre('aValider'))}
@@ -54,6 +55,7 @@ export async function ecranProfil(page) {
       `<button type="button" data-etat="${cle}">${t(nom)}</button>`).join('')}</div>
     <div id="suivis"></div>`)) return;
 
+  brancherPhoto(page.moi);
   const rubriques = document.getElementById('filtre-rubrique');
   const etats = document.getElementById('filtre-etat');
   const suivis = document.getElementById('suivis');

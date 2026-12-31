@@ -448,6 +448,13 @@ export async function choisirPseudo(pseudo) {
   rangerBientot();
 }
 
+export async function changerPhoto(image, membre, ancienne) {
+  const chemin = await donnees.changerPhoto(image, membre, ancienne);
+  oublier('lesPseudos');
+  rangerBientot();
+  return chemin;
+}
+
 export async function corrigerPseudo(id, pseudo) {
   await donnees.corrigerPseudo(id, pseudo);
   oublier('lesPseudos', 'lesMembres', 'mesConversations');
@@ -463,7 +470,7 @@ export async function retirerMembre(id) {
 export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
   compterPublications, rafraichirFiche, inviter, creerInvitation, supprimerInvitation, invitationValable, accepterInvitation, envoyerImage, modifierBlocs, retrouverLien,
-  adressesImages, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
+  adressesImages, adresseGardee, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
   reglerFavorisVisibles, reglerNotifications, choisirNotification, mettreEnPause, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage
 } from './donnees.js';

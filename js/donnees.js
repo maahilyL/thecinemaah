@@ -73,7 +73,7 @@ export async function maFiche() {
   if (!session) return null;
   const { data, error } = await supabase
     .from('membres')
-    .select('id, email, role, pseudo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres, notif_messages, notif_maah_posts, notif_maah_commentaires, notif_news, notif_waatchlist, notif_reponses, notif_mentions, notif_pause')
+    .select('id, email, role, pseudo, photo, langue, favoris_visibles, notif_publications, notif_commentaires_miens, notif_commentaires_autres, notif_messages, notif_maah_posts, notif_maah_commentaires, notif_news, notif_waatchlist, notif_reponses, notif_mentions, notif_pause')
     .eq('email', session.user.email.toLowerCase())
     .maybeSingle();
   if (error) throw error;
@@ -404,6 +404,18 @@ export async function choisirPseudo(pseudo) {
   if (error) throw error;
 }
 
+// Sa photo de profil ; « image » vide la retire. Donne son nouveau chemin.
+export async function changerPhoto(image, membre, ancienne) {
+  const chemin = image ? await envoyerImage(image, membre + '/profil') : null;
+  const { error } = await supabase.rpc('choisir_photo', { chemin });
+  if (error) {
+    if (chemin) await effacerImages([chemin]);
+    throw error;
+  }
+  if (ancienne) await effacerImages([ancienne]);
+  return chemin;
+}
+
 // --- Les invités : la base ne répond ici qu'à l'administratrice ---
 
 export async function lesMembres() {
@@ -459,12 +471,15 @@ export async function corrigerPseudo(id, pseudo) {
 
 // Enlève l'adresse de la liste et supprime le compte. Ce que la personne a écrit reste.
 export async function retirerMembre(id) {
-  // Sa conversation est effacée avec lui : ses images aussi.
-  const messages = await supabase.from('messages').select('images').eq('membre', id);
+  // Sa conversation est effacée avec lui : ses images aussi, et sa photo.
+  const [messages, membre] = await Promise.all([
+    supabase.from('messages').select('images').eq('membre', id),
+    supabase.from('membres').select('photo').eq('id', id).maybeSingle()
+  ]);
   if (messages.error) throw messages.error;
   const { error } = await supabase.rpc('retirer_membre', { qui: id });
   if (error) throw error;
-  await effacerImages(messages.data.flatMap((x) => x.images));
+  await effacerImages([...messages.data.flatMap((x) => x.images), membre.data?.photo].filter(Boolean));
 }
 
 // --- Les publications ---
@@ -695,6 +710,8 @@ export function reprendreAdresses(liste) {
   for (const [chemin, a] of liste) if (a.jusqua > Date.now()) adressesDonnees.set(chemin, a);
 }
 export const adresseEncoreBonne = (chemin) => adressesDonnees.get(chemin)?.jusqua > Date.now();
+
+export const adresseGardee = (chemin) => (adresseEncoreBonne(chemin) ? adressesDonnees.get(chemin).adresse : null);
 
 export async function adressesImages(chemins) {
   const maintenant = Date.now();
