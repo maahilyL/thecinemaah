@@ -9,7 +9,7 @@
 //   #/affiche    « À l'affiche », sur la dernière rubrique ouverte, avec la recherche en haut
 //   #/series, #/films, #/autre     une rubrique d'« À l'affiche »
 //   #/autre/ajouter                une nouvelle entrée libre (pour M)
-//   #/publier, #/chit-chat, #/recommander       les fenêtres pour écrire
+//   #/publier, #/chit-chat, #/sondage, #/recommander       les fenêtres pour écrire
 //   #/a-valider                    les titres sans fiche et les Chit chat qui attendent (pour M)
 //   #/profil, #/reglages           le profil et ses réglages
 //   #/reglages/notifications       ce qui prévient, et la pause
@@ -55,6 +55,7 @@ import { ecranFil } from './accueil.js';
 import { oublierFiltre } from './filtre.js';
 import { ecranMembre } from './membre.js';
 import { ecranComposerHome } from './composer-home.js';
+import { reglerSondages, oublierSondages } from './sondages.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
 import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
 import { ecranWatchlist, ecranComposer } from './watchlist.js';
@@ -320,6 +321,7 @@ async function deconnecter() {
   localStorage.removeItem(ROLE);
   oublierBrouillons();
   oublierPseudos();
+  oublierSondages();
   oublierNouveautes();
   oublierVus();
   oublierAuteurs();
@@ -387,6 +389,7 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'autre/ajouter') return ecranEntreeLibre(page);
   if (ecran === 'publier') return ecranPublier(page);
   if (ecran === 'chit-chat') return ecranPublier(page, { chitChat: true });
+  if (ecran === 'sondage') return moi.role === 'administratrice' ? ecranPublier(page, { chitChat: true, sondage: true }) : introuvable(page);
   if (ecran === 'recommander') return ecranPublier(page, { recommande: true });
   if (ecran === 'a-valider') return ecranAValider(page);
   if (ecran === 'profil') return ecranProfil(page);
@@ -468,6 +471,7 @@ function installer(fiche) {
   reglerUne(moi.role === 'administratrice');
   reglerMasquer(moi.role === 'administratrice');
   reglerVus(moi.id);
+  reglerSondages(moi);
 }
 
 // Ensuite, à chaque passage par Home, sans faire attendre.
@@ -538,6 +542,7 @@ function titreFenetre(ecran) {
   if (ecran === 'watchlist/publier') return t('watchlist');
   if (ecran === 'fil/composer') return t('composerHome');
   if (ecran === 'chit-chat') return t('chitChat');
+  if (ecran === 'sondage') return t('sondage');
   if (ecran === 'recommander') return t('recommander');
   if (ecran.endsWith('/mise-en-page')) return t('miseEnPage');
   if (ecran.endsWith('/annonce')) return t('newsOuAlerte');

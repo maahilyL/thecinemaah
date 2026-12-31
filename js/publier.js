@@ -17,6 +17,7 @@ import { grille, montrerPosts, parSaison, champRecherche, brancherRecherche } fr
 import { champNature, brancherNature } from './nature.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
+import { brancherReponses, reponsesPretes } from './sondages.js';
 import { oublierFiltre } from './filtre.js';
 import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 
@@ -33,6 +34,7 @@ const SORTES = [
   { cle: 'publier', nom: 'post', icone: 'crayon' },
   { cle: 'chit-chat', nom: 'chitChat', icone: 'bulles' },
   { cle: 'watchlist/publier', nom: 'watchlist', icone: 'pile', admin: true },
+  { cle: 'sondage', nom: 'sondage', icone: 'sondage', admin: true },
   { cle: 'recommander', nom: 'recommander', icone: 'etoile' }
 ];
 
@@ -53,8 +55,9 @@ function lireEtat(brouillon) {
 
 // « recommande » : sur une œuvre entière, et il faut dire pourquoi.
 // « chitChat » : un post qui ne parle d'aucune œuvre, donc sans titre à choisir.
+// « sondage » : pareil, avec des réponses à choisir.
 // « depart » : { adresse, saison, numero } quand on publie depuis une fiche ou un épisode.
-export async function ecranPublier(page, { recommande = false, chitChat = false, depart = null } = {}) {
+export async function ecranPublier(page, { recommande = false, chitChat = false, sondage = false, depart = null } = {}) {
   let oeuvre = null;
   let episode = null;
 
@@ -65,7 +68,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
   }
 
   if (depart && !await chargerNiveau(depart)) return introuvable(page);
-  const cle = depart ? adresseNiveau(oeuvre, episode) : recommande ? 'recommander' : chitChat ? 'chit-chat' : 'publier';
+  const cle = depart ? adresseNiveau(oeuvre, episode) : recommande ? 'recommander' : sondage ? 'sondage' : chitChat ? 'chit-chat' : 'publier';
   const etat = lireEtat(await ouvrirBrouillon(cle));
   if (etat.adresse) {
     // La fiche choisie a pu être retirée entre-temps : on garde le texte et le départ.
@@ -77,6 +80,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
   let prive = !page.admin && Boolean(etat.prive);
   let important = page.admin && Boolean(etat.important);
   let place = (page.admin && etat.place) || 'fil';
+  const reponses = Array.isArray(etat.reponses) ? etat.reponses : [];
 
   if (!page.montrer('<div id="zone-publier"></div>')) return;
   const zone = document.getElementById('zone-publier');
@@ -86,10 +90,11 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
   function formulairePublier() {
     const images = imagesEnCours(cle);
     page.montrer(`
-      <form class="publier" id="form-publier" novalidate>
+      <form class="publier${sondage ? ' publier-sondage' : ''}" id="form-publier" novalidate>
         <div class="pilules"></div>
-        <textarea id="texte" rows="6" maxlength="5000"></textarea>
+        <textarea id="texte" rows="${sondage ? 2 : 6}" maxlength="5000"></textarea>
         <div class="videos-du-texte"></div>
+        ${sondage ? '<div class="reponses-sondage"></div>' : ''}
         ${champImages()}
         <p class="explication petite">${t('collerUneVideo')}</p>
         ${page.admin ? interrupteurImportant(important) : ''}
@@ -106,9 +111,9 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     let preparation = null;
 
     function noter() {
-      const vide = !texte.value.trim();
+      const vide = !texte.value.trim() && !reponses.some((r) => r.trim());
       noterBrouillon(cle, vide ? '' : JSON.stringify({
-        texte: texte.value, prive, important, place,
+        texte: texte.value, prive, important, place, ...(sondage && { reponses }),
         ...(oeuvre && { adresse: oeuvre.adresse }), ...(episode && { saison: episode.saison, numero: episode.numero })
       }));
     }
@@ -116,7 +121,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     // Pour recommander, il faut avoir écrit pourquoi. Sans titre choisi, le bouton ouvre le choix du titre.
     function regler() {
       // Une vidéo ne dit pas pourquoi on recommande.
-      const rien = recommande ? !decouper(texte.value).texte : !texte.value.trim() && !images.length;
+      const rien = sondage ? !texte.value.trim() || !reponsesPretes(reponses) : recommande ? !decouper(texte.value).texte : !texte.value.trim() && !images.length;
       envoyer.disabled = envoiEnCours || Boolean(preparation?.enPreparation) || rien;
     }
 
@@ -126,7 +131,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
           ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '')
         + (page.admin ? pilulePlace(place) : piluleAudience(prive));
       pilules.hidden = !pilules.innerHTML;
-      const invite = t(recommande ? 'pourquoi' : 'tonTexte');
+      const invite = t(sondage ? 'taQuestion' : recommande ? 'pourquoi' : 'tonTexte');
       texte.placeholder = invite;
       texte.setAttribute('aria-label', invite);
       regler();
@@ -140,6 +145,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
 
     texte.value = etat.texte;
     texte.addEventListener('input', () => { noter(); regler(); ajuster(); });
+    if (sondage) brancherReponses(form.querySelector('.reponses-sondage'), reponses, () => { noter(); regler(); });
     brancherMentions(texte, () => (prive ? null : page.moi.id));
     brancherVideos(texte, form.querySelector('.videos-du-texte'));
     form.querySelector('#important')?.addEventListener('change', (e) => { important = e.target.checked; noter(); });
@@ -190,7 +196,8 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre ? oeuvre.id : null, episodeId: episode ? episode.id : null,
-          texte: await avecVraisLiens(texte.value.trim()), images, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null
+          texte: await avecVraisLiens(texte.value.trim()), images, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null,
+          choix: sondage ? reponsesPretes(reponses) : null
         });
         finirBrouillon(cle);
         oublierImages(cle);

@@ -86,7 +86,7 @@ async function ecranConversation(page, avec) {
     if (!m.publication_id) return '';
     const ou = m.serie_fr || m.serie_en
       ? [selonLangue(m, 'serie'), m.saison && `${t('saison')} ${m.saison}, ${t('episode').toLowerCase()} ${m.numero}`]
-      : m.chit_chat ? [t('chitChat')] : [t('watchlist'), m.publication_titre];
+      : m.chit_chat ? [t('chitChat')] : m.sondage ? [t('sondage')] : [t('watchlist'), m.publication_titre];
     const deQui = m.sorte === 'message'
       ? `${t('publicationDe').replace('{nom}', () => nomDe(m.publication_auteur))} · ` : '';
     return `<a class="etiquette" href="#/publication/${m.publication_id}">${deQui}${sur(ou.filter(Boolean).join(' · '))}</a>`;

@@ -24,6 +24,7 @@ import { connaitrePseudos, avecMentions, brancherMentions } from './mentions.js'
 import { poser, apparaitre } from './passage.js';
 import { texteEtVideos, enClair, avecVraisLiens } from './videos.js';
 import { portrait, connaitrePhotos, renouvelerPhotos } from './portraits.js';
+import { blocSondage, chargerSondages, rafraichirSondages, pseudoAvantDeVoter } from './sondages.js';
 import { cartesVides } from './squelette.js';
 import { chargerVus, aCacher, peutLire, poserQuestion, lienAvecRisque } from './vus.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
@@ -102,7 +103,7 @@ export const adresseDiscussion = (oeuvre, episode) => adresseNiveau(oeuvre, epis
 
 function etiquette(p) {
   if (p.blocs) return `<a class="etiquette" href="#/watchlist">${t('watchlist')}</a>`;
-  if (!p.oeuvres) return `<span class="etiquette">${t('chitChat')}</span>`;
+  if (!p.oeuvres) return `<span class="etiquette">${t(p.choix ? 'sondage' : 'chitChat')}</span>`;
   const precision = p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '';
   return `<a class="etiquette" href="#/${sur(adresseNiveau(p.oeuvres, p.episodes))}">${sur(selonLangue(p.oeuvres, 'titre'))}${precision}</a>`;
@@ -154,8 +155,9 @@ function carte(p, adresses, avecEtiquette, imagesDemandees) {
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
     ${p.blocs ? resume(p, adresses, attendre) : ''}
-    ${texteEtVideos(p.texte, { court: true, sansImage: imagesDemandees })}
+    ${texteEtVideos(p.texte, { court: !p.choix, sansImage: imagesDemandees })}
     ${attendre ? boutonImages(p) : lesImages(p.images, adresses)}
+    ${blocSondage(p)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
@@ -185,7 +187,9 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
   async function dessiner(liste, avant) {
     connaitre(liste.map((p) => p.oeuvres));
     // « Enregistré » ou pas : on n'attend pas cette réponse pour montrer les textes.
+    // Les votes non plus.
     const boutons = chargerGardees(liste.map((p) => p.id));
+    chargerSondages(liste);
     const [adresses] = await Promise.all([
       adressesImages(liste.filter((p) => !imagesDemandees || imagesVoulues.has(p.id)).flatMap(imagesDe)),
       chargerFiches(liste),
@@ -274,6 +278,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
     await aussi?.();
     const liste = await charger(LOT);
     if (JSON.stringify(liste) !== affiche && !ancienneOuverte) await dessiner(liste);
+    else await rafraichirSondages(zone);
   });
 }
 
@@ -335,6 +340,8 @@ export function formulairePseudo(zone, page, apres) {
   });
 }
 
+pseudoAvantDeVoter((zone, moi, apres) => formulairePseudo(zone, { admin: moi.role === 'administratrice', moi }, apres));
+
 // --- Une publication et ses commentaires ---
 
 export async function ecranPublication(page, id) {
@@ -342,6 +349,7 @@ export async function ecranPublication(page, id) {
   for (const avance of [commentairesDe(id), ouvrirBrouillon('publication/' + id)]) avance.catch(() => {});
   const p = await unePublication(id);
   if (!p) return introuvable(page, 'publicationIntrouvable');
+  chargerSondages([p]);
   const cleBrouillon = 'publication/' + id;
   // Une réponse que seule l'administratrice lira a son propre brouillon : le texte
   // ne peut pas se retrouver, plus tard, dans un commentaire pour tout le monde.
@@ -403,7 +411,7 @@ export async function ecranPublication(page, id) {
           ${signature(p, p.creee_le, p.modifiee_le, p.lue)}${attente(p)}
           ${p.blocs
             ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
-            : `<div class="texte-du-post">${texteEtVideos(p.texte)}</div>${lesImages(p.images, adresses)}`}
+            : `<div class="texte-du-post">${texteEtVideos(p.texte)}</div>${lesImages(p.images, adresses)}${blocSondage(p)}`}
           ${aPlacer ? `<p class="pilules place-du-post">${pilulePlace(placeDe())}</p>` : ''}
           ${actions('publication', p)}
         </article>
@@ -457,6 +465,7 @@ export async function ecranPublication(page, id) {
       marquerLus();
     }
     surveiller(liste, async () => {
+      if (p.choix) rafraichirSondages(document.getElementById('page-publication'));
       if (liste.querySelector('form')) return; // un commentaire est en train d'être modifié
       const nouveaux = await chargerCommentaires();
       if (JSON.stringify(nouveaux) === JSON.stringify(commentaires) || liste.querySelector('form')) return;

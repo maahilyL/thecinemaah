@@ -80,6 +80,7 @@ const TEXTES = {
     watchlist: (nom) => `${nom} a publié dans la Waatchlist`,
     avant_propos: 'Avant-propos',
     general: 'Touche pour lire.',
+    sondage: 'Sondage',
     publication: (nom) => `${nom} a publié`,
     recommandation: (nom) => `${nom} recommande`,
     a_valider: (nom) => `${nom} attend ta validation`,
@@ -94,6 +95,7 @@ const TEXTES = {
     titre: (nom, oeuvre) => `${nom} wrote about ${oeuvre}`,
     episode: (s, n) => `Season ${s}, episode ${n}`,
     watchlist: (nom) => `${nom} posted in the Waatchlist`,
+    sondage: 'Poll',
     avant_propos: 'Foreword',
     general: 'Tap to read.',
     publication: (nom) => `${nom} posted`,
@@ -158,7 +160,7 @@ async function prevenir(moi, quoi, id, important) {
     publicationId = c.publication_id;
     mentions = c.mentions;
   }
-  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,mentions,blocs,`
+  const [p] = await base(`publications?select=id,auteur,creee_le,oeuvre_id,titre,en_attente,recommandation,prive,masque,mentions,blocs,choix,`
     + `oeuvres(titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${publicationId}`);
   if (quoi === 'publication') verifierRecent(p, moi, p && p.creee_le);
   if (p && p.prive && quoi === 'commentaire' && auteur.role === 'administratrice') return prevenirDeLaReponse(auteur, p);
@@ -170,7 +172,7 @@ async function prevenir(moi, quoi, id, important) {
 // L'administratrice vient de valider le post d'un membre : ceux qu'il mentionne peuvent enfin le lire.
 async function prevenirDeLaValidation(auteur, id) {
   if (auteur.role !== 'administratrice') throw new Refus('interdit', 403);
-  const [p] = await base('publications?select=id,oeuvre_id,titre,blocs,en_attente,prive,masque,mentions,validee_le,auteur:membres!publications_auteur_fkey(id,pseudo),'
+  const [p] = await base('publications?select=id,oeuvre_id,titre,blocs,choix,en_attente,prive,masque,mentions,validee_le,auteur:membres!publications_auteur_fkey(id,pseudo),'
     + `oeuvres(titre_fr,titre_en,commentaires_masques),episodes(saison,numero,commentaires_masques)&id=eq.${id}`);
   if (!p || !p.auteur || p.en_attente || p.prive || estMasque(p)) return { envoyees: 0 };
   if (Date.now() - new Date(p.validee_le || 0).getTime() > 10 * 60 * 1000) throw new Refus('trop_ancien', 400);
@@ -209,7 +211,7 @@ async function prevenirDeLaReponse(auteur, p) {
 // « The Bear · Saison 1, épisode 3 »
 const ouEstCe = (p, mots, langue) =>
   (p.oeuvres ? [p.oeuvres['titre_' + langue], p.episodes && mots.episode(p.episodes.saison, p.episodes.numero)]
-    : p.blocs ? ['Waatchlist', p.titre] : ['Chit chat']).filter(Boolean).join(' · ');
+    : p.blocs ? ['Waatchlist', p.titre] : [p.choix ? mots.sondage : 'Chit chat']).filter(Boolean).join(' · ');
 
 // Les membres qui veulent être prévenus. « choix » : la colonne où c'est réglé. Ils veulent tout,
 // ou seulement les fiches qu'ils ont en favori.

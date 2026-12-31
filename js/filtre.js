@@ -1,4 +1,4 @@
-// Le filtre au-dessus des posts du fil : tout, les Chit chat, ou les posts d'une série, d'un film…
+// Le filtre au-dessus des posts du fil : tout, les Chit chat, les sondages, ou les posts d'une série, d'un film…
 // Il ne change que les posts. Le choix tient tant que l'appli reste ouverte.
 
 import { titresDuFil, lesCategories, siConnu } from './memoire.js';
@@ -6,16 +6,16 @@ import { t } from './textes.js';
 import { sur, selonLangue, dessin } from './commun.js';
 import { ouvrirPlein, choisirDans } from './fenetre.js';
 
-let choisi = null; // rien : tout ; { chitChat: true } ; { fiche }
+let choisi = null; // rien : tout ; { chitChat: true } ; { sondages: true } ; { fiche }
 export function oublierFiltre() { choisi = null; }
 export const filtreActuel = () => choisi;
 
 // Ce qui s'ajoute à la question posée au serveur (voir publicationsDuFil).
-export const choixDuFiltre = (choisi) => (!choisi ? {} : choisi.chitChat ? { chitChat: true } : { oeuvre: choisi.fiche.id });
+export const choixDuFiltre = (choisi) => (!choisi ? {} : choisi.fiche ? { oeuvre: choisi.fiche.id } : choisi);
 
 // Un petit bouton à droite. Quand un filtre est mis, il est plein et dit lequel.
 export function dessinerFiltre(choisi) {
-  const nom = choisi?.chitChat ? t('chitChat') : choisi ? selonLangue(choisi.fiche, 'titre') : '';
+  const nom = !choisi ? '' : choisi.fiche ? selonLangue(choisi.fiche, 'titre') : t(choisi.sondages ? 'sondages' : 'chitChat');
   return `<button type="button" class="tri" aria-haspopup="dialog" aria-pressed="${Boolean(choisi)}"
     aria-label="${sur(t('filtrerLesPosts') + (nom ? ` : ${nom}` : ''))}">${nom ? `<span>${sur(nom)}</span>` : ''}${dessin('filtre')}</button>`;
 }
@@ -32,10 +32,12 @@ export function brancherFiltre(bouton, reglages, change) {
   bouton.addEventListener('click', () => choisirDans(bouton, t('filtrerLesPosts'), [
     { cle: 'tout', nom: t('filtreTout') },
     { cle: 'chit-chat', nom: t('chitChat') },
+    { cle: 'sondages', nom: t('sondages') },
     { cle: 'titre', nom: t('filtreTitre'), detail: choisi?.fiche && selonLangue(choisi.fiche, 'titre') }
-  ], !choisi ? 'tout' : choisi.chitChat ? 'chit-chat' : 'titre', (cle) => {
+  ], !choisi ? 'tout' : choisi.fiche ? 'titre' : choisi.sondages ? 'sondages' : 'chit-chat', (cle) => {
     if (cle === 'tout' && choisi) mettre(null);
     if (cle === 'chit-chat' && !choisi?.chitChat) mettre({ chitChat: true });
+    if (cle === 'sondages' && !choisi?.sondages) mettre({ sondages: true });
     if (cle === 'titre') choisirDansLeFil(reglages, (fiche) => mettre({ fiche }));
   }));
 }

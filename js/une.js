@@ -112,7 +112,7 @@ function contenuDe(u, adresses, nomDe) {
   if (p.blocs) {
     return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte };
   }
-  const ou = !p.oeuvres ? t('chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
+  const ou = !p.oeuvres ? t(p.choix ? 'sondage' : 'chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
   const texte = p.episodes ? '' : enClair(p.texte);

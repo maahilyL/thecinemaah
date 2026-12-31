@@ -1,5 +1,5 @@
 {
-  "version": "9723a5021177",
+  "version": "0e0c7bf924d7",
   "fichiers": [
     "./",
     "index.html",
@@ -41,6 +41,7 @@
     "js/publications.js",
     "js/publier.js",
     "js/reglages-notifications.js",
+    "js/sondages.js",
     "js/squelette.js",
     "js/textes.js",
     "js/une.js",

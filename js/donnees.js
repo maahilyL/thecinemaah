@@ -485,7 +485,7 @@ export async function retirerMembre(id) {
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque, place,
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque, place, choix, sondage_ferme_le,
   oeuvres(id, adresse, categorie, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -502,7 +502,8 @@ async function lirePublications(requete, combien, avant) {
 //   choix.avecUne          Home n'a pas de bloc « À la une » : on les laisse dans le fil
 //   choix.sansWaatchlist   la Waatchlist n'y est pas, sauf une publication qu'elle a mise exprès dans le fil
 //   choix.tout             tout, même ce qui n'est pas dans Home
-//   choix.chitChat, choix.oeuvre    le filtre du fil : les Chit chat seulement, ou une œuvre : ses posts,
+//   choix.chitChat, choix.sondages, choix.oeuvre    le filtre du fil : les Chit chat seulement, les sondages,
+//                                   ou une œuvre : ses posts,
 //                                   et ce qui la cite dans la Waatchlist
 export async function publicationsDuFil(combien, avant, choix) {
   let requete = supabase.from('publications')
@@ -516,7 +517,8 @@ export async function publicationsDuFil(combien, avant, choix) {
     if (!choix?.avecUne) requete = requete.is('une', null);
     if (choix?.sansWaatchlist) requete = requete.or('blocs.is.null,place.in.(fil,une)');
   }
-  if (choix?.chitChat) requete = requete.is('oeuvre_id', null).is('blocs', null);
+  if (choix?.chitChat) requete = requete.is('oeuvre_id', null).is('blocs', null).is('choix', null);
+  if (choix?.sondages) requete = requete.not('choix', 'is', null);
   if (choix?.oeuvre) requete = requete.or(`oeuvre_id.eq.${Number(choix.oeuvre)},titres.cs.{${Number(choix.oeuvre)}}`);
   if (avant) {
     const quand = `"${avant.activite_le}"`;
@@ -574,13 +576,13 @@ export async function envoyerImage(image, dossier) {
 }
 
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
-// Sans œuvre, c'est un Chit chat.
-export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false, place = null }) {
+// Sans œuvre, c'est un Chit chat, ou un sondage s'il a des réponses (« choix »).
+export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false, place = null, choix = null }) {
   const chemins = [];
   try {
     for (const image of images) chemins.push(await envoyerImage(image, dossier));
     const { data, error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive, place })
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive, place, ...(choix && { choix }) })
       .select('id').single();
     if (error) throw error;
     return data.id;
@@ -604,11 +606,32 @@ export async function supprimerPublication(id, images) {
   await effacerImages(images);
 }
 
+// --- Les sondages ---
+
+// Pour chacun : { publication_id, ferme, mien, nombres, votants } (voir sondages.js).
+export async function resultatsSondages(ids) {
+  const { data, error } = await supabase.rpc('resultats_sondages', { lesquels: ids });
+  if (error) throw error;
+  return data;
+}
+
+// Donne les résultats de ce sondage, avec ce vote.
+export async function voter(id, lequel) {
+  const { data, error } = await supabase.rpc('voter', { sondage: id, lequel });
+  if (error) throw error;
+  return data[0];
+}
+
+export async function fermerSondage(id, fermer) {
+  const { error } = await supabase.rpc('fermer_sondage', { sondage: id, fermer });
+  if (error) throw error;
+}
+
 // --- La une, en haut du fil : l'administratrice y met des publications et des fiches ---
 
 // Ce qu'il faut pour une carte, à la une ou dans une sélection de Home.
 const FICHE_EN_CARTE = POUR_LISTE + ', photo';
-const POST_EN_CARTE = `id, auteur, texte, images, titre, blocs, recommandation,
+const POST_EN_CARTE = `id, auteur, texte, images, titre, blocs, choix, recommandation,
   oeuvres(${FICHE_EN_CARTE}), episodes(id, saison, numero, date_diffusion)`;
 
 // La dernière mise à la une en premier. Une fiche ou une publication, jamais les deux.

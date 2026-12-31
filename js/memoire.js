@@ -130,7 +130,7 @@ export function oublierTout() {
 // --- La copie sur le téléphone ---
 
 const PAS_SUR_LE_TELEPHONE = new Set(['conversation', 'mesConversations', 'lusPar', 'lireBrouillon', 'lesMembres',
-  'lesInvitations', 'titresDuFil', 'fichesAValider', 'chitChatsAValider', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
+  'lesInvitations', 'titresDuFil', 'fichesAValider', 'chitChatsAValider', 'resultatsSondages', 'telephoneAbonne', 'chercherFiches', 'chercherSurTmdb']);
 // Une nouvelle version de l'appli ne relit pas la copie d'une ancienne : les réponses ont pu changer de forme.
 const VERSION = localStorage.getItem('version');
 const UN_MOIS = 30 * 24 * 60 * 60 * 1000;
@@ -237,6 +237,7 @@ export const titresDuFil = retenir('titresDuFil');
 export const publicationsDuMembre = retenir('publicationsDuMembre');
 export const publicationsDe = retenir('publicationsDe');
 export const unePublication = retenir('unePublication');
+export const resultatsSondages = retenir('resultatsSondages');
 export const publicationsWatchlist = retenir('publicationsWatchlist');
 export const publicationsEnregistrees = retenir('publicationsEnregistrees');
 export const laUne = retenir('laUne');
@@ -397,6 +398,17 @@ export async function cacherResume(oeuvreId, episodeId, cache) {
 export async function masquerCommentaires(oeuvreId, episodeId, masquer) {
   await donnees.masquerCommentaires(oeuvreId, episodeId, masquer);
   corrigerFiche(oeuvreId, episodeId, { commentaires_masques: masquer });
+}
+
+export async function voter(id, lequel) {
+  const r = await donnees.voter(id, lequel);
+  retoucher('resultatsSondages', (liste) => liste.map((x) => (r && x.publication_id === id ? r : x)));
+  return r;
+}
+
+export async function fermerSondage(id, fermer) {
+  await donnees.fermerSondage(id, fermer);
+  retoucher('resultatsSondages', (liste) => liste.map((x) => (x.publication_id === id ? { ...x, ferme: fermer } : x)));
 }
 
 const masquerDans = (liste, id, masque) => liste.map((x) => (x.id === id ? { ...x, masque } : x));

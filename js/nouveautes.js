@@ -42,7 +42,7 @@ export async function chargerNouveautes() {
 
 function uneNotification(n) {
   const ou = n.quoi === 'message' ? [t('messagerie')] : n.quoi === 'watchlist'
-    ? [t('watchlist'), n.titre] : n.quoi === 'chitchat' ? [t('chitChat')]
+    ? [t('watchlist'), n.titre] : n.quoi === 'chitchat' ? [t('chitChat')] : n.quoi === 'sondage' ? [t('sondage')]
     : [selonLangue(n, 'serie'), n.quoi === 'avant_propos' ? t('avantPropos') : n.quoi === 'annonce' ? n.titre : n.saison ? `${t('saison')} ${n.saison}, ${t('episode').toLowerCase()} ${n.numero}` : n.geste || n.quoi !== 'serie' ? '' : t('surLaSerie')];
   // Qui a fait quoi, au-dessus de l'endroit.
   const geste = n.geste && t({ a_valider: 'attendValidation', prive: 'aEcritEnPrive', reponse: 'aReponduEnPrive', recommandation: 'aRecommande', publication: 'aPublie', commentaire_mien: 'aCommenteTaPublication', commentaire: 'aCommente', mention: 'aMentionne' }[n.geste]);

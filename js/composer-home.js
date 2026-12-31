@@ -341,7 +341,7 @@ function choisirPost(choisi) {
     if (avant) zone.querySelector('.plus-anciennes')?.remove();
     else zone.innerHTML = posts.length ? '<ul class="liste"></ul>' : `<p class="explication">${t('filVide')}</p>`;
     zone.querySelector('ul')?.insertAdjacentHTML('beforeend', posts.map((p) => {
-      const ou = p.blocs ? t('watchlist') : !p.oeuvres ? t('chitChat') : selonLangue(p.oeuvres, 'titre')
+      const ou = p.blocs ? t('watchlist') : !p.oeuvres ? t(p.choix ? 'sondage' : 'chitChat') : selonLangue(p.oeuvres, 'titre')
         + (p.episodes ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
       const texte = p.titre || p.texte || p.blocs?.find((b) => b.texte)?.texte || '';
       return `<li><button type="button" class="ligne-choix un-post" data-choisi="${p.id}">
