@@ -130,7 +130,7 @@ function dernierCommentaire(p) {
   if (!c) return '';
   return `<a class="dernier-commentaire" href="#/publication/${p.id}">
     ${portraitDe(c.auteur)}<strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
-    <span class="texte texte-court">${avecMentions(enClair(c.texte), true)}</span></a>`;
+    <span class="texte texte-court">${avecMentions(enClair(c.texte))}</span></a>`;
 }
 
 // Sur un épisode que la personne n'a pas vu : qui a écrit et où, jamais quoi.

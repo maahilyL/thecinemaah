@@ -698,6 +698,19 @@ export async function retrouverLien(lien) {
   return data.lien;
 }
 
+// L'aperçu des pages (titre, image) : ceux déjà connus, puis un par un ceux que la fonction doit aller chercher.
+export async function lireApercus(liens) {
+  const { data, error } = await supabase.rpc('lire_apercus', { liens });
+  if (error) throw error;
+  return data;
+}
+
+export async function chercherApercu(lien) {
+  const { data, error } = await supabase.functions.invoke('liens', { body: { apercu: lien } });
+  if (error) throw error;
+  return data;
+}
+
 // --- Les images : rangement privé, on demande des adresses valables une heure ---
 
 // Les adresses déjà données resservent pendant 50 minutes : la même adresse, c'est une

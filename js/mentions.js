@@ -17,23 +17,10 @@ export function connaitrePseudos(noms) {
 
 export const LIENS = /https?:\/\/[^\s<>]+/gi;
 
-const enGras = (texte) => {
+// Le texte, prêt à afficher, avec les mentions en gras.
+export function avecMentions(texte) {
   const html = sur(texte);
   return motif && html.includes('@') ? html.replace(motif, '$1<strong>@$2</strong>') : html;
-};
-
-// Le texte, prêt à afficher : les mentions en gras, et les liens qu'on peut toucher.
-// « sansLiens » : à l'intérieur d'un lien, il ne peut pas y en avoir d'autres.
-export function avecMentions(texte, sansLiens) {
-  if (sansLiens || !/https?:/i.test(texte)) return enGras(texte);
-  let html = '';
-  let fin = 0;
-  for (const m of texte.matchAll(LIENS)) {
-    const lien = m[0].replace(/[.,;:!?…»”"')\]]+$/, '');
-    html += enGras(texte.slice(fin, m.index)) + `<a class="lien-texte" href="${sur(lien)}" target="_blank" rel="noopener noreferrer">${sur(lien.replace(/^https?:\/\/(www\.)?/i, ''))}</a>`;
-    fin = m.index + lien.length;
-  }
-  return html + enGras(texte.slice(fin));
 }
 
 const simple = (nom) => nom.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

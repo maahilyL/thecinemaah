@@ -3513,9 +3513,61 @@ label.lien {
   margin-top: 0.75rem;
 }
 
-.lien-texte {
+/* l'aperçu d'une page : sa hauteur ne change pas quand le titre et l'image arrivent */
+.apercu-de-lien {
+  display: flex;
+  height: 5.5rem;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: var(--couleur-champ);
   color: inherit;
+  text-decoration: none;
+}
+
+.apercu-image {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  background: var(--couleur-bord);
+  color: var(--couleur-discrete);
+}
+
+.apercu-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.apercu-mots {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0 0.9rem;
+}
+
+.apercu-mots strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.apercu-mots .discret {
+  overflow: hidden;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .explication.petite {

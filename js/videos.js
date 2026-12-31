@@ -1,7 +1,7 @@
 // Les vidéos YouTube, TikTok et Instagram, et les autres liens.
 // Dans un post, un commentaire ou un message, il suffit de coller le lien dans le texte.
 
-import { retrouverLien } from './memoire.js';
+import { retrouverLien, lireApercus, chercherApercu, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, dessin } from './commun.js';
 import { avecMentions, LIENS } from './mentions.js';
@@ -47,7 +47,7 @@ export function lecteurVideo(texte, toutDeSuite) {
   const v = lireLien(texte);
   if (!v) return '';
   const ouvrir = `<a class="retour" href="${sur(v.lien)}" target="_blank" rel="noopener">${t('ouvrirSur')} ${sur(v.nom)}</a>`;
-  if (!v.lecteur) return `<p>${ouvrir}</p>`;
+  if (!v.lecteur) return apercuVideo(v);
   return `<div class="video video-${v.service}${v.debout ? ' video-debout' : ''}">
       <iframe src="${sur(v.lecteur + (toutDeSuite && v.service !== 'instagram' ? '&autoplay=1' : ''))}" title="${t('blocVideo')} ${v.nom}" loading="lazy" allowfullscreen
               referrerpolicy="strict-origin-when-cross-origin"
@@ -73,25 +73,91 @@ window.addEventListener('message', (e) => {
 // La ponctuation qui suit un lien n'en fait pas partie.
 const sansPonctuation = (lien) => lien.replace(/[.,;:!?…»”"')\]]+$/, '');
 
-// Sépare les vidéos du reste : leur lien n'est plus dans le texte, elles sont montrées dessous.
+// Sépare les liens du reste : ils ne sont plus dans le texte, mais montrés dessous.
 export function decouper(texte) {
-  const videos = [];
+  const liens = [];
   const reste = (texte || '').replace(LIENS, (brut) => {
     const lien = sansPonctuation(brut);
     const v = lireLien(lien);
-    if (!v || !(v.lecteur || v.aRetrouver)) return brut;
-    if (!videos.some((autre) => autre.lien === v.lien)) videos.push(v);
+    if (!v) return brut;
+    if (!liens.some((autre) => autre.lien === v.lien)) liens.push(v);
     return brut.slice(lien.length);
   });
-  if (!videos.length) return { texte: texte || '', videos };
-  return { texte: reste.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), videos };
+  if (!liens.length) return { texte: texte || '', liens };
+  // « Regarde https://… . » : pas de ponctuation toute seule à la place du lien.
+  return { texte: reste.replace(/[ \t]+([.,])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim(), liens };
 }
 
+// --- L'aperçu d'une page : son titre et son image ---
+
+const apercus = new Map(); // lien → { site, titre, image }, l'image prête à montrer
+const enRoute = new Set();
+
+const adresseCourte = (lien) => { const u = new URL(lien); return (u.hostname + u.pathname).replace(/^www\./, '').replace(/\/$/, ''); };
+
+function dansLaCarte(lien, sansImage) {
+  const a = apercus.get(lien);
+  const nom = new URL(lien).hostname.replace(/^www\./, '');
+  return `<span class="apercu-image">${dessin('lien')}${a?.image && !sansImage ? `<img src="${sur(a.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span>
+    <span class="apercu-mots"><span class="discret">${sur(a?.site || nom)}</span><strong>${sur(a?.titre || adresseCourte(lien))}</strong></span>`;
+}
+
+const carteDeLien = (lien, sansImage) => `<a class="apercu-de-lien" href="${sur(lien)}" target="_blank" rel="noopener noreferrer"
+  data-apercu="${sur(lien)}" ${sansImage ? 'data-sans-image' : ''}>${dansLaCarte(lien, sansImage)}</a>`;
+
+function remplirApercus(lien) {
+  document.querySelectorAll('[data-apercu]').forEach((e) => {
+    if (e.dataset.apercu !== lien) return;
+    const sansImage = 'sansImage' in e.dataset;
+    if (e.matches('a')) e.innerHTML = dansLaCarte(lien, sansImage);
+    else if (!sansImage && apercus.get(lien).image) e.outerHTML = apercuVideo(lireLien(e.dataset.video));
+  });
+}
+
+async function noterApercu(a) {
+  let image = a.image;
+  if (image && !/^https:/.test(image)) image = (await adressesImages([image])).get(image) || null;
+  apercus.set(a.lien, { site: a.site, titre: a.titre, image });
+  remplirApercus(a.lien);
+}
+
+// Une fois les cartes à l'écran : d'abord ce que la base connaît, puis le reste. Les textes n'attendent pas.
+let minuterieApercus = null;
+function chercherBientot() {
+  if (!minuterieApercus) minuterieApercus = setTimeout(chercherLesApercus, 30);
+}
+async function chercherLesApercus() {
+  minuterieApercus = null;
+  const liens = [...new Set([...document.querySelectorAll('[data-apercu]')].map((e) => e.dataset.apercu))]
+    .filter((l) => !apercus.has(l) && !enRoute.has(l) && l.length <= 2000).slice(0, 100);
+  if (!liens.length) return;
+  liens.forEach((l) => enRoute.add(l));
+  try {
+    const connus = await lireApercus(liens);
+    await Promise.all(connus.map(noterApercu));
+    await Promise.all(liens.filter((l) => !connus.some((c) => c.lien === l)).map(async (l) => {
+      try { await noterApercu(await chercherApercu(l)); } catch (erreur) { console.warn('aperçu', erreur && erreur.message); }
+    }));
+  } catch (erreur) {
+    console.warn('aperçus', erreur && erreur.message); // le lien reste là, sans titre
+  }
+  liens.forEach((l) => enRoute.delete(l));
+}
+
+// --- Montrer ---
+
 // Une vidéo pas encore chargée : la toucher la lance à cet endroit. « sansImage » : dans le fil filtré.
+// Un autre lien : l'aperçu de sa page.
 export function apercuVideo(v, sansImage) {
-  if (!v.lecteur) return `<p><a class="retour" href="${sur(v.lien)}" target="_blank" rel="noopener">${t('ouvrirSur')} ${sur(v.nom)}</a></p>`;
-  const image = !sansImage && v.miniature;
-  return `<button type="button" class="apercu-de-video${image ? ' avec-miniature' : ''}" data-video="${sur(v.lien)}">
+  if (!v.lecteur) {
+    if (v.aRetrouver) return `<p><a class="retour" href="${sur(v.lien)}" target="_blank" rel="noopener">${t('ouvrirSur')} ${sur(v.nom)}</a></p>`;
+    chercherBientot();
+    return carteDeLien(v.lien, sansImage);
+  }
+  const aChercher = v.service === 'instagram' && !sansImage; // YouTube donne son image tout seul, TikTok n'en donne pas
+  if (aChercher) chercherBientot();
+  const image = !sansImage && (v.miniature || (aChercher && apercus.get(v.lien)?.image));
+  return `<button type="button" class="apercu-de-video${image ? ' avec-miniature' : ''}" data-video="${sur(v.lien)}" ${aChercher ? `data-apercu="${sur(v.lien)}"` : ''}>
     ${image ? `<img src="${sur(image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
     <span>${dessin('lire')}${t('voirLaVideo')} · ${v.nom}</span></button>`;
 }
@@ -100,24 +166,29 @@ document.addEventListener('click', (e) => {
   const bouton = e.target.closest?.('[data-video]');
   if (bouton) bouton.outerHTML = lecteurVideo(bouton.dataset.video, true);
 });
+// Une image qui ne vient pas : le dessin reste.
+document.addEventListener('error', (e) => {
+  if (e.target.matches?.('.apercu-image img')) e.target.remove();
+}, true);
 
-// Le texte, puis ses vidéos. « court » : dans le fil.
+// Le texte, puis ses vidéos et ses liens. « court » : dans le fil.
 export function texteEtVideos(contenu, { court, sansImage } = {}) {
-  const { texte, videos } = decouper(contenu);
+  const { texte, liens } = decouper(contenu);
   return (texte ? `<p class="texte${court ? ' texte-court' : ''}">${avecMentions(texte)}</p>` : '')
-    + videos.map((v) => apercuVideo(v, sansImage)).join('');
+    + liens.map((v) => apercuVideo(v, sansImage)).join('');
 }
 
 // Là où tout est déjà un lien : seulement des mots.
 export function enClair(contenu) {
-  const { texte, videos } = decouper(contenu);
-  return texte || (videos.length ? `▶ ${t('blocVideo')} ${videos[0].nom}` : '');
+  const { texte, liens: [v] } = decouper(contenu);
+  if (texte || !v) return texte;
+  return v.lecteur || v.aRetrouver ? `▶ ${t('blocVideo')} ${v.nom}` : adresseCourte(v.lien);
 }
 
 // Le bouton « Partager » du téléphone donne souvent un lien raccourci : on met la vraie adresse à sa place.
 const retrouves = new Map();
 export async function avecVraisLiens(texte) {
-  const courts = decouper(texte).videos.filter((v) => v.aRetrouver);
+  const courts = decouper(texte).liens.filter((v) => v.aRetrouver);
   await Promise.all(courts.filter((v) => !retrouves.has(v.lien)).map(async (v) => {
     try {
       const vrai = await Promise.race([retrouverLien(v.lien), new Promise((f) => setTimeout(f, 8000))]);
@@ -130,16 +201,16 @@ export async function avecVraisLiens(texte) {
   });
 }
 
-// Sous un champ de texte : les vidéos reconnues, pendant qu'on écrit.
+// Sous un champ de texte : les vidéos et les liens reconnus, pendant qu'on écrit.
 export function brancherVideos(champ, place) {
   let montres = '';
   let minuterie = null;
   const montrer = () => {
-    const { videos } = decouper(champ.value);
-    const cles = videos.map((v) => v.lien).join(' ');
+    const { liens } = decouper(champ.value);
+    const cles = liens.map((v) => v.lien).join(' ');
     if (cles === montres) return;
     montres = cles;
-    place.innerHTML = videos.map((v) => apercuVideo(v)).join('');
+    place.innerHTML = liens.map((v) => apercuVideo(v)).join('');
   };
   async function regarder() {
     montrer();
