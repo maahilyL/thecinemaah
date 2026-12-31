@@ -5,7 +5,7 @@
 //   { type: 'selection', forme, choix }       des fiches, des épisodes et des posts choisis un par un
 //   { type: 'watchlist', forme }              les dernières publications de la Waatchlist
 //   { type: 'texte', texte }                  un texte d'elle
-//   { type: 'posts' }                         les derniers posts
+//   { type: 'posts', sans_waatchlist }        les derniers posts, avec les publications de la Waatchlist ou sans
 // Chacun peut avoir un titre. « forme » : grand, deux, carrousel ou liste.
 
 import { lesReglages, laUne, lesChoisis, publicationsWatchlist, publicationsDuFil } from './memoire.js';
@@ -55,6 +55,12 @@ async function dessiner(blocs, admin) {
   return { html, cartes };
 }
 
+// Ce que montre le bloc des derniers posts.
+const postsDe = (blocs) => {
+  const sans = blocs.find((b) => b.type === 'posts')?.sans_waatchlist || null;
+  return (n, avant) => publicationsDuFil(n, avant, sans);
+};
+
 let montree = null; // Home à l'écran : { blocs, cartes }
 
 // Quand quelque chose a changé, et seulement si Home est à l'écran.
@@ -80,14 +86,14 @@ export async function ecranFil(page) {
     return structuredClone(DEPART);
   });
   const blocs = await reglages;
-  if (blocs.some((b) => b.type === 'posts')) publicationsDuFil(LOT).catch(() => {});
+  if (blocs.some((b) => b.type === 'posts')) postsDe(blocs)(LOT).catch(() => {});
   const { html, cartes } = await dessiner(blocs, page.admin);
   if (!page.montrer(`
     ${page.admin ? `<a class="composer-home" href="#/fil/composer">${t('composerHome')}</a>` : ''}
     ${html}`)) return;
   montree = { blocs, cartes };
   const posts = document.querySelector('#app #publications');
-  if (posts) await remplir(posts, publicationsDuFil, true, t('filVide'), rafraichir);
+  if (posts) await remplir(posts, postsDe(blocs), true, t('filVide'), rafraichir);
   else surveiller(document.querySelector('#app > .ecran-fil'), rafraichir);
 }
 
@@ -99,5 +105,5 @@ export async function apercuHome(zone, blocs, admin) {
   const posts = zone.querySelector('#publications');
   if (!posts) return;
   posts.id = 'apercu-publications';
-  await remplir(posts, publicationsDuFil, true, t('filVide'));
+  await remplir(posts, postsDe(blocs), true, t('filVide'));
 }

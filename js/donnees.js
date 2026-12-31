@@ -481,14 +481,15 @@ async function lirePublications(requete, combien, avant) {
 }
 
 // Le fil : une publication remonte en haut quand on la commente,
-// et vient avec son dernier commentaire (« dernier »).
-export async function publicationsDuFil(combien, avant) {
+// et vient avec son dernier commentaire (« dernier »). « sansWaatchlist » : les posts seulement.
+export async function publicationsDuFil(combien, avant, sansWaatchlist) {
   let requete = supabase.from('publications')
     .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le)')
     .order('activite_le', { ascending: false }).order('id', { ascending: false }).limit(combien)
     .order('id', { ascending: false, referencedTable: 'dernier' }).limit(1, { referencedTable: 'dernier' });
   // Ce qui attend l'administratrice est dans « À valider », pas dans son fil.
   if (suisAdministratrice) requete = requete.eq('en_attente', false);
+  if (sansWaatchlist) requete = requete.is('blocs', null);
   if (avant) {
     const quand = `"${avant.activite_le}"`;
     requete = requete.or(`activite_le.lt.${quand},and(activite_le.eq.${quand},id.lt.${avant.id})`);

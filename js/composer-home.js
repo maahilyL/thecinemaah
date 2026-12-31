@@ -104,6 +104,8 @@ export async function ecranComposerHome(page) {
           ${bloc.type === 'texte' ? `<textarea id="texte-home-${numero}" rows="4" maxlength="5000"
             aria-label="${t('tonTexte')}" placeholder="${t('tonTexte')}"></textarea>` : ''}
           ${bloc.type === 'selection' ? '<ul class="liste choisis"></ul>' : ''}
+          ${bloc.type === 'posts' ? `<label class="reglage"><input type="checkbox" role="switch" class="avec-waatchlist"
+            ${bloc.sans_waatchlist ? '' : 'checked'}><span>${t('avecLaWaatchlist')}</span></label>` : ''}
         </div>`}
         ${bloc.type === 'selection' ? `<p class="sortes">
           <button type="button" class="lien" data-fiche>${t('ajouterUneFiche')}</button>
@@ -137,6 +139,11 @@ export async function ecranComposerHome(page) {
       titre.value = bloc.titre || '';
       titre.addEventListener('input', () => { bloc.titre = titre.value; noter(); });
     }
+    cadre.querySelector('.avec-waatchlist')?.addEventListener('change', (e) => {
+      if (e.target.checked) delete bloc.sans_waatchlist;
+      else bloc.sans_waatchlist = true;
+      noter();
+    });
     const texte = cadre.querySelector('textarea');
     if (texte) {
       const grandir = () => { texte.style.height = 'auto'; texte.style.height = `${texte.scrollHeight + 2}px`; };
