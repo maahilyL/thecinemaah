@@ -282,7 +282,28 @@ export async function publier(contenu) {
   const nouvelle = await donnees.publier(contenu);
   // Écrire sur un épisode le marque comme vu : la base s'en charge.
   if (contenu.episodeId) { oublier('mesVus'); ranger(); }
+  if (contenu.place === 'une') uneChangee();
   return nouvelle;
+}
+
+export async function publierBlocs(titre, blocs, place) {
+  const nouvelle = await donnees.publierBlocs(titre, blocs, place);
+  if (place === 'une') uneChangee();
+  return nouvelle;
+}
+
+// Ce qui est à la une n'est pas dans le fil. Si Home n'avait plus de bloc « À la une », la base l'a remis.
+function uneChangee() {
+  oublier('laUne', 'dansLaUne', 'publicationsDuFil');
+  const sansBloc = [...souvenirs.values()].some((s) => s.nom === 'lesReglages' && s.valeur?.accueil
+    && !s.valeur.accueil.some((b) => b.type === 'une'));
+  if (sansBloc) oublier('lesReglages');
+}
+
+export async function placerPublication(id, place) {
+  await donnees.placerPublication(id, place);
+  uneChangee();
+  retoucher('unePublication', (p) => (p && p.id === id ? { ...p, place } : p));
 }
 
 export async function ajouterFavori(id) {
@@ -310,11 +331,12 @@ export async function retirerEnregistrement(id) {
 
 export async function mettreALaUne(cle) {
   await donnees.mettreALaUne(cle);
-  retoucher('dansLaUne', (cles) => [...new Set([...cles, cle])]);
+  uneChangee();
 }
 
 export async function retirerDeLaUne(cle) {
   await donnees.retirerDeLaUne(cle);
+  oublier('publicationsDuFil');
   retoucher('dansLaUne', (cles) => cles.filter((c) => c !== cle));
   retoucher('laUne', (liste) => liste.filter((u) => cle !== (u.oeuvres ? 'oeuvre/' + u.oeuvres.id : 'publication/' + u.publications?.id)));
 }
@@ -392,8 +414,9 @@ export async function reglerMiseEnPage(laquelle) {
   retoucher('lesReglages', (reglages) => ({ ...reglages, mise_en_page: laquelle }));
 }
 
-export async function composerAccueil(blocs) {
-  await donnees.composerAccueil(blocs);
+export async function composerAccueil(blocs, aLaUne) {
+  await donnees.composerAccueil(blocs, aLaUne);
+  if (aLaUne) oublier('laUne', 'dansLaUne', 'publicationsDuFil');
   retoucher('lesReglages', (reglages) => ({ ...reglages, accueil: blocs }));
 }
 
@@ -437,7 +460,7 @@ export async function retirerMembre(id) {
 
 export {
   CLE_NOTIFICATIONS, supposerRole, demanderCode, verifierCode, connexionActuelle, maFiche, enregistrerLangue, seDeconnecter,
-  compterPublications, rafraichirFiche, inviter, creerInvitation, supprimerInvitation, invitationValable, accepterInvitation, envoyerImage, publierBlocs, modifierBlocs, retrouverLien,
+  compterPublications, rafraichirFiche, inviter, creerInvitation, supprimerInvitation, invitationValable, accepterInvitation, envoyerImage, modifierBlocs, retrouverLien,
   adressesImages, effacerImages, commenter, modifierCommentaire, supprimerCommentaire,
   reglerFavorisVisibles, reglerNotifications, choisirNotification, mettreEnPause, abonnerTelephone, desabonnerTelephone, essayerNotification, prevenir,
   lireMessages, lireCommentaires, envoyerMessage, modifierMessage, supprimerMessage

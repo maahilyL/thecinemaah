@@ -2,7 +2,7 @@
 // choisit leur forme, regarde le résultat, puis publie. D'ici là, les autres gardent la Home d'avant.
 // Les blocs eux-mêmes sont décrits dans accueil.js.
 
-import { composerAccueil, lesChoisis, publicationsDuFil } from './memoire.js';
+import { composerAccueil, laUne, lesChoisis, publicationsDuFil } from './memoire.js';
 import { t, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable } from './commun.js';
 import { homeActuelle, apercuHome } from './accueil.js';
@@ -27,6 +27,8 @@ const SORTES = {
   bienvenue: { nom: 'blocBienvenue', vide: () => ({ type: 'bienvenue' }) }
 };
 
+// Les blocs où elle choisit ce qu'il y a dedans.
+const aChoisir = (b) => b.type === 'selection' || b.type === 'une';
 const rempli = (b) => (b.type === 'texte' ? b.texte.trim() : b.type === 'selection' ? b.choix.length : true);
 const outils = { chargerPseudos, nomDe };
 
@@ -103,11 +105,11 @@ export async function ecranComposerHome(page) {
             aria-label="${t('titreFacultatif')}" placeholder="${t('titreFacultatif')}">
           ${bloc.type === 'texte' ? `<textarea id="texte-home-${numero}" rows="4" maxlength="5000"
             aria-label="${t('tonTexte')}" placeholder="${t('tonTexte')}"></textarea>` : ''}
-          ${bloc.type === 'selection' ? '<ul class="liste choisis"></ul>' : ''}
+          ${aChoisir(bloc) ? '<ul class="liste choisis"></ul>' : ''}
           ${bloc.type === 'posts' ? `<label class="reglage"><input type="checkbox" role="switch" class="avec-waatchlist"
             ${bloc.sans_waatchlist ? '' : 'checked'}><span>${t('avecLaWaatchlist')}</span></label>` : ''}
         </div>`}
-        ${bloc.type === 'selection' ? `<p class="sortes">
+        ${aChoisir(bloc) ? `<p class="sortes">
           <button type="button" class="lien" data-fiche>${t('ajouterUneFiche')}</button>
           <button type="button" class="lien" data-post>${t('ajouterUnPost')}</button></p>` : ''}
         ${bloc.forme ? `<div class="formes" role="group" aria-label="${t('forme')}">${FORMES.map(([cle, texte, n]) =>
@@ -158,14 +160,18 @@ export async function ecranComposerHome(page) {
       cadre.querySelectorAll('[data-forme]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.forme === forme));
       noter();
     });
-    if (bloc.type === 'selection') brancherSelection(bloc, cadre);
+    if (aChoisir(bloc)) brancherChoix(bloc, cadre);
     return cadre;
   }
 
-  // --- Une sélection : des fiches, des épisodes, des posts ---
+  // --- Une sélection : des fiches, des épisodes, des posts. À la une : des fiches entières et des posts ---
 
-  function brancherSelection(bloc, cadre) {
+  function brancherChoix(bloc, cadre) {
+    const enUne = bloc.type === 'une';
     const choisis = cadre.querySelector('.choisis');
+    // À la une, on part de ce qui y est déjà ; le bloc n'en retient rien tant qu'elle n'y touche pas.
+    let choix = bloc.choix || [];
+    const change = () => { bloc.choix = choix; noter(); };
     const lus = new Map(); // « oeuvre/3 » → ce qu'il y a derrière, et ce qu'on en montre
 
     async function lire(cles) {
@@ -175,11 +181,11 @@ export async function ecranComposerHome(page) {
     }
 
     function dessiner() {
-      const visibles = bloc.choix.filter((cle) => lus.has(cle));
+      const visibles = choix.filter((cle) => lus.has(cle));
       choisis.replaceChildren(...visibles.map((cle, i) => {
         const { vue, oeuvres, episode } = lus.get(cle);
         const nom = vue.titre || vue.texte || vue.dessus || '';
-        const serie = oeuvres?.categorie === 'series' ? oeuvres : null;
+        const serie = !enUne && oeuvres?.categorie === 'series' ? oeuvres : null;
         const ligne = element(`<li class="ligne-tmdb choix-home">
           ${vue.image ? `<img src="${sur(vue.image)}" alt="">` : '<span class="sans-affiche"></span>'}
           <span class="ligne-texte"><strong>${sur(serie ? selonLangue(serie, 'titre') : nom)}</strong>
@@ -192,14 +198,14 @@ export async function ecranComposerHome(page) {
           ${serie ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : ''}</li>`);
         ligne.querySelectorAll('[data-pas]').forEach((b) => b.addEventListener('click', () => {
           const voisin = visibles[i + Number(b.dataset.pas)];
-          const [ici, la] = [bloc.choix.indexOf(cle), bloc.choix.indexOf(voisin)];
-          [bloc.choix[ici], bloc.choix[la]] = [voisin, cle];
-          noter();
+          const [ici, la] = [choix.indexOf(cle), choix.indexOf(voisin)];
+          [choix[ici], choix[la]] = [voisin, cle];
+          change();
           dessiner();
         }));
         ligne.querySelector('[data-retirer]').addEventListener('click', () => {
-          bloc.choix.splice(bloc.choix.indexOf(cle), 1);
-          noter();
+          choix.splice(choix.indexOf(cle), 1);
+          change();
           dessiner();
         });
         ligne.querySelector('[data-pilule]')?.addEventListener('click', (e) => {
@@ -213,8 +219,9 @@ export async function ecranComposerHome(page) {
     // Ajoute un choix, ou le met à la place de « ancien ».
     async function mettre(cle, ancien) {
       if (cle === ancien) return;
-      if (bloc.choix.includes(cle)) { message.textContent = t('dejaDansSelection'); return; }
       try {
+        await pret;
+        if (choix.includes(cle)) { message.textContent = t(enUne ? 'dejaALaUne' : 'dejaDansSelection'); return; }
         await lire([cle]);
         if (!lus.has(cle)) throw new Error('introuvable');
       } catch (erreur) {
@@ -222,10 +229,12 @@ export async function ecranComposerHome(page) {
         message.textContent = t('petitProbleme');
         return;
       }
-      const ou = ancien ? bloc.choix.indexOf(ancien) : -1;
-      if (ou >= 0) bloc.choix[ou] = cle;
-      else bloc.choix.push(cle);
-      noter();
+      const ou = ancien ? choix.indexOf(ancien) : -1;
+      if (ou >= 0) choix[ou] = cle;
+      // À la une, le dernier ajouté passe en premier, comme avec « Mettre à la une ».
+      else if (enUne) choix.unshift(cle);
+      else choix.push(cle);
+      change();
       dessiner();
     }
 
@@ -234,16 +243,23 @@ export async function ecranComposerHome(page) {
     cadre.querySelector('[data-post]').addEventListener('click', () =>
       choisirPost((id) => mettre('publication/' + id)));
 
-    if (bloc.choix.length) {
-      lire(bloc.choix).then(() => {
-        // Ce qui a été supprimé depuis quitte la sélection.
-        bloc.choix = bloc.choix.filter((cle) => lus.has(cle));
-        dessiner();
-      }).catch((erreur) => {
-        console.warn('sélection', erreur && erreur.message);
-        message.textContent = t('petitProbleme');
-      });
+    async function commencer() {
+      if (enUne && !bloc.choix) {
+        choix = (await laUne()).filter((u) => u.oeuvres || u.publications)
+          .map((u) => (u.oeuvres ? 'oeuvre/' + u.oeuvres.id : 'publication/' + u.publications.id));
+      }
+      if (!choix.length) return;
+      await lire(choix);
+      // Ce qui a été supprimé depuis n'y est plus.
+      choix = choix.filter((cle) => lus.has(cle));
+      if (bloc.choix) bloc.choix = choix;
+      dessiner();
     }
+    const pret = commencer();
+    pret.catch((erreur) => {
+      console.warn('choix', erreur && erreur.message);
+      message.textContent = t('petitProbleme');
+    });
   }
 
   // --- Ajouter, regarder, publier ---
@@ -292,7 +308,9 @@ export async function ecranComposerHome(page) {
     envoyer.disabled = true;
     message.textContent = '';
     try {
-      await composerAccueil(blocs);
+      // Ce qui est à la une est rangé à part : le même que celui des boutons « Mettre à la une ».
+      const aLaUne = blocs.find((b) => b.type === 'une')?.choix || null;
+      await composerAccueil(blocs.map(({ choix, ...b }) => (b.type === 'une' || !choix ? b : { ...b, choix })), aLaUne);
       finirBrouillon(CLE);
       if (zone.isConnected) remplacer('#/fil');
     } catch (erreur) {
@@ -316,7 +334,7 @@ function choisirPost(choisi) {
     choisi(id);
   });
   async function ajouter(avant) {
-    const lot = await publicationsDuFil(LOT, avant);
+    const lot = await publicationsDuFil(LOT, avant, { tout: true });
     const posts = lot.filter((p) => !p.prive);
     await chargerPseudos(posts.map((p) => p.auteur));
     if (!zone.isConnected) return;

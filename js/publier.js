@@ -16,7 +16,7 @@ import { grille, montrerPosts, parSaison, champRecherche, brancherRecherche } fr
 import { champNature, brancherNature } from './nature.js';
 import { poser, apparaitre } from './passage.js';
 import { grilleVide } from './squelette.js';
-import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience } from './fenetre.js';
+import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 
 // Le texte en cours est gardé par brouillons.js ; les images, seulement
 // tant que l'appli reste ouverte (images.js).
@@ -74,6 +74,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
   // L'administratrice écrit toujours pour tout le monde.
   let prive = !page.admin && Boolean(etat.prive);
   let important = page.admin && Boolean(etat.important);
+  let place = (page.admin && etat.place) || 'fil';
 
   if (!page.montrer('<div id="zone-publier"></div>')) return;
   const zone = document.getElementById('zone-publier');
@@ -103,7 +104,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     function noter() {
       const vide = !texte.value.trim();
       noterBrouillon(cle, vide ? '' : JSON.stringify({
-        texte: texte.value, prive, important,
+        texte: texte.value, prive, important, place,
         ...(oeuvre && { adresse: oeuvre.adresse }), ...(episode && { saison: episode.saison, numero: episode.numero })
       }));
     }
@@ -118,7 +119,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       pilules.innerHTML = (chitChat ? '' : pilule('titre', oeuvre ? selonLangue(oeuvre, 'titre') : t('choisirTitre'), Boolean(oeuvre)))
         + (oeuvre && oeuvre.categorie === 'series' && !recommande
           ? pilule('episode', episode ? `${t('saison')} ${episode.saison}, ${t('episode').toLowerCase()} ${episode.numero}` : t('touteLaSerie')) : '')
-        + (page.admin ? '' : piluleAudience(prive));
+        + (page.admin ? pilulePlace(place) : piluleAudience(prive));
       pilules.hidden = !pilules.innerHTML;
       const invite = t(recommande ? 'pourquoi' : 'tonTexte');
       texte.placeholder = invite;
@@ -158,6 +159,11 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
         dessinerChoix();
         noter();
       });
+      if (nom === 'place') choisirPlace(bouton, place, chitChat ? '' : 'seulementSurLaFiche', (choix) => {
+        place = choix;
+        dessinerChoix();
+        noter();
+      });
       if (nom === 'titre') changerTitre();
       if (nom === 'episode') choisirEpisode(bouton, oeuvre, episode, (choisi) => {
         episode = choisi;
@@ -178,7 +184,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre ? oeuvre.id : null, episodeId: episode ? episode.id : null,
-          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive
+          texte: texte.value.trim(), images, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null
         });
         finirBrouillon(cle);
         oublierImages(cle);

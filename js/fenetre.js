@@ -240,6 +240,16 @@ export const pilule = (nom, texte, choisi = true) =>
 // Qui peut lire : tout le monde, ou seulement l'administratrice.
 export const piluleAudience = (prive) => pilule('audience', t(prive ? 'seulementMaah' : 'toutLeMonde'));
 
+// Où un post de l'administratrice s'affiche dans Home. « ailleurs » : où on le trouve quand il n'y est pas ;
+// rien pour un Chit chat, que personne ne pourrait plus trouver.
+const PLACES = { fil: ['dansLeFil', 'dansLeFilAide'], une: ['aLaUne', 'aLaUneAide'], ailleurs: ['pasDansHome'] };
+export const pilulePlace = (place) => pilule('place', t(PLACES[place][0]));
+
+export function choisirPlace(bouton, place, ailleurs, choisi) {
+  choisirDans(bouton, t('ouAfficher'), Object.entries(PLACES).filter(([cle]) => cle !== 'ailleurs' || ailleurs)
+    .map(([cle, [nom, aide]]) => ({ cle, nom: t(nom), detail: t(aide || ailleurs) })), place, choisi);
+}
+
 export function choisirAudience(bouton, prive, choisi) {
   choisirDans(bouton, t('quiPeutLire'), [
     { cle: 'tous', nom: t('toutLeMonde'), icone: 'monde' },

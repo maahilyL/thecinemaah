@@ -13,7 +13,8 @@ import { reduireImage } from './images.js';
 import { remplacer } from './navigation.js';
 import { imagesDesBlocs, lireBrouillonDeBlocs, lireLien, lecteurVideo, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
 import { choisirTitre, choisirEpisode } from './publier.js';
-import { pilule } from './fenetre.js';
+import { pilule, pilulePlace, choisirPlace } from './fenetre.js';
+import { homeActuelle } from './accueil.js';
 import { remplir, formulairePseudo } from './publications.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon } from './brouillons.js';
 
@@ -76,6 +77,8 @@ export async function ecranComposer(page, id) {
   const cle = 'watchlist/' + (id || 'nouvelle');
   const brouillon = lireBrouillonDeBlocs(await ouvrirBrouillon(cle));
   const etat = brouillon || { titre: publiee?.titre || '', blocs: structuredClone(publiee?.blocs || []) };
+  // Une nouvelle publication va dans le fil, sauf si Home y montre les posts sans la Waatchlist.
+  if (!id) etat.place ||= (await homeActuelle()).some((b) => b.sans_waatchlist) ? 'ailleurs' : 'fil';
   const enLigne = new Set(publiee ? imagesDesBlocs(publiee.blocs) : []);
   const titresDuDepart = etat.blocs.flatMap((b) => b.titres || []);
   // Les fiches qui existent déjà pour ces titres : « series/136315 » → numéro de la fiche.
@@ -100,7 +103,7 @@ export async function ecranComposer(page, id) {
       <p class="sortes">${Object.entries(SORTES).map(([type, { nom }]) =>
         `<button type="button" class="secondaire" data-sorte="${type}">${t(nom)}</button>`).join('')}</p>
       <div class="formulaire">
-        ${id ? '' : interrupteurImportant(etat.important)}
+        ${id ? '' : `<div class="pilules" id="place-publication">${pilulePlace(etat.place)}</div>${interrupteurImportant(etat.important)}`}
         <button type="button" id="envoyer">${t(id ? 'enregistrer' : 'publier')}</button>
         ${id ? `<button type="button" class="lien" id="abandonner">${t('annuler')}</button>` : ''}
         <p class="message" id="message" role="status"></p>
@@ -118,6 +121,14 @@ export async function ecranComposer(page, id) {
       noterBrouillon(cle, etat.titre.trim() || etat.blocs.length || id ? JSON.stringify(etat) : '');
     };
     document.getElementById('important')?.addEventListener('change', (e) => { etat.important = e.target.checked; noter(); });
+    document.getElementById('place-publication')?.addEventListener('click', (e) => {
+      const bouton = e.target.closest('[data-pilule]');
+      if (bouton) choisirPlace(bouton, etat.place, 'seulementDansWaatchlist', (choix) => {
+        etat.place = choix;
+        document.getElementById('place-publication').innerHTML = pilulePlace(choix);
+        noter();
+      });
+    });
     titre.value = etat.titre;
     titre.addEventListener('input', () => { etat.titre = titre.value; noter(); });
 
@@ -526,7 +537,7 @@ export async function ecranComposer(page, id) {
       try {
         let numero = id;
         if (id) await modifierBlocs(id, nom, blocs);
-        else numero = await publierBlocs(nom, blocs);
+        else numero = await publierBlocs(nom, blocs, etat.place);
         finirBrouillon(cle);
         if (id) {
           const gardees = new Set(imagesDesBlocs(blocs));

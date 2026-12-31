@@ -23,7 +23,8 @@ export const homeActuelle = async () => (await lesReglages()).accueil || structu
 
 // Les blocs faits de cartes, et ce qu'il y a dedans.
 const CARTES = {
-  une: () => laUne(),
+  // « choix » : dans l'aperçu seulement, ce qu'elle est en train d'y mettre.
+  une: (b) => (b.choix ? lesChoisis(b.choix) : laUne()),
   selection: (b) => lesChoisis(b.choix),
   watchlist: async () => (await publicationsWatchlist(DE_LA_WAATCHLIST)).map((p) => ({ publications: p }))
 };
@@ -57,11 +58,14 @@ async function dessiner(blocs, admin) {
 
 // Ce que montre le bloc des derniers posts.
 const postsDe = (blocs) => {
-  const sans = blocs.find((b) => b.type === 'posts')?.sans_waatchlist || null;
-  return (n, avant) => publicationsDuFil(n, avant, sans);
+  const choix = {
+    ...(!blocs.some((b) => b.type === 'une') && { avecUne: true }),
+    ...(blocs.find((b) => b.type === 'posts')?.sans_waatchlist && { sansWaatchlist: true })
+  };
+  return (n, avant) => publicationsDuFil(n, avant, Object.keys(choix).length ? choix : null);
 };
 
-let montree = null; // Home à l'écran : { blocs, cartes }
+let montree = null; // Home à l'écran : { blocs, cartes, actualiser }
 
 // Quand quelque chose a changé, et seulement si Home est à l'écran.
 async function rafraichir() {
@@ -77,7 +81,11 @@ async function rafraichir() {
     poser(zone.querySelector('.cartes'), html);
   }));
 }
-apresLaUne(rafraichir);
+// La une vient de changer. Si Home n'avait pas ce bloc, il vient d'y revenir : la page est à refaire.
+apresLaUne(async () => {
+  if (montree && !montree.blocs.some((b) => b.type === 'une')) montree.actualiser();
+  else await rafraichir();
+});
 
 export async function ecranFil(page) {
   // Tout est demandé ensemble. Une panne des posts est traitée par « remplir ».
@@ -91,7 +99,7 @@ export async function ecranFil(page) {
   if (!page.montrer(`
     ${page.admin ? `<a class="composer-home" href="#/fil/composer">${t('composerHome')}</a>` : ''}
     ${html}`)) return;
-  montree = { blocs, cartes };
+  montree = { blocs, cartes, actualiser: () => page.actualiser() };
   const posts = document.querySelector('#app #publications');
   if (posts) await remplir(posts, postsDe(blocs), true, t('filVide'), rafraichir);
   else surveiller(document.querySelector('#app > .ecran-fil'), rafraichir);

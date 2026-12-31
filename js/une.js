@@ -29,6 +29,8 @@ export async function chargerBoutonsUne() {
   }
 }
 
+export const estALaUne = (cle) => choisies.has(cle);
+
 export function boutonUne(cle, classe = 'lien') {
   if (!admin) return '';
   return `<button type="button" class="${classe}" data-une="${cle}" data-classe="${classe}"

@@ -3236,3 +3236,7 @@ body:has(> .feuille) #retour {
   overflow: hidden;
   line-height: 1.4;
 }
+
+.place-du-post {
+  margin-top: 1rem;
+}

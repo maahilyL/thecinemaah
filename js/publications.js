@@ -7,18 +7,18 @@ import {
   supprimerPublication, commentairesDe, commenter, modifierCommentaire,
   supprimerCommentaire, lesPseudos, choisirPseudo, adressesImages,
   prevenir, envoyerMessage, lireCommentaires, lusPar,
-  lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
+  placerPublication, lesquellesEnregistrees, enregistrerPublication, retirerEnregistrement, publicationsEnregistrees
 } from './memoire.js';
 import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller, dessin, connaitre } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
 import { champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
-import { chargerBoutonsUne, boutonUne } from './une.js';
+import { chargerBoutonsUne, boutonUne, estALaUne } from './une.js';
 import {
   lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
 } from './blocs.js';
-import { piluleAudience, choisirAudience } from './fenetre.js';
+import { piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
 import { connaitrePseudos, avecMentions, brancherMentions } from './mentions.js';
 import { poser, apparaitre } from './passage.js';
@@ -331,6 +331,10 @@ export async function ecranPublication(page, id) {
     chargerVus()
   ]);
 
+  // Pour un post à elle, l'administratrice change ici l'endroit où il s'affiche.
+  const aPlacer = page.admin && p.auteur === page.moi.id && !p.en_attente;
+  const placeDe = () => (estALaUne('publication/' + id) ? 'une' : p.place === 'ailleurs' ? 'ailleurs' : 'fil');
+
   // Un épisode pas encore vu : la question d'abord, la publication ensuite.
   if (!aCacher(p) || peutLire(p.episodes)) return dessiner();
   if (page.montrer(`${sansDevoiler(p)}<div id="question"></div>`)) {
@@ -340,7 +344,7 @@ export async function ecranPublication(page, id) {
   function dessiner() {
     const actions = (quoi, element) => {
       const mien = element.auteur === page.moi.id;
-      const garder = quoi === 'publication' ? boutonGarder(element.id) + boutonALaUne(p) : '';
+      const garder = quoi === 'publication' ? boutonGarder(element.id) + (aPlacer ? '' : boutonALaUne(p)) : '';
       const masquer = quoi === 'publication' ? boutonMasquerPost(p) : p.en_attente || p.prive ? '' : boutonMasquer('commentaire', element);
       const repondre = quoi === 'commentaire' && !mien && !p.prive && connu(element.auteur);
       if (!mien && !page.admin && !garder && !repondre) return '';
@@ -359,6 +363,7 @@ export async function ecranPublication(page, id) {
           ${p.blocs
             ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
             : `<p class="texte">${avecMentions(p.texte)}</p>${lesImages(p.images, adresses)}`}
+          ${aPlacer ? `<p class="pilules place-du-post">${pilulePlace(placeDe())}</p>` : ''}
           ${actions('publication', p)}
         </article>
         <h2 class="sous-titre">${t('commentaires')}</h2>
@@ -366,6 +371,28 @@ export async function ecranPublication(page, id) {
         <div id="zone-commenter"></div>
       </div>`)) return;
     publicationOuverte(id);
+
+    // Le choix change sous le doigt ; en cas de panne, il revient comme avant.
+    const placer = document.querySelector('.place-du-post');
+    placer?.addEventListener('click', (e) => {
+      const bouton = e.target.closest('[data-pilule]');
+      if (!bouton) return;
+      const avant = placeDe();
+      const ailleurs = p.blocs ? 'seulementDansWaatchlist' : p.oeuvres ? 'seulementSurLaFiche' : '';
+      choisirPlace(bouton, avant, ailleurs, async (choix) => {
+        if (choix === avant) return;
+        placer.innerHTML = pilulePlace(choix);
+        try {
+          await placerPublication(id, choix);
+          p.place = choix;
+          await chargerBoutonsUne();
+        } catch (erreur) {
+          console.warn('place', erreur && erreur.message);
+          placer.innerHTML = pilulePlace(avant);
+          alert(t('petitProbleme'));
+        }
+      });
+    });
 
     const liste = document.getElementById('liste-commentaires');
     const zone = document.getElementById('zone-commenter');

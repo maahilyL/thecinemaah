@@ -247,9 +247,10 @@ export async function reglerMiseEnPage(laquelle) {
   if (error) throw error;
 }
 
-// Les blocs de Home, dans l'ordre (voir accueil.js).
-export async function composerAccueil(blocs) {
-  const { error } = await supabase.rpc('composer_accueil', { les_blocs: blocs });
+// Les blocs de Home, dans l'ordre (voir accueil.js). « aLaUne » : « oeuvre/3 », « publication/12 »… ;
+// null : la une ne change pas.
+export async function composerAccueil(blocs, aLaUne) {
+  const { error } = await supabase.rpc('composer_accueil', { les_blocs: blocs, la_une: aLaUne });
   if (error) throw error;
 }
 
@@ -469,7 +470,7 @@ export async function retirerMembre(id) {
 // --- Les publications ---
 
 // « blocs » et « titre » ne sont remplis que pour la Watchlist (voir blocs.js).
-const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque,
+const POUR_PUBLICATION = `id, auteur, texte, images, titre, blocs, creee_le, modifiee_le, en_attente, recommandation, prive, masque, place,
   oeuvres(id, adresse, categorie, titre_fr, titre_en), episodes(id, saison, numero, titre_fr, titre_en, date_diffusion), commentaires(count)`;
 
 // Les plus récentes d'abord ; « avant » est la dernière publication déjà affichée.
@@ -481,15 +482,23 @@ async function lirePublications(requete, combien, avant) {
 }
 
 // Le fil : une publication remonte en haut quand on la commente,
-// et vient avec son dernier commentaire (« dernier »). « sansWaatchlist » : les posts seulement.
-export async function publicationsDuFil(combien, avant, sansWaatchlist) {
+// et vient avec son dernier commentaire (« dernier »).
+// L'administratrice choisit où vont les siennes (« place ») : ce qui est à la une n'est pas répété dans le fil.
+//   choix.avecUne          Home n'a pas de bloc « À la une » : on les laisse dans le fil
+//   choix.sansWaatchlist   la Waatchlist n'y est pas, sauf une publication qu'elle a mise exprès dans le fil
+//   choix.tout             tout, même ce qui n'est pas dans Home
+export async function publicationsDuFil(combien, avant, choix) {
   let requete = supabase.from('publications')
-    .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le)')
+    .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le), une(id)')
     .order('activite_le', { ascending: false }).order('id', { ascending: false }).limit(combien)
     .order('id', { ascending: false, referencedTable: 'dernier' }).limit(1, { referencedTable: 'dernier' });
   // Ce qui attend l'administratrice est dans « À valider », pas dans son fil.
   if (suisAdministratrice) requete = requete.eq('en_attente', false);
-  if (sansWaatchlist) requete = requete.is('blocs', null);
+  if (!choix?.tout) {
+    requete = requete.or('place.is.null,place.neq.ailleurs');
+    if (!choix?.avecUne) requete = requete.is('une', null);
+    if (choix?.sansWaatchlist) requete = requete.or('blocs.is.null,place.in.(fil,une)');
+  }
   if (avant) {
     const quand = `"${avant.activite_le}"`;
     requete = requete.or(`activite_le.lt.${quand},and(activite_le.eq.${quand},id.lt.${avant.id})`);
@@ -532,12 +541,12 @@ export async function envoyerImage(image, dossier) {
 
 // Envoie d'abord les images, puis enregistre la publication. Donne son numéro.
 // Sans œuvre, c'est un Chit chat.
-export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false }) {
+export async function publier({ oeuvreId, episodeId, texte, images, dossier, recommandation = false, prive = false, place = null }) {
   const chemins = [];
   try {
     for (const image of images) chemins.push(await envoyerImage(image, dossier));
     const { data, error } = await supabase.from('publications')
-      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive })
+      .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, images: chemins, recommandation, prive, place })
       .select('id').single();
     if (error) throw error;
     return data.id;
@@ -617,6 +626,12 @@ export async function mettreALaUne(cle) {
   if (error && !dejaFait(error)) throw error;
 }
 
+// « fil », « une » ou « ailleurs » : où un de ses posts s'affiche dans Home.
+export async function placerPublication(id, place) {
+  const { error } = await supabase.rpc('placer_publication', { laquelle: id, ou: place });
+  if (error) throw error;
+}
+
 export async function retirerDeLaUne(cle) {
   const { error } = await supabase.from('une').delete().eq(...colonneUne(cle));
   if (error) throw error;
@@ -630,9 +645,9 @@ export function publicationsWatchlist(combien, avant) {
 }
 
 // Donne le numéro de la nouvelle publication.
-export async function publierBlocs(titre, blocs) {
+export async function publierBlocs(titre, blocs, place) {
   const { data, error } = await supabase.from('publications')
-    .insert({ titre, blocs }).select('id').single();
+    .insert({ titre, blocs, place }).select('id').single();
   if (error) throw error;
   return data.id;
 }
