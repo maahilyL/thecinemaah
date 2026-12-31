@@ -487,7 +487,8 @@ async function lirePublications(requete, combien, avant) {
 //   choix.avecUne          Home n'a pas de bloc « À la une » : on les laisse dans le fil
 //   choix.sansWaatchlist   la Waatchlist n'y est pas, sauf une publication qu'elle a mise exprès dans le fil
 //   choix.tout             tout, même ce qui n'est pas dans Home
-//   choix.chitChat, choix.oeuvre    le filtre du fil : les Chit chat seulement, ou les posts d'une œuvre
+//   choix.chitChat, choix.oeuvre    le filtre du fil : les Chit chat seulement, ou une œuvre : ses posts,
+//                                   et ce qui la cite dans la Waatchlist
 export async function publicationsDuFil(combien, avant, choix) {
   let requete = supabase.from('publications')
     .select(POUR_PUBLICATION + ', activite_le, dernier:commentaires(auteur, texte, cree_le), une(id)')
@@ -501,7 +502,7 @@ export async function publicationsDuFil(combien, avant, choix) {
     if (choix?.sansWaatchlist) requete = requete.or('blocs.is.null,place.in.(fil,une)');
   }
   if (choix?.chitChat) requete = requete.is('oeuvre_id', null).is('blocs', null);
-  if (choix?.oeuvre) requete = requete.eq('oeuvre_id', choix.oeuvre);
+  if (choix?.oeuvre) requete = requete.or(`oeuvre_id.eq.${Number(choix.oeuvre)},titres.cs.{${Number(choix.oeuvre)}}`);
   if (avant) {
     const quand = `"${avant.activite_le}"`;
     requete = requete.or(`activite_le.lt.${quand},and(activite_le.eq.${quand},id.lt.${avant.id})`);
@@ -511,9 +512,10 @@ export async function publicationsDuFil(combien, avant, choix) {
   return data;
 }
 
-// Les œuvres qui ont au moins un post dans le fil, pour le filtre.
-export async function titresDuFil(avecUne) {
-  const { data, error } = await supabase.rpc('titres_du_fil', { avec_une: Boolean(avecUne) })
+// Les œuvres qui ont au moins un post dans le fil, pour le filtre. « choix » : les mêmes réglages que le fil.
+export async function titresDuFil(choix) {
+  const { data, error } = await supabase
+    .rpc('titres_du_fil', { avec_une: Boolean(choix?.avecUne), sans_waatchlist: Boolean(choix?.sansWaatchlist) })
     .select('id, categorie, titre_fr, titre_en');
   if (error) throw error;
   return data;
@@ -524,6 +526,12 @@ export function publicationsDe(oeuvreId, episodeId, combien, avant) {
   let requete = supabase.from('publications').select(POUR_PUBLICATION).eq('oeuvre_id', oeuvreId);
   requete = episodeId ? requete.eq('episode_id', episodeId) : requete.is('episode_id', null);
   return lirePublications(requete, combien, avant);
+}
+
+// Ce qu'un membre a écrit pour tout le monde. Ce qui est privé ou en attente n'est pas sur sa page.
+export function publicationsDuMembre(membre, combien, avant) {
+  return lirePublications(supabase.from('publications').select(POUR_PUBLICATION)
+    .eq('auteur', membre).eq('prive', false).eq('en_attente', false), combien, avant);
 }
 
 // Le nombre de publications par épisode : Map(numéro de l'épisode → nombre).

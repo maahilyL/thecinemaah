@@ -1059,7 +1059,8 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   transition: transform 0.32s var(--souple);
 }
 
-.onglets[data-onglet="posts"]::after {
+.onglets[data-onglet="posts"]::after,
+.onglets[data-onglet="deuxieme"]::after {
   transform: translateX(100%);
 }
 
@@ -3301,4 +3302,12 @@ body:has(> .feuille) #retour {
   color: var(--couleur-discrete);
   font-size: 0.95rem;
   font-weight: 400;
+}
+
+/* un nom qu'on touche pour ouvrir la page de la personne */
+.auteur {
+  display: inline-block;
+  padding: 0.6rem 0.5rem 0.6rem 0;
+  color: inherit;
+  text-decoration: none;
 }

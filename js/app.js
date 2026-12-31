@@ -28,6 +28,7 @@
 //   #/oeuvre/the-bear/saison-1     la fiche, ouverte à cette saison
 //   #/oeuvre/the-bear/saison-1/episode-3             un épisode, dans une feuille qui monte du bas
 //   #/oeuvre/the-bear/saison-1/episode-3/discussion  ses publications
+//   #/membre/…                    la page d'un membre : ses posts, et ses favoris s'il les montre
 //   #/favoris, #/favoris/…         les membres dont on voit les favoris, ceux de l'un d'eux
 //   #/enregistres, #/enregistres/… mes publications enregistrées, celles d'un membre (pour M)
 //   #/a-propos
@@ -52,6 +53,7 @@ import {
 import { ecranPublication, oublierPseudos, oublierSuite } from './publications.js';
 import { ecranFil } from './accueil.js';
 import { oublierFiltre } from './filtre.js';
+import { ecranMembre } from './membre.js';
 import { ecranComposerHome } from './composer-home.js';
 import { ecranPublier, choisirSorte, oublierBrouillons } from './publier.js';
 import { ouvrirFenetre, remplirFenetre, fermerFenetre, fermerVolets, fenetreTouchee } from './fenetre.js';
@@ -397,6 +399,8 @@ function ecranConnecte(page, ecran) {
   if (ecran === 'a-propos') return ecranAPropos(page);
   const liste = ecran.match(/^(favoris|enregistres)(?:\/([0-9a-f-]{36}))?$/);
   if (liste) return (liste[1] === 'favoris' ? ecranFavoris : ecranEnregistres)(page, liste[2]);
+  const membre = ecran.match(/^membre\/([\w-]+)$/);
+  if (membre) return ecranMembre(page, membre[1]);
   const messages = ecran.match(/^messages(?:\/([0-9a-f-]{36}))?$/);
   if (messages) return ecranMessagerie(page, messages[1]);
   const publication = ecran.match(/^publication\/(\d+)(\/modifier)?$/);

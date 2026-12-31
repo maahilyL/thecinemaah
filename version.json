@@ -1,5 +1,5 @@
 {
-  "version": "aff6287f2b56",
+  "version": "723278a4edcd",
   "fichiers": [
     "./",
     "index.html",
@@ -23,6 +23,7 @@
     "js/images.js",
     "js/invitation.js",
     "js/masquer.js",
+    "js/membre.js",
     "js/memoire.js",
     "js/mentions.js",
     "js/messagerie.js",

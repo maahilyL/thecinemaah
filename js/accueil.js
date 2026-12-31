@@ -61,15 +61,14 @@ async function dessiner(blocs, admin, filtre = null) {
 }
 
 // Ce qui est à la une est aussi dans le fil quand Home n'a pas de bloc pour le montrer.
-const avecUne = (blocs) => !blocs.some((b) => b.type === 'une');
+const reglagesDuFil = (blocs) => ({
+  ...(!blocs.some((b) => b.type === 'une') && { avecUne: true }),
+  ...(blocs.find((b) => b.type === 'posts')?.sans_waatchlist && { sansWaatchlist: true })
+});
 
 // Ce que montre le bloc des derniers posts.
 const postsDe = (blocs, filtre = null) => {
-  const choix = {
-    ...(avecUne(blocs) && { avecUne: true }),
-    ...(blocs.find((b) => b.type === 'posts')?.sans_waatchlist && { sansWaatchlist: true }),
-    ...choixDuFiltre(filtre)
-  };
+  const choix = { ...reglagesDuFil(blocs), ...choixDuFiltre(filtre) };
   return (n, avant) => publicationsDuFil(n, avant, Object.keys(choix).length ? choix : null);
 };
 
@@ -113,7 +112,7 @@ export async function ecranFil(page) {
   const montrer = (ou, filtre = filtreActuel()) =>
     remplir(ou, postsDe(blocs, filtre), true, t(filtre ? 'rienIci' : 'filVide'), rafraichir, Boolean(filtre));
   const tri = document.querySelector('#app .tri');
-  if (tri) brancherFiltre(tri, avecUne(blocs), () => {
+  if (tri) brancherFiltre(tri, reglagesDuFil(blocs), () => {
     // Une zone neuve : une réponse en retard du choix d'avant n'y arrivera pas.
     const nouvelle = document.createElement('div');
     nouvelle.id = 'publications';

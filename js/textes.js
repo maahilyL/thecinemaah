@@ -32,6 +32,8 @@ const TEXTES = {
     filtreRienTrouve: 'Aucun post sur ce titre',
     filtreAucunTitre: "Aucun titre n'a de post pour l'instant.",
     voirLImage: "Voir l'image",
+    voirImages: 'Voir les images',
+    membreIntrouvable: "Cette personne n'est plus dans The Cinemaah.",
     voirLesImages: 'Voir les {n} images',
     seDeconnecter: 'Se déconnecter',
 
@@ -145,6 +147,7 @@ const TEXTES = {
     'vuSur-plusieurs': '{a} vus sur {b}',
     publications: 'Publications',
     posts: 'Posts',
+    favoris: 'Favoris',
     jeLaiVu: "Je l'ai vu",
     validerPrecedents: 'Valider aussi les épisodes précédents ?',
     ouiEpisode: "Oui, l'épisode {a}",
@@ -430,6 +433,8 @@ const TEXTES = {
     filtreRienTrouve: 'No posts about this title',
     filtreAucunTitre: 'No title has any posts yet.',
     voirLImage: 'Show the image',
+    voirImages: 'Show the images',
+    membreIntrouvable: 'This person is no longer in The Cinemaah.',
     voirLesImages: 'Show the {n} images',
     seDeconnecter: 'Sign out',
 
@@ -543,6 +548,7 @@ const TEXTES = {
     'vuSur-plusieurs': '{a} of {b} seen',
     publications: 'Posts',
     posts: 'Posts',
+    favoris: 'Favorites',
     jeLaiVu: "I've seen it",
     validerPrecedents: 'Mark the previous episodes too?',
     ouiEpisode: 'Yes, episode {a}',

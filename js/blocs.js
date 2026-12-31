@@ -210,9 +210,21 @@ function unTitre(x, adresses, avecFavoris) {
 
 // --- Montrer les blocs ---
 
+const AVEC_MEDIAS = ['images', 'carrousel', 'fiche'];
+const DANS_LE_FIL = 2; // les premiers blocs seulement
+export const aDesMedias = (p) => (p.blocs ? p.blocs.slice(0, DANS_LE_FIL).some((b) => AVEC_MEDIAS.includes(b.type)) : p.images.length > 0);
+
+// Les titres d'un bloc, sans aucune image.
+function titresDuBloc(b) {
+  if (b.type === 'images') return '';
+  const nom = (x) => sur(selonLangue((x.oeuvre_id && (fiches.get(x.oeuvre_id) || montrees.get(x.oeuvre_id))) || x, 'titre'))
+    + (x.episode_id ? ` · ${repere(x.saison, x.numero)}` : '');
+  return `<p class="titres-cites">${(b.titres || [b]).map(nom).join(', ')}</p>`;
+}
+
 // « court » : dans le fil et les listes. Les longs textes y sont coupés, et une
-// vidéo est annoncée sans être chargée.
-export function dessinerBlocs(blocs, adresses, court) {
+// vidéo est annoncée sans être chargée. « sansMedias » : les titres sont écrits, sans leurs images.
+export function dessinerBlocs(blocs, adresses, court, sansMedias) {
   const texte = (contenu) => `<p class="texte${court ? ' texte-court' : ''}">${avecMentions(contenu)}</p>`;
   return blocs.map((b) => {
     if (b.type === 'texte') return texte(b.texte);
@@ -220,6 +232,7 @@ export function dessinerBlocs(blocs, adresses, court) {
       return `<blockquote class="extrait">${texte(b.texte)}
         ${b.source ? `<footer class="discret">${sur(b.source)}</footer>` : ''}</blockquote>`;
     }
+    if (sansMedias && AVEC_MEDIAS.includes(b.type)) return titresDuBloc(b);
     if (b.type === 'images') return lesImages(b.images, adresses);
     if (b.type === 'carrousel') {
       return `<ul class="carrousel">${b.titres.map((x) => unTitre(x, adresses, !court)).join('')}</ul>`;
@@ -235,12 +248,12 @@ export function dessinerBlocs(blocs, adresses, court) {
 }
 
 // Ce qu'on montre dans le fil : le titre et les deux premiers blocs.
-export function resume(p, adresses) {
+export function resume(p, adresses, sansMedias) {
   const lien = `#/publication/${p.id}`;
-  const debut = p.blocs.slice(0, 2);
-  const complet = p.blocs.length <= 2
+  const debut = p.blocs.slice(0, DANS_LE_FIL);
+  const complet = p.blocs.length <= DANS_LE_FIL
     && debut.every((b) => b.type !== 'video' && (b.texte || '').length < 300);
   return `${p.titre ? `<h2 class="titre-article"><a href="${lien}">${sur(p.titre)}</a></h2>` : ''}
-    ${dessinerBlocs(debut, adresses, true)}
+    ${dessinerBlocs(debut, adresses, true, sansMedias)}
     ${complet ? '' : `<p><a class="retour" href="${lien}">${t('lireLaSuite')}</a></p>`}`;
 }

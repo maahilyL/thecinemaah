@@ -21,8 +21,8 @@ export function dessinerFiltre(choisi) {
     + bouton('titre', choisi?.fiche ? selonLangue(choisi.fiche, 'titre') : t('filtreTitre'), Boolean(choisi?.fiche), dessin('bas'));
 }
 
-// « avecUne » : ce qui est à la une est aussi dans le fil. « change » : le choix n'est plus le même.
-export function brancherFiltre(zone, avecUne, change) {
+// « reglages » : ceux du fil (voir publicationsDuFil). « change » : le choix n'est plus le même.
+export function brancherFiltre(zone, reglages, change) {
   const mettre = (nouveau) => {
     choisi = nouveau;
     zone.innerHTML = dessinerFiltre(choisi);
@@ -32,7 +32,7 @@ export function brancherFiltre(zone, avecUne, change) {
     const cle = e.target.closest('[data-tri]')?.dataset.tri;
     if (cle === 'tout' && choisi) mettre(null);
     if (cle === 'chit-chat' && !choisi?.chitChat) mettre({ chitChat: true });
-    if (cle === 'titre') choisirDansLeFil(avecUne, (fiche) => mettre({ fiche }));
+    if (cle === 'titre') choisirDansLeFil(reglages, (fiche) => mettre({ fiche }));
   });
 }
 
@@ -40,7 +40,7 @@ export function brancherFiltre(zone, avecUne, change) {
 const simple = (texte) => texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 // Les titres qui ont des posts dans le fil, le plus récent d'abord. On tape pour aller plus vite.
-function choisirDansLeFil(avecUne, choisir) {
+function choisirDansLeFil(reglages, choisir) {
   const volet = ouvrirPlein(t('filtreQuelTitre'), `
     <form class="form-recherche" role="search">
       <input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off"
@@ -76,8 +76,8 @@ function choisirDansLeFil(avecUne, choisir) {
 
   // La liste déjà connue tout de suite, puis celle du serveur.
   const recevoir = (lus) => { titres = lus; dessiner(); };
-  const fraiche = titresDuFil(avecUne);
-  siConnu(() => titresDuFil(avecUne)).then((lus) => { if (!titres) recevoir(lus); }).catch(() => {});
+  const fraiche = titresDuFil(reglages);
+  siConnu(() => titresDuFil(reglages)).then((lus) => { if (!titres) recevoir(lus); }).catch(() => {});
   siConnu(lesCategories).then((lues) => { categories = lues; dessiner(); }).catch(() => {});
   fraiche.then(recevoir).catch((erreur) => {
     console.warn('titres du fil', erreur && erreur.message);

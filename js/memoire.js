@@ -234,6 +234,7 @@ export const lesMembres = retenir('lesMembres');
 export const lesInvitations = retenir('lesInvitations');
 export const publicationsDuFil = retenir('publicationsDuFil');
 export const titresDuFil = retenir('titresDuFil');
+export const publicationsDuMembre = retenir('publicationsDuMembre');
 export const publicationsDe = retenir('publicationsDe');
 export const unePublication = retenir('unePublication');
 export const publicationsWatchlist = retenir('publicationsWatchlist');
@@ -342,7 +343,7 @@ export async function retirerDeLaUne(cle) {
   retoucher('laUne', (liste) => liste.filter((u) => cle !== (u.oeuvres ? 'oeuvre/' + u.oeuvres.id : 'publication/' + u.publications?.id)));
 }
 
-const LISTES = ['publicationsDuFil', 'publicationsDe', 'publicationsWatchlist', 'publicationsEnregistrees'];
+const LISTES = ['publicationsDuFil', 'publicationsDe', 'publicationsWatchlist', 'publicationsEnregistrees', 'publicationsDuMembre'];
 
 export async function supprimerPublication(id, images) {
   await donnees.supprimerPublication(id, images);

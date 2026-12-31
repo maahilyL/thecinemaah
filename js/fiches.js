@@ -18,7 +18,7 @@ import { reduireImage } from './images.js';
 import { poser, immobile, apparaitre } from './passage.js';
 import { chargerMiseEnPage, miseEnPageDe } from './mise-en-page.js';
 import { fondFlou } from './squelette.js';
-import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut } from './publications.js';
+import { blocPublications, boutonPublier, remplirPublications, chargerPseudos, nomDe, nomBrut, nomQuiMene } from './publications.js';
 import { nouveautesDeLaFiche } from './nouveautes.js';
 import { choisirEnBas, poserVoisine } from './fenetre.js';
 import { glisser, feuilleter } from './glisser.js';
@@ -563,7 +563,7 @@ function brancherOnglets(fiche) {
 // L'avant-propos de l'administratrice. Rien d'écrit : rien à cet endroit.
 const blocAvantPropos = (fiche) => (fiche.avant_propos ? `<section class="avant-propos ${deplies.has('avant-propos/' + fiche.id) ? 'entier' : ''}" aria-label="${t('avantPropos')}">
     <p class="mots">${sur(fiche.avant_propos)}</p>
-    <div class="signature"><strong>${nomDe(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
+    <div class="signature"><strong>${nomQuiMene(fiche.avant_propos_de)}</strong><button type="button" class="lien" hidden>${t('lireLaSuite')}</button></div>
   </section>` : '');
 
 // Un résumé caché, pour faire regarder à l'aveugle : les membres n'ont rien à cet endroit.

@@ -16,7 +16,7 @@ import { champImages, brancherImages } from './images.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne, estALaUne } from './une.js';
 import {
-  lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, chargerFiches, basculerFavori
+  lesImages, imagesDe, imagesDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, aDesMedias, chargerFiches, basculerFavori
 } from './blocs.js';
 import { piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
@@ -39,6 +39,8 @@ export async function chargerPseudos(auteurs) {
 export const connu = (membre) => pseudos.has(membre);
 export const nomBrut = (auteur) => pseudos.get(auteur) || t('ancienMembre');
 export const nomDe = (auteur) => sur(nomBrut(auteur));
+// Toucher un nom ouvre la page de cette personne. Un ancien membre n'en a plus.
+export const nomQuiMene = (auteur) => (connu(auteur) ? `<a class="auteur" href="#/membre/${sur(auteur)}">${nomDe(auteur)}</a>` : nomDe(auteur));
 
 export function oublierPseudos() {
   pseudos = new Map();
@@ -99,7 +101,7 @@ function etiquette(p) {
 
 // « element » : une publication ou un commentaire.
 export function signature(element, date, modifie, lu) {
-  return `<p class="signature"><strong>${nomDe(element.auteur)}</strong>${element.recommandation ? ` ${t('recommande')}` : ''}
+  return `<p class="signature"><strong>${nomQuiMene(element.auteur)}</strong>${element.recommandation ? ` ${t('recommande')}` : ''}
     <span class="discret">${momentLisible(date)}${modifie ? ` (${t('modifie')})` : ''}${lu ? ` · ${t('lu')}` : ''}</span></p>`;
 }
 
@@ -133,17 +135,18 @@ function sansDevoiler(p) {
 // Dans le fil filtré, les images ne se chargent que si on les demande. Celles déjà demandées restent là.
 const imagesVoulues = new Set();
 const boutonImages = (p) => `<button type="button" class="voir-images" data-voir-images="${p.id}">${dessin('image')}
-  <span>${p.images.length > 1 ? t('voirLesImages').replace('{n}', p.images.length) : t('voirLImage')}</span></button>`;
+  <span>${p.blocs ? t('voirImages') : p.images.length > 1 ? t('voirLesImages').replace('{n}', p.images.length) : t('voirLImage')}</span></button>`;
 
 function carte(p, adresses, avecEtiquette, imagesDemandees) {
   const n = p.commentaires[0]?.count || 0;
+  const attendre = imagesDemandees && aDesMedias(p) && !imagesVoulues.has(p.id);
   return `<article class="publication">
     ${avecEtiquette && aCacher(p) ? sansDevoiler(p) : `
     ${avecEtiquette ? etiquette(p) : ''}
     ${signature(p, p.creee_le, p.modifiee_le)}${attente(p)}
-    ${p.blocs ? resume(p, adresses) : ''}
+    ${p.blocs ? resume(p, adresses, attendre) : ''}
     ${p.texte ? `<p class="texte texte-court">${avecMentions(p.texte)}</p>` : ''}
-    ${imagesDemandees && p.images.length && !imagesVoulues.has(p.id) ? boutonImages(p) : lesImages(p.images, adresses)}
+    ${attendre ? boutonImages(p) : lesImages(p.images, adresses)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
       <a class="retour" href="#/publication/${p.id}">${n ? combien(n, 'commentaire') : t('commenter')}</a>
@@ -168,14 +171,14 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
   let ancienneOuverte = false;
   let suite = null; // montre les plus anciennes
   const ici = location.hash;
-  const images = new Map(); // celles de chaque publication montrée
+  const montrees = new Map(); // les publications à l'écran
 
   async function dessiner(liste, avant) {
     connaitre(liste.map((p) => p.oeuvres));
     // « Enregistré » ou pas : on n'attend pas cette réponse pour montrer les textes.
     const boutons = chargerGardees(liste.map((p) => p.id));
     const [adresses] = await Promise.all([
-      adressesImages(liste.filter((p) => !imagesDemandees || p.blocs || imagesVoulues.has(p.id)).flatMap(imagesDe)),
+      adressesImages(liste.filter((p) => !imagesDemandees || imagesVoulues.has(p.id)).flatMap(imagesDe)),
       chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
       chargerBoutonsUne(),
@@ -186,7 +189,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
     else {
       affiche = JSON.stringify(liste);
     }
-    liste.forEach((p) => images.set(p.id, p.images));
+    liste.forEach((p) => montrees.set(p.id, p));
     const html = liste.map((p) => carte(p, adresses, avecEtiquette, imagesDemandees)).join('')
       + (liste.length === LOT ? `<button type="button" class="lien plus-anciennes">${t('plusAnciennes')}</button>` : '');
     const attendait = zone.querySelector('.os');
@@ -231,9 +234,13 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
     const id = Number(bouton.dataset.voirImages);
     bouton.disabled = true;
     try {
-      const adresses = await adressesImages(images.get(id));
+      const p = montrees.get(id);
+      const adresses = await adressesImages(imagesDe(p));
       imagesVoulues.add(id);
-      bouton.outerHTML = lesImages(images.get(id), adresses);
+      // Elle a pu être masquée ou montrée entre-temps.
+      const article = bouton.closest('.publication');
+      p.masque = article.querySelector('[data-masquer]')?.getAttribute('aria-pressed') === 'true';
+      article.outerHTML = carte(p, adresses, avecEtiquette, imagesDemandees);
     } catch (erreur) {
       console.warn('images', erreur && erreur.message);
       bouton.disabled = false;
