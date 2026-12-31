@@ -3,14 +3,15 @@
 
 import {
   publicationsWatchlist, unePublication, publierBlocs, modifierBlocs, prevenir,
-  envoyerImage, envoyerVocal, effacerImages, adressesImages,
+  envoyerImage, envoyerMedia, effacerImages, adressesImages,
   chercherSurTmdb, fichesDesTitres, ajouterFiche, uneFiche, retrouverLien
 } from './memoire.js';
 import { t, langueActuelle } from './textes.js';
 import { sur, selonLangue, introuvable, affiche, dessin, interrupteurImportant } from './commun.js';
 import { brancherMentions } from './mentions.js';
 import { reduireImage } from './images.js';
-import { brancherEnregistreur, garderLocal } from './vocal.js';
+import { brancherCapture } from './medias.js';
+import { garderLocal } from './capter.js';
 import { remplacer } from './navigation.js';
 import { fichiersDesBlocs, lireBrouillonDeBlocs, chargerFiches, ficheMontree, dessinerBlocs } from './blocs.js';
 import { lireLien, lecteurVideo } from './videos.js';
@@ -38,12 +39,12 @@ const SORTES = {
   fiche: { nom: 'blocFiche' }, // le bloc arrive une fois le titre choisi
   extrait: { nom: 'blocExtrait', vide: () => ({ type: 'extrait', texte: '', source: '' }) },
   images: { nom: 'blocImages', vide: () => ({ type: 'images', images: [] }) },
-  video: { nom: 'blocVideo', vide: () => ({ type: 'video', lien: '' }) },
+  video: { nom: 'blocVideo', vide: () => ({ type: 'video', lien: '', film: '' }) },
   vocal: { nom: 'vocal', vide: () => ({ type: 'vocal', vocal: '' }) }
 };
 
 // Ce qu'il y a dans un bloc. Rien : il ne sera pas publié.
-const contenuDe = (b) => (b.texte || b.lien || b.vocal || '').trim() || b.titres?.length || b.images?.length || b.oeuvre_id;
+const contenuDe = (b) => (b.texte || b.lien || b.vocal || b.film || '').trim() || b.titres?.length || b.images?.length || b.oeuvre_id;
 
 // Le bloc d'une fiche. Le titre et l'image restent dedans, au cas où la fiche serait retirée.
 const blocFiche = (f, e) => ({
@@ -255,6 +256,38 @@ export async function ecranComposer(page, id) {
       return etiquette;
     }
 
+    // Un vocal ou une vidéo filmée, dans la case « cas » du bloc. Rangé dès qu'il est enregistré, comme les
+    // images : le brouillon le retrouve.
+    function capture(bloc, cas, place, change = () => {}) {
+      const film = cas === 'film';
+      const zoneCapture = element(`<div class="${film ? 'film' : 'vocal'}-prepare"></div>`);
+      const bouton = element(`<button type="button" class="ajout-image">${dessin(film ? 'camera' : 'micro')}<span>${t(film ? 'filmer' : 'enregistrerVocal')}</span></button>`);
+      place.append(zoneCapture, bouton);
+      let occupe = false;
+      const enregistreur = brancherCapture(zoneCapture, bouton, {
+        film,
+        lire: () => bloc[cas],
+        garder: async (fichier) => {
+          const chemin = await envoyerMedia(fichier, page.moi.id);
+          // Partie ailleurs, ou bloc retiré, pendant l'envoi.
+          if (!zone.isConnected || !etat.blocs.includes(bloc)) { effacerImages([chemin]); return; }
+          garderLocal(chemin, fichier);
+          jeterImages([bloc[cas]]);
+          bloc[cas] = chemin;
+          noter();
+        },
+        retirer: () => { jeterImages([bloc[cas]]); bloc[cas] = ''; noter(); },
+        change: () => {
+          change(bouton);
+          const maintenant = Boolean(enregistreur?.enregistre);
+          if (maintenant === occupe) return;
+          occupe = maintenant;
+          enPreparation += occupe ? 1 : -1;
+          envoyer.disabled = enPreparation > 0;
+        }
+      });
+    }
+
     const REMPLIR = {
       texte(bloc, place) { champ(place, bloc, 'texte', t('tonTexte'), 50000, 6); },
 
@@ -332,41 +365,25 @@ export async function ecranComposer(page, id) {
         dessiner();
       },
 
-      // Rangé dès qu'il est enregistré, comme les images : le brouillon le retrouve.
-      vocal(bloc, place) {
-        const zoneVocal = element('<div class="vocal-prepare"></div>');
-        const bouton = element(`<button type="button" class="ajout-image">${dessin('micro')}<span>${t('enregistrerVocal')}</span></button>`);
-        place.append(zoneVocal, bouton);
-        let occupe = false;
-        const enregistreur = brancherEnregistreur(zoneVocal, bouton, {
-          lire: () => bloc.vocal,
-          garder: async (fichier) => {
-            const chemin = await envoyerVocal(fichier, page.moi.id);
-            // Partie ailleurs, ou bloc retiré, pendant l'envoi.
-            if (!zone.isConnected || !etat.blocs.includes(bloc)) { effacerImages([chemin]); return; }
-            garderLocal(chemin, fichier);
-            jeterImages([bloc.vocal]);
-            bloc.vocal = chemin;
-            noter();
-          },
-          retirer: () => { jeterImages([bloc.vocal]); bloc.vocal = ''; noter(); },
-          change: () => {
-            const maintenant = Boolean(enregistreur?.enregistre);
-            if (maintenant === occupe) return;
-            occupe = maintenant;
-            enPreparation += occupe ? 1 : -1;
-            envoyer.disabled = enPreparation > 0;
-          }
-        });
-      },
+      vocal(bloc, place) { capture(bloc, 'vocal', place); },
 
+      // Un lien, ou une vidéo filmée : l'un des deux.
       video(bloc, place) {
-        const c = champ(place, bloc, 'lien', t('lienVideo'), 2000);
+        bloc.lien ||= ''; // une publication en ligne n'a que l'un des deux
+        const zoneLien = element('<div class="zone-lien"></div>');
+        place.append(zoneLien);
+        let boutonFilmer = null;
+        const choisir = () => {
+          zoneLien.hidden = Boolean(bloc.film);
+          if (boutonFilmer && bloc.lien.trim()) boutonFilmer.hidden = true;
+        };
+        capture(bloc, 'film', place, (bouton) => { boutonFilmer = bouton; choisir(); });
+        const c = champ(zoneLien, bloc, 'lien', t('lienVideo'), 2000);
         c.inputMode = 'url';
         c.autocapitalize = 'off';
         c.spellcheck = false;
         const vue = element('<div class="apercu-video"></div>');
-        place.append(vue);
+        zoneLien.append(vue);
         let tour = 0;
         let attente;
         async function regarder() {
@@ -390,7 +407,7 @@ export async function ecranComposer(page, id) {
           else if (!v) vue.innerHTML = `<p class="explication">${t('lienIllisible')}</p>`;
           else vue.innerHTML = `${v.lecteur ? '' : `<p class="explication">${t('videoAilleurs')}</p>`}${lecteurVideo(bloc.lien)}`;
         }
-        c.addEventListener('input', () => { tour += 1; clearTimeout(attente); attente = setTimeout(regarder, 600); });
+        c.addEventListener('input', () => { boutonFilmer.hidden = Boolean(bloc.lien.trim()); tour += 1; clearTimeout(attente); attente = setTimeout(regarder, 600); });
         if (bloc.lien) regarder();
       },
 
@@ -556,11 +573,11 @@ export async function ecranComposer(page, id) {
     // --- Publier ---
 
     envoyer.addEventListener('click', async () => {
-      if (etat.blocs.some((b) => b.type === 'video' && b.lien.trim() && !lireLien(b.lien))) {
+      if (etat.blocs.some((b) => b.type === 'video' && !b.film && b.lien.trim() && !lireLien(b.lien))) {
         message.textContent = t('lienIllisible');
         return;
       }
-      const blocs = etat.blocs.filter(contenuDe).map((b) => (b.type === 'video' ? { ...b, lien: lireLien(b.lien).lien } : b));
+      const blocs = etat.blocs.filter(contenuDe).map((b) => (b.type !== 'video' ? b : b.film ? { type: 'video', film: b.film } : { type: 'video', lien: lireLien(b.lien).lien }));
       if (!blocs.length) { message.textContent = t('auMoinsUnBloc'); return; }
       const nom = etat.titre.trim() || null;
       envoyer.disabled = true;

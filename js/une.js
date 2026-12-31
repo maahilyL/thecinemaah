@@ -5,8 +5,9 @@
 import { dansLaUne, mettreALaUne, retirerDeLaUne, adressesImages } from './memoire.js';
 import { t } from './textes.js';
 import { sur, selonLangue, connaitre, repere } from './commun.js';
-import { nomDuVocal } from './vocal.js';
-import { imagesDe, vocauxDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
+import { nomDuMedia } from './medias.js';
+import { estFilm } from './capter.js';
+import { imagesDe, mediasDe, chargerFiches, imageDeBlocFiche } from './blocs.js';
 import { decouper, enClair, lireLien } from './videos.js';
 import { nomNature } from './nature.js';
 import { miseEnPageDe } from './mise-en-page.js';
@@ -68,7 +69,11 @@ export function apresLaUne(fonction) { changement = fonction; }
 
 // --- Les cartes ---
 
-const imagesDeLUne = (u) => (u.oeuvres ? [u.oeuvres.image] : [...imagesDe(u.publications), u.publications.oeuvres?.image]);
+// L'image d'aperçu de la vidéo filmée d'un post.
+const apercuDuFilm = (p) => { const film = mediasDe(p).find(estFilm); return film && film + '.jpg'; };
+
+const imagesDeLUne = (u) => (u.oeuvres ? [u.oeuvres.image]
+  : [...imagesDe(u.publications), apercuDuFilm(u.publications), u.publications.oeuvres?.image]);
 
 const deTmdb = (chemin, taille) => chemin && `https://image.tmdb.org/t/p/${taille}${chemin}`;
 
@@ -80,6 +85,8 @@ function imageDePublication(p, adresses) {
   // Les images d'un post sur un épisode peuvent en dévoiler la suite : on montre celle de la série.
   const sienne = !p.episodes && adresses.get(imagesDe(p).find((c) => adresses.has(c)));
   if (sienne) return sienne;
+  const film = !p.episodes && !p.blocs && adresses.get(apercuDuFilm(p));
+  if (film) return film;
   const vue = !p.episodes && !p.blocs && decouper(p.texte).liens.find((v) => v.miniature);
   if (vue) return vue.miniature;
   if (p.oeuvres) return imageDeFiche(p.oeuvres, adresses);
@@ -88,7 +95,8 @@ function imageDePublication(p, adresses) {
   if (montree) return imageDeBlocFiche(montree);
   const titres = p.blocs.flatMap((b) => (b.type === 'carrousel' ? b.titres : []));
   return deTmdb(titres.map((x) => selonLangue(x, 'affiche')).find(Boolean), 'w500')
-    || p.blocs.map((b) => b.type === 'video' && lireLien(b.lien)?.miniature).find(Boolean);
+    || p.blocs.map((b) => b.type === 'video' && !b.film && lireLien(b.lien)?.miniature).find(Boolean)
+    || adresses.get(apercuDuFilm(p));
 }
 
 // Ce qu'on montre : { lien, image, dessus, titre, texte, dessous }
@@ -111,12 +119,12 @@ function contenuDe(u, adresses, nomDe) {
   const p = u.publications;
   const base = { lien: 'publication/' + p.id, risque: lienAvecRisque(p), image: imageDePublication(p, adresses) };
   if (p.blocs) {
-    return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte || nomDuVocal(vocauxDe(p)) };
+    return { ...base, dessus: t('watchlist'), titre: p.titre, texte: p.titre ? '' : p.blocs.find((b) => b.texte)?.texte || nomDuMedia(mediasDe(p)) };
   }
   const ou = !p.oeuvres ? t(p.choix ? 'sondage' : 'chitChat') : selonLangue(p.oeuvres, 'titre') + (p.episodes
     ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
   // Sur un épisode, on dit qui a écrit et où, jamais quoi.
-  const texte = p.episodes ? '' : enClair(p.texte) || nomDuVocal(p.medias);
+  const texte = p.episodes ? '' : enClair(p.texte) || nomDuMedia(p.medias);
   return { ...base, dessus: texte && ou, titre: !texte && ou, texte, dessous: nomDe(p.auteur) + (p.recommandation ? ` ${t('recommande')}` : '') };
 }
 

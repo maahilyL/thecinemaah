@@ -8,8 +8,8 @@ import { sur, selonLangue, introuvable } from './commun.js';
 import { homeActuelle, apercuHome } from './accueil.js';
 import { contenus } from './une.js';
 import { chargerPseudos, nomDe, LOT } from './publications.js';
-import { lireBrouillonDeBlocs, vocauxDe } from './blocs.js';
-import { nomDuVocal } from './vocal.js';
+import { lireBrouillonDeBlocs, mediasDe } from './blocs.js';
+import { nomDuMedia } from './medias.js';
 import { choisirTitre, choisirEpisode } from './publier.js';
 import { ouvrirPlein, pilule } from './fenetre.js';
 import { immobile } from './passage.js';
@@ -344,7 +344,7 @@ function choisirPost(choisi) {
     zone.querySelector('ul')?.insertAdjacentHTML('beforeend', posts.map((p) => {
       const ou = p.blocs ? t('watchlist') : !p.oeuvres ? t(p.choix ? 'sondage' : 'chitChat') : selonLangue(p.oeuvres, 'titre')
         + (p.episodes ? ` · ${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}` : '');
-      const texte = p.titre || p.texte || p.blocs?.find((b) => b.texte)?.texte || nomDuVocal(vocauxDe(p));
+      const texte = p.titre || p.texte || p.blocs?.find((b) => b.texte)?.texte || nomDuMedia(mediasDe(p));
       return `<li><button type="button" class="ligne-choix un-post" data-choisi="${p.id}">
         <span class="discret">${sur(ou)}</span><strong>${nomDe(p.auteur)}</strong>
         ${texte ? `<span class="un-post-texte">${sur(texte)}</span>` : ''}

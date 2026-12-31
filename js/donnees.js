@@ -6,6 +6,7 @@
 // dans le code. Ce sont les règles de sécurité de la base qui protègent les données.
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { estFilm } from './capter.js';
 
 const ADRESSE_SUPABASE = 'https://ccqsdmhfeszypmfjipmg.supabase.co';
 const CLE_PUBLIQUE = 'sb_publishable_DXNoWyQ6WrogxkYJVWGy_A_bfJ6Sut8';
@@ -575,19 +576,22 @@ export async function envoyerImage(image, dossier) {
   return chemin;
 }
 
-// Range un vocal et donne son chemin. Il est dans un autre rangement que les images ; c'est la fin
-// de son nom qui le dit (voir rangementDe).
-export async function envoyerVocal(vocal, dossier) {
-  const chemin = `${dossier}/${vocal.nom}`;
-  const { error } = await supabase.storage.from('medias')
-    .upload(chemin, vocal, { contentType: vocal.type, cacheControl: '31536000' });
-  // Déjà rangé : la réponse du premier envoi s'était perdue.
-  if (error && !/exists/i.test(error.message)) throw error;
+// Range un vocal ou une vidéo filmée, avec son image d'aperçu, et donne son chemin. C'est un autre rangement
+// que celui des images ; la fin du nom le dit (voir rangementDe).
+export async function envoyerMedia(media, dossier) {
+  const chemin = `${dossier}/${media.nom}`;
+  const ranger = async (nom, fichier) => {
+    const { error } = await supabase.storage.from('medias')
+      .upload(nom, fichier, { contentType: fichier.type, cacheControl: '31536000' });
+    // Déjà rangé : la réponse du premier envoi s'était perdue.
+    if (error && !/exists/i.test(error.message)) throw error;
+  };
+  await Promise.all([ranger(chemin, media), media.apercu && ranger(chemin + '.jpg', media.apercu)]);
   return chemin;
 }
 
 // Range tout ce qui accompagne un texte, puis enregistre. En cas de panne, rien d'inutile ne reste.
-async function avecFichiers({ images = [], vocaux = [] }, dossierImages, enregistrer) {
+async function avecFichiers({ images = [], medias = [] }, dossierImages, enregistrer) {
   const chemins = [];
   const ranger = async (liste, envoyer) => {
     const siens = [];
@@ -599,7 +603,7 @@ async function avecFichiers({ images = [], vocaux = [] }, dossierImages, enregis
   };
   try {
     return await enregistrer({
-      images: await ranger(images, (i) => envoyerImage(i, dossierImages)), medias: await ranger(vocaux, (v) => envoyerVocal(v, monId))
+      images: await ranger(images, (i) => envoyerImage(i, dossierImages)), medias: await ranger(medias, (v) => envoyerMedia(v, monId))
     });
   } catch (erreur) {
     await effacerImages(chemins);
@@ -607,10 +611,10 @@ async function avecFichiers({ images = [], vocaux = [] }, dossierImages, enregis
   }
 }
 
-// Envoie d'abord les images et le vocal, puis enregistre la publication. Donne son numéro.
+// Envoie d'abord les images, le vocal et la vidéo, puis enregistre la publication. Donne son numéro.
 // Sans œuvre, c'est un Chit chat, ou un sondage s'il a des réponses (« choix »).
-export async function publier({ oeuvreId, episodeId, texte, images, vocaux, dossier, recommandation = false, prive = false, place = null, choix = null }) {
-  return avecFichiers({ images, vocaux }, dossier, async (fichiers) => {
+export async function publier({ oeuvreId, episodeId, texte, images, medias, dossier, recommandation = false, prive = false, place = null, choix = null }) {
+  return avecFichiers({ images, medias }, dossier, async (fichiers) => {
     const { data, error } = await supabase.from('publications')
       .insert({ oeuvre_id: oeuvreId, episode_id: episodeId, texte, ...fichiers, recommandation, prive, place, ...(choix && { choix }) })
       .select('id').single();
@@ -761,10 +765,12 @@ export async function chercherApercu(lien) {
   return data;
 }
 
-// --- Les images et les vocaux : rangements privés, on demande des adresses valables une heure ---
-// Tout ce qui dit « images » ci-dessous vaut aussi pour les vocaux.
+// --- Les images, les vocaux et les vidéos filmées : rangements privés, on demande des adresses valables une heure ---
+// Tout ce qui dit « images » ci-dessous vaut aussi pour les vocaux et les vidéos.
 
-const rangementDe = (chemin) => (/\.(m4a|webm)$/.test(chemin) ? 'medias' : 'images');
+const rangementDe = (chemin) => (/-\d+s\.\w+(\.jpg)?$/.test(chemin) ? 'medias' : 'images');
+// L'image d'aperçu d'une vidéo la suit partout.
+const avecApercus = (chemins) => [...new Set(chemins.flatMap((c) => (estFilm(c) ? [c, c + '.jpg'] : [c])))];
 const parRangement = (chemins) => ['images', 'medias']
   .map((r) => [r, chemins.filter((c) => rangementDe(c) === r)]).filter(([, siens]) => siens.length);
 
@@ -783,7 +789,7 @@ export const adresseGardee = (chemin) => (adresseEncoreBonne(chemin) ? adressesD
 
 export async function adressesImages(chemins) {
   const maintenant = Date.now();
-  const manquantes = [...new Set(chemins)].filter((c) => !(adressesDonnees.get(c)?.jusqua > maintenant));
+  const manquantes = avecApercus(chemins).filter((c) => !(adressesDonnees.get(c)?.jusqua > maintenant));
   if (manquantes.length) {
     await Promise.all(parRangement(manquantes).map(async ([rangement, siens]) => {
       const { data, error } = await supabase.storage.from(rangement).createSignedUrls(siens, 3600);
@@ -797,7 +803,8 @@ export async function adressesImages(chemins) {
     .map((c) => [c, adressesDonnees.get(c).adresse]));
 }
 
-export async function effacerImages(chemins) {
+export async function effacerImages(liste) {
+  const chemins = avecApercus(liste);
   for (let i = 0; i < chemins.length; i += 100) {
     for (const [rangement, siens] of parRangement(chemins.slice(i, i + 100))) {
       const { error } = await supabase.storage.from(rangement).remove(siens);
@@ -806,7 +813,7 @@ export async function effacerImages(chemins) {
   }
 }
 
-// Les vocaux qui ne servent plus à rien (voir medias_inutiles, 046_vocaux.sql). Pour l'administratrice.
+// Les vocaux et les vidéos qui ne servent plus à rien (voir medias_inutiles, 047_videos_filmees.sql). Pour l'administratrice.
 export async function balayerMedias() {
   const { data, error } = await supabase.rpc('medias_inutiles');
   if (error) throw error;
@@ -824,8 +831,8 @@ export async function commentairesDe(publicationId) {
 }
 
 // Donne le numéro du nouveau commentaire.
-export async function commenter(publicationId, texte, vocaux) {
-  return avecFichiers({ vocaux }, monId, async ({ medias }) => {
+export async function commenter(publicationId, texte, medias) {
+  return avecFichiers({ medias }, monId, async ({ medias }) => {
     const { data, error } = await supabase.from('commentaires')
       .insert({ publication_id: publicationId, texte, medias }).select('id').single();
     if (error) throw error;
@@ -1106,9 +1113,9 @@ export async function lusPar(avec) {
 }
 
 // « membre » : la conversation. « publicationId » : la publication à laquelle on répond en privé.
-// Envoie d'abord les images, dans le rangement privé, et le vocal. Donne le numéro du nouveau message.
-export async function envoyerMessage(membre, texte, { publicationId = null, images, vocaux } = {}) {
-  return avecFichiers({ images, vocaux }, monId + '/prive', async (fichiers) => {
+// Envoie d'abord les images, dans le rangement privé, le vocal et la vidéo. Donne le numéro du nouveau message.
+export async function envoyerMessage(membre, texte, { publicationId = null, images, medias } = {}) {
+  return avecFichiers({ images, medias }, monId + '/prive', async (fichiers) => {
     const { data, error } = await supabase.from('messages')
       .insert({ membre, texte, publication_id: publicationId, ...fichiers }).select('id').single();
     if (error) throw error;

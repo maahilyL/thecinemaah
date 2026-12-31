@@ -10,7 +10,7 @@ import { sur, selonLangue, introuvable, interrupteurImportant } from './commun.j
 import { brancherMentions } from './mentions.js';
 import { brancherVideos, avecVraisLiens, decouper } from './videos.js';
 import { imagesEnCours, oublierImages, champMedias, brancherImages } from './images.js';
-import { vocauxEnCours, oublierVocaux, brancherVocal } from './vocal.js';
+import { mediasEnCours, oublierMedias, brancherMedias } from './medias.js';
 import { remplacer } from './navigation.js';
 import { ouvrirBrouillon, noterBrouillon, finirBrouillon, oublierCopies } from './brouillons.js';
 import { formulairePseudo, adresseNiveau, adresseDiscussion } from './publications.js';
@@ -22,11 +22,11 @@ import { brancherReponses, reponsesPretes } from './sondages.js';
 import { oublierFiltre } from './filtre.js';
 import { ouvrirPlein, ouvrirPres, choisirEnBas, pilule, piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 
-// Le texte en cours est gardé par brouillons.js ; les images et le vocal, seulement
-// tant que l'appli reste ouverte (images.js, vocal.js).
+// Le texte en cours est gardé par brouillons.js ; les images, le vocal et la vidéo,
+// seulement tant que l'appli reste ouverte (images.js, medias.js).
 export function oublierBrouillons() {
   oublierImages();
-  oublierVocaux();
+  oublierMedias();
   oublierCopies();
 }
 
@@ -91,7 +91,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
 
   function formulairePublier() {
     const images = imagesEnCours(cle);
-    const vocaux = vocauxEnCours(cle);
+    const medias = mediasEnCours(cle);
     page.montrer(`
       <form class="publier${sondage ? ' publier-sondage' : ''}" id="form-publier" novalidate>
         <div class="pilules"></div>
@@ -112,7 +112,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     const envoyer = document.querySelector('[data-action-fenetre]');
     let envoiEnCours = false;
     let preparation = null;
-    let vocal = null;
+    let capture = null;
 
     function noter() {
       const vide = !texte.value.trim() && !reponses.some((r) => r.trim());
@@ -125,8 +125,8 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     // Pour recommander, il faut dire pourquoi, par écrit ou de vive voix. Sans titre choisi, le bouton ouvre le choix du titre.
     function regler() {
       // Un lien vers une vidéo ne dit pas pourquoi on recommande.
-      const rien = sondage ? !texte.value.trim() || !reponsesPretes(reponses) : !vocaux.length && (recommande ? !decouper(texte.value).texte : !texte.value.trim() && !images.length);
-      envoyer.disabled = envoiEnCours || Boolean(preparation?.enPreparation) || Boolean(vocal?.enregistre) || rien;
+      const rien = sondage ? !texte.value.trim() || !reponsesPretes(reponses) : !medias.length && (recommande ? !decouper(texte.value).texte : !texte.value.trim() && !images.length);
+      envoyer.disabled = envoiEnCours || Boolean(preparation?.enPreparation) || Boolean(capture?.enregistre) || rien;
     }
 
     function dessinerChoix() {
@@ -189,7 +189,7 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
     });
 
     preparation = brancherImages(form, images, regler);
-    vocal = brancherVocal(form, vocaux, regler);
+    capture = brancherMedias(form, medias, regler);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -201,12 +201,12 @@ export async function ecranPublier(page, { recommande = false, chitChat = false,
       try {
         const nouvelle = await publier({
           oeuvreId: oeuvre ? oeuvre.id : null, episodeId: episode ? episode.id : null,
-          texte: await avecVraisLiens(texte.value.trim()), images, vocaux, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null,
+          texte: await avecVraisLiens(texte.value.trim()), images, medias, dossier: page.moi.id, recommandation: recommande, prive, place: page.admin ? place : null,
           choix: sondage ? reponsesPretes(reponses) : null
         });
         finirBrouillon(cle);
         oublierImages(cle);
-        oublierVocaux(cle);
+        oublierMedias(cle);
         prevenir('publication', nouvelle, important);
         if (chitChat) {
           oublierFiltre(); // son Chit chat doit se voir en arrivant dans Home

@@ -160,6 +160,14 @@ export function ouvrirPlein(titre, contenu) {
   return volet;
 }
 
+// Un volet sur tout l'écran, sans titre ni flèche : celui qui l'ouvre met tout dedans (la caméra).
+export function ouvrirSurTout(classe, titre, contenu) {
+  const dialogue = document.createElement('dialog');
+  dialogue.className = `fenetre volet ${classe}`;
+  dialogue.innerHTML = `<h2 tabindex="-1" autofocus class="invisible">${sur(titre)}</h2><div class="volet-zone">${contenu}</div>`;
+  return ajouterVolet(dialogue);
+}
+
 const MARGE = 12; // entre la liste et le bord de l'écran
 const ECART = 6; // entre la liste et le bouton
 

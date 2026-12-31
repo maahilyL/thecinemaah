@@ -13,11 +13,12 @@ import { t, combien, momentLisible } from './textes.js';
 import { sur, selonLangue, introuvable, surveiller, dessin, connaitre } from './commun.js';
 import { publicationOuverte } from './nouveautes.js';
 import { champMedias, brancherImages } from './images.js';
-import { lesVocaux, nomDuVocal, brancherVocal, vocauxEnCours, oublierVocaux, deplacerVocaux } from './vocal.js';
+import { lesMedias, nomDuMedia, brancherMedias, mediasEnCours, oublierMedias, deplacerMedias } from './medias.js';
+import { filmEnLecture } from './film.js';
 import { remplacer } from './navigation.js';
 import { chargerBoutonsUne, boutonUne, estALaUne } from './une.js';
 import {
-  lesImages, imagesDe, vocauxDe, fichiersDe, fichiersDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, aDesMedias, chargerFiches, basculerFavori
+  lesImages, imagesDe, mediasDe, fichiersDe, fichiersDesBlocs, lireBrouillonDeBlocs, dessinerBlocs, resume, aDesMedias, chargerFiches, basculerFavori
 } from './blocs.js';
 import { piluleAudience, choisirAudience, pilulePlace, choisirPlace } from './fenetre.js';
 import { sontMasques, phraseMasques, boutonMasquer } from './masquer.js';
@@ -132,7 +133,7 @@ function dernierCommentaire(p) {
   if (!c) return '';
   return `<a class="dernier-commentaire" href="#/publication/${p.id}">
     ${portraitDe(c.auteur)}<strong>${nomDe(c.auteur)}</strong> <span class="discret">${momentLisible(c.cree_le)}</span>
-    <span class="texte texte-court">${avecMentions(enClair(c.texte)) || nomDuVocal(c.medias)}</span></a>`;
+    <span class="texte texte-court">${avecMentions(enClair(c.texte)) || nomDuMedia(c.medias)}</span></a>`;
 }
 
 // Sur un épisode que la personne n'a pas vu : qui a écrit et où, jamais quoi.
@@ -158,7 +159,7 @@ function carte(p, adresses, avecEtiquette, imagesDemandees) {
     ${p.blocs ? resume(p, adresses, attendre) : ''}
     ${texteEtVideos(p.texte, { court: !p.choix, sansImage: imagesDemandees })}
     ${attendre ? boutonImages(p) : lesImages(p.images, adresses)}
-    ${lesVocaux(p.medias)}
+    ${lesMedias(p.medias, imagesDemandees)}
     ${blocSondage(p)}
     ${dernierCommentaire(p)}`}
     <p class="actions">
@@ -193,7 +194,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
     const boutons = chargerGardees(liste.map((p) => p.id));
     chargerSondages(liste);
     const [adresses] = await Promise.all([
-      adressesImages(liste.flatMap((p) => (!imagesDemandees || imagesVoulues.has(p.id) ? fichiersDe : vocauxDe)(p))),
+      adressesImages(liste.flatMap((p) => (!imagesDemandees || imagesVoulues.has(p.id) ? fichiersDe : mediasDe)(p))),
       chargerFiches(liste),
       chargerPseudos(liste.flatMap((p) => [p.auteur, ...(p.dernier || []).map((c) => c.auteur)])),
       chargerBoutonsUne(),
@@ -276,7 +277,7 @@ export async function remplir(zone, charger, avecEtiquette, phraseVide, aussi, i
   surveiller(zone, async () => {
     // Ne pas faire bouger la page de quelqu'un qui est en train de lire plus bas.
     // Ni couper la vidéo qu'il regarde.
-    if (ancienneOuverte || zone.getBoundingClientRect().top < -50 || zone.querySelector('.video')) return;
+    if (ancienneOuverte || zone.getBoundingClientRect().top < -50 || zone.querySelector('.video') || filmEnLecture(zone)) return;
     await aussi?.();
     const liste = await charger(LOT);
     if (JSON.stringify(liste) !== affiche && !ancienneOuverte) await dessiner(liste);
@@ -416,7 +417,7 @@ export async function ecranPublication(page, id) {
           ${signature(p, p.creee_le, p.modifiee_le, p.lue)}${attente(p)}
           ${p.blocs
             ? `${p.titre ? `<h1 class="titre-page">${sur(p.titre)}</h1>` : ''}${dessinerBlocs(p.blocs, adresses)}`
-            : `<div class="texte-du-post">${texteEtVideos(p.texte)}</div>${lesImages(p.images, adresses)}${lesVocaux(p.medias)}${blocSondage(p)}`}
+            : `<div class="texte-du-post">${texteEtVideos(p.texte)}</div>${lesImages(p.images, adresses)}${lesMedias(p.medias)}${blocSondage(p)}`}
           ${aPlacer ? `<p class="pilules place-du-post">${pilulePlace(placeDe())}</p>` : ''}
           ${actions('publication', p)}
         </article>
@@ -455,7 +456,7 @@ export async function ecranPublication(page, id) {
       poser(liste, commentaires.length ? commentaires.map((c) => `
         <article class="commentaire" data-bloc>
           ${signature(c, c.cree_le, c.modifie_le, c.lu)}
-          <div class="texte-du-post">${texteEtVideos(c.texte)}</div>${lesVocaux(c.medias)}
+          <div class="texte-du-post">${texteEtVideos(c.texte)}</div>${lesMedias(c.medias)}
           ${actions('commentaire', c)}
         </article>`).join('') : `<p class="explication">${t('aucunCommentaire')}</p>`);
     }
@@ -471,7 +472,8 @@ export async function ecranPublication(page, id) {
     }
     surveiller(liste, async () => {
       if (p.choix) rafraichirSondages(document.getElementById('page-publication'));
-      if (liste.querySelector('form')) return; // un commentaire est en train d'être modifié
+      // Un commentaire est en train d'être modifié, ou sa vidéo regardée.
+      if (liste.querySelector('form') || filmEnLecture(liste)) return;
       const nouveaux = await chargerCommentaires();
       if (JSON.stringify(nouveaux) === JSON.stringify(commentaires) || liste.querySelector('form')) return;
       await preparer(nouveaux);
@@ -491,24 +493,24 @@ export async function ecranPublication(page, id) {
       const cle = enPrive ? clePrivee : cleBrouillon;
       const vider = () => {
         finirBrouillon(cle);
-        oublierVocaux(cle);
+        oublierMedias(cle);
         brouillon = '';
         formulaireCommenter();
       };
       formulaireTexte(zone, {
         avant: choixAudience ? `<div class="pilules">${piluleAudience(enPrive)}</div>` : '',
         etiquetteChamp: t(enPrive ? 'tonMessage' : 'tonCommentaire'), bouton: t('envoyer'), max: 2000, lignes: 3,
-        valeur: brouillon, vocaux: vocauxEnCours(cle),
+        valeur: brouillon, medias: mediasEnCours(cle),
         mentions: () => (enPrive || p.prive ? null : page.moi.id),
         frappe: (v) => { brouillon = v; noterBrouillon(cle, v); },
         action: async (texte) => {
           if (enPrive) {
-            prevenir('message', await envoyerMessage(page.moi.id, texte, { publicationId: id, vocaux: vocauxEnCours(cle) }));
+            prevenir('message', await envoyerMessage(page.moi.id, texte, { publicationId: id, medias: mediasEnCours(cle) }));
             vider();
             zone.querySelector('.message').innerHTML = `${t('messageEnvoye')} <a href="#/messages">${t('voirConversation')}</a>`;
             return;
           }
-          const nouveau = await commenter(id, texte, vocauxEnCours(cle));
+          const nouveau = await commenter(id, texte, mediasEnCours(cle));
           prevenir('commentaire', nouveau);
           vider();
           await rechargerCommentaires();
@@ -519,7 +521,7 @@ export async function ecranPublication(page, id) {
         // Le texte déjà tapé suit le choix, et le vocal aussi.
         finirBrouillon(cle);
         enPrive = choix;
-        deplacerVocaux(cle, enPrive ? clePrivee : cleBrouillon);
+        deplacerMedias(cle, enPrive ? clePrivee : cleBrouillon);
         if (brouillon) noterBrouillon(enPrive ? clePrivee : cleBrouillon, brouillon);
         formulaireCommenter();
       }));
@@ -613,7 +615,7 @@ export function formulaireTexte(place, options) {
     ${options.avant || ''}
     <label for="${numero}">${options.etiquetteChamp}</label>
     <textarea id="${numero}" rows="${options.lignes}" maxlength="${options.max}"></textarea>
-    ${options.images || options.vocaux ? champMedias({ images: Boolean(options.images), vocal: Boolean(options.vocaux) }) : ''}
+    ${options.images || options.medias ? champMedias({ images: Boolean(options.images), medias: Boolean(options.medias) }) : ''}
     <button type="submit">${options.bouton}</button>
     ${options.annuler ? `<button type="button" class="lien">${t('annuler')}</button>` : ''}
     <p class="message" role="status"></p>`;
@@ -624,9 +626,9 @@ export function formulaireTexte(place, options) {
   champ.value = options.valeur;
   // « images » : la liste où ranger celles que la personne choisit.
   const preparation = options.images && brancherImages(form, options.images);
-  // « vocaux » : pareil, pour le vocal. On n'envoie rien tant que le micro est ouvert.
-  const vocal = options.vocaux && brancherVocal(form, options.vocaux, () => {
-    form.querySelector('button[type=submit]').disabled = Boolean(vocal?.enregistre);
+  // « medias » : pareil, pour le vocal et la vidéo. On n'envoie rien pendant qu'on enregistre.
+  const capture = options.medias && brancherMedias(form, options.medias, () => {
+    form.querySelector('button[type=submit]').disabled = Boolean(capture?.enregistre);
   });
   if (options.frappe) champ.addEventListener('input', () => options.frappe(champ.value));
   if (options.mentions) brancherMentions(champ, options.mentions, true);
@@ -634,8 +636,8 @@ export function formulaireTexte(place, options) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const texte = champ.value.trim();
-    if (preparation?.enPreparation || vocal?.enregistre) return;
-    if (!texte && !options.videPermis && !options.images?.length && !options.vocaux?.length) { message.textContent = t('ecrisQuelqueChose'); return; }
+    if (preparation?.enPreparation || capture?.enregistre) return;
+    if (!texte && !options.videPermis && !options.images?.length && !options.medias?.length) { message.textContent = t('ecrisQuelqueChose'); return; }
     const bouton = form.querySelector('button[type=submit]');
     bouton.disabled = true;
     try {

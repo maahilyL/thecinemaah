@@ -16,7 +16,8 @@ import { poser } from './passage.js';
 import { lesImages } from './blocs.js';
 import { texteEtVideos } from './videos.js';
 import { imagesEnCours, oublierImages } from './images.js';
-import { lesVocaux, vocauxEnCours, oublierVocaux } from './vocal.js';
+import { lesMedias, mediasEnCours, oublierMedias } from './medias.js';
+import { filmEnLecture } from './film.js';
 import { choisirDans } from './fenetre.js';
 import { chargerPseudos, nomDe, connu, formulairePseudo, formulaireTexte } from './publications.js';
 import { portrait } from './portraits.js';
@@ -98,7 +99,7 @@ async function ecranConversation(page, avec) {
     return `<article class="bulle ${mien ? 'bulle-mienne' : ''}">
       ${contexte(m)}
       ${m.texte ? `<div class="texte-du-post">${texteEtVideos(m.texte)}</div>` : ''}
-      ${lesImages(m.images, adresses)}${lesVocaux(m.medias)}
+      ${lesImages(m.images, adresses)}${lesMedias(m.medias)}
       <p class="bulle-bas"><span class="invisible">${mien ? t('toi') : nomDe(m.auteur)}</span>
         <span class="discret">${momentLisible(m.quand)}${m.modifie ? ` (${t('modifie')})` : ''}${m.lu ? ` · ${t('lu')}` : ''}</span>
         ${mien && m.sorte === 'message' ? `<button type="button" class="bulle-plus" data-message="${m.id}" aria-label="${t('modifierOuSupprimer')}">⋯</button>` : ''}</p>
@@ -123,7 +124,8 @@ async function ecranConversation(page, avec) {
   }
 
   async function recharger(descendre) {
-    if (liste.querySelector('form')) return; // un message est en train d'être modifié
+    // Un message est en train d'être modifié, ou sa vidéo regardée.
+    if (liste.querySelector('form') || (!descendre && filmEnLecture(liste))) return;
     const nouveaux = await conversation(avec, nombre);
     if (JSON.stringify(nouveaux) === JSON.stringify(messages)) return;
     await preparer(nouveaux);
@@ -149,15 +151,15 @@ async function ecranConversation(page, avec) {
   function formulaire() {
     formulaireTexte(zone, {
       etiquetteChamp: t('tonMessage'), bouton: t('envoyer'), max: 5000, lignes: 2, valeur: brouillon,
-      images: imagesEnCours(cleBrouillon), vocaux: vocauxEnCours(cleBrouillon),
+      images: imagesEnCours(cleBrouillon), medias: mediasEnCours(cleBrouillon),
       frappe: (v) => noterBrouillon(cleBrouillon, v),
       action: async (texte) => {
         prevenir('message', await envoyerMessage(avec, texte, {
-          images: imagesEnCours(cleBrouillon), vocaux: vocauxEnCours(cleBrouillon)
+          images: imagesEnCours(cleBrouillon), medias: mediasEnCours(cleBrouillon)
         }));
         finirBrouillon(cleBrouillon);
         oublierImages(cleBrouillon);
-        oublierVocaux(cleBrouillon);
+        oublierMedias(cleBrouillon);
         brouillon = '';
         formulaire();
         // Le message est parti : si la liste ne se recharge pas, elle le fera au tour suivant.

@@ -2266,6 +2266,11 @@ article:has(> .actions [data-masquer][aria-pressed="true"]) > :not(.actions) {
   font-size: 1rem;
 }
 
+/* le champ du lien se place comme s'il était seul dans le bloc */
+.zone-lien {
+  display: contents;
+}
+
 .edition .formulaire {
   margin-top: 0.5rem;
 }
@@ -3768,6 +3773,7 @@ button.ajout-image {
 
 .ajout-image[hidden],
 .apercus:empty,
+.film-prepare:empty,
 .vocal-prepare:empty {
   display: none;
 }
@@ -3832,6 +3838,150 @@ button.ajout-image {
   border-radius: 50%;
   background: var(--couleur-texte);
   -webkit-appearance: none;
+}
+
+/* une vidéo filmée : son image, puis le lecteur à la même place */
+.film {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: min(17rem, calc(24rem * var(--format)));
+  aspect-ratio: var(--format);
+  margin: 0.8rem 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: var(--couleur-champ);
+}
+
+.film img,
+.film video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.film video {
+  object-fit: contain;
+  background: #000;
+}
+
+.film-jouer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: auto;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+}
+
+.film-duree {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* la caméra, sur tout l'écran */
+.camera {
+  background: #000;
+  color: #fff;
+}
+
+.camera .volet-zone {
+  position: absolute;
+  inset: 0;
+}
+
+.camera-vue {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-vue.miroir {
+  transform: scaleX(-1);
+}
+
+.camera-mot {
+  position: absolute;
+  inset: 40% 2rem auto;
+  margin: 0;
+  text-align: center;
+}
+
+.camera .bouton-retour {
+  position: absolute;
+  margin: 0;
+}
+
+.camera .camera-fermer {
+  top: calc(env(safe-area-inset-top) + 0.9rem);
+  left: 0.9rem;
+}
+
+.camera-temps {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 0.9rem);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 1rem;
+  border-radius: 2rem;
+  background: rgb(0 0 0 / 55%);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+
+.camera-declencheur {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 1.75rem);
+  left: calc(50% - 2.4rem);
+  width: 4.8rem;
+  height: 4.8rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--couleur-signal) var(--fait, 0%), rgb(255 255 255 / 85%) 0);
+}
+
+.camera-declencheur::before,
+.camera-declencheur::after {
+  content: '';
+  position: absolute;
+  inset: 0.35rem;
+  border-radius: 50%;
+  background: #000;
+}
+
+.camera-declencheur::after {
+  inset: 0.65rem;
+  background: var(--couleur-signal);
+  transition: inset 0.2s, border-radius 0.2s;
+}
+
+.camera-declencheur.filme::after {
+  inset: 1.6rem;
+  border-radius: 0.35rem;
+}
+
+.camera .camera-tourner {
+  right: 1.75rem;
+  bottom: calc(env(safe-area-inset-bottom) + 2.8rem);
 }
 
 .enregistrement {

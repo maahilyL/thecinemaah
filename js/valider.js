@@ -9,7 +9,7 @@ import {
 import { t } from './textes.js';
 import { sur, selonLangue, introuvable, afficheDe } from './commun.js';
 import { lesImages, fichiersDe } from './blocs.js';
-import { lesVocaux } from './vocal.js';
+import { lesMedias } from './medias.js';
 import { texteEtVideos } from './videos.js';
 import { nomNature } from './nature.js';
 import { compter } from './compteur.js';
@@ -39,7 +39,7 @@ export async function ecranAValider(page) {
       ${signature(p, p.creee_le)}${audience(p)}
       ${p.episodes ? `<p class="discret">${t('saison')} ${p.episodes.saison}, ${t('episode').toLowerCase()} ${p.episodes.numero}</p>` : ''}
       ${texteEtVideos(p.texte)}
-      ${lesImages(p.images, adresses)}${lesVocaux(p.medias)}</div>`;
+      ${lesImages(p.images, adresses)}${lesMedias(p.medias)}</div>`;
   const choix = (oui) => `<p class="actions">
       <button type="button" data-ouvrir>${t(oui)}</button>
       <button type="button" class="lien" data-refuser>${t('refuser')}</button></p>

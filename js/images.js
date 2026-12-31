@@ -53,14 +53,15 @@ export function imagesEnCours(cle) {
 }
 export const oublierImages = (cle) => (cle ? enCours.delete(cle) : enCours.clear());
 
-// Ce qu'on peut joindre à un texte : des images et un vocal, ou seulement un vocal.
-export const champMedias = ({ images = true, vocal = true } = {}) => `${images ? '<div class="apercus"></div>' : ''}
-  ${vocal ? '<div class="vocal-prepare"></div>' : ''}
+// Ce qu'on peut joindre à un texte : des images, un vocal et une vidéo filmée, ou sans les images.
+export const champMedias = ({ images = true, medias = true } = {}) => `${images ? '<div class="apercus"></div>' : ''}
+  ${medias ? '<div class="film-prepare"></div><div class="vocal-prepare"></div>' : ''}
   <div class="ajouts">
     ${images ? `<label class="ajout-image">${dessin('image')}<span>${t('ajouterImages')}</span>
       <input type="file" accept="image/*" multiple>
     </label>` : ''}
-    ${vocal ? `<button type="button" class="ajout-image" data-enregistrer>${dessin('micro')}<span>${t('vocal')}</span></button>` : ''}
+    ${medias ? `<button type="button" class="ajout-image" data-enregistrer>${dessin('micro')}<span>${t('vocal')}</span></button>
+    <button type="button" class="ajout-image" data-filmer>${dessin('camera')}<span>${t('blocVideo')}</span></button>` : ''}
   </div>`;
 
 // Fait marcher les images de ce champ dans un formulaire. « change » est appelé à chaque changement ;

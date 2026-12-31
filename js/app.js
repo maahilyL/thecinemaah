@@ -801,7 +801,7 @@ function regarderNouveautes() {
 }
 setInterval(regarderNouveautes, 60000);
 
-// Un peu après l'ouverture, quand tout est affiché : les vocaux qui ne servent plus libèrent leur place.
+// Un peu après l'ouverture, quand tout est affiché : les vocaux et les vidéos qui ne servent plus libèrent leur place.
 setTimeout(() => {
   if (moi?.role === 'administratrice') balayerMedias().catch((erreur) => console.warn('ménage', erreur && erreur.message));
 }, 20000);
