@@ -79,6 +79,7 @@ import { ecranAnnonce } from './annonce.js';
 import { ecranInvitation } from './invitation.js';
 import { ecranAValider, chargerAValider } from './valider.js';
 import { ecranMessagerie, chargerMessages } from './messagerie.js';
+import { montrerBarres } from './barres.js';
 import { compter, dessinerCompteur } from './compteur.js';
 
 const zone = document.getElementById('app');
@@ -561,6 +562,7 @@ function dessinerEcran(ecran, contenu, sens, forme = false) {
     nouvelle.innerHTML = contenu;
     derriere = ecran;
     carnetDerriere = null;
+    montrerBarres();
     changerEcran(zone, zone.querySelector(':scope > .ecran'), nouvelle, sens);
   } else {
     const hauteur = window.scrollY;

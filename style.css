@@ -177,7 +177,7 @@ label.lien {
   background: var(--couleur-fond);
 }
 
-/* l'en-tête reste en haut quand on fait défiler : retour, loupe et cloche toujours à portée */
+/* l'en-tête reste en haut quand on fait défiler ; il s'écarte en descendant (barres.js) */
 .entete {
   position: sticky;
   z-index: 5;
@@ -339,6 +339,46 @@ body.avec-barre .ecran-fil {
 #barre a[aria-current] {
   color: var(--couleur-texte);
   font-weight: 600;
+}
+
+/* en descendant dans la page, les deux barres s'écartent (barres.js) ; la flèche de retour reste */
+#barre {
+  transition: transform 0.32s var(--souple);
+}
+
+.entete > :not(.bouton-retour) {
+  transition: transform 0.32s var(--souple), opacity 0.2s, background-color 0.25s;
+}
+
+.bouton-retour {
+  transition: box-shadow 0.25s, transform 0.18s var(--souple);
+}
+
+.barres-reduites #barre {
+  transform: translateY(100%);
+}
+
+.barres-reduites .entete {
+  border-color: transparent;
+  background: none;
+  pointer-events: none;
+}
+
+.barres-reduites .entete > :not(.bouton-retour) {
+  transform: translateY(-3.5rem);
+  opacity: 0;
+}
+
+.barres-reduites .bouton-retour {
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #barre,
+  .entete > * {
+    transition: none;
+  }
 }
 
 /* combien de titres attendent l'administratrice */

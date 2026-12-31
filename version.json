@@ -1,5 +1,5 @@
 {
-  "version": "ee906c800537",
+  "version": "dd7e80050565",
   "fichiers": [
     "./",
     "index.html",
@@ -9,6 +9,7 @@
     "js/accueil.js",
     "js/annonce.js",
     "js/app.js",
+    "js/barres.js",
     "js/blocs.js",
     "js/brouillons.js",
     "js/commun.js",
